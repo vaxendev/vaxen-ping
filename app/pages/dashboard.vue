@@ -92,6 +92,28 @@
             />
         </UCard>
     </div>
+
+    <div class="grid grid-cols-1 xl:grid-cols-[7fr_3fr] gap-4">
+        <UCard class="min-w-0">
+            <CardHeader
+                title="Endpoints"
+                icon="i-lucide-layers"
+                to="/endpoints"
+            />
+
+            <EndpointTable :endpoints="(data ?? []).slice(0, 3)" />
+        </UCard>
+
+        <UCard class="min-w-0">
+            <CardHeader
+                title="Recent Activity"
+                icon="i-lucide-clock"
+                to="/logs"
+            />
+
+            <RecentActivity :endpoints="(data ?? []).slice(0, 3)" />
+        </UCard>
+    </div>
 </template>
 
 <script setup lang="ts">

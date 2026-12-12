@@ -26,6 +26,7 @@ export async function checkEndpoint(url: string) {
         statusCode,
         status,
         responseTime,
-        errorMessage
+        errorMessage,
+        lastCheck: Date.now()
     }
 }

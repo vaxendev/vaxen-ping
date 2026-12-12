@@ -5,7 +5,10 @@ export default defineEventHandler(async () => {
         'https://example.com',
         'https://example.org',
         'https://example.net',
-        'https://example.com1'
+        'https://example.com1',
+        'https://exampe.com1',
+        'https://example.com1',
+
     ]
 
     const results = await Promise.all(
