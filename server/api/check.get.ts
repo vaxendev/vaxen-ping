@@ -1,5 +1,16 @@
 import { checkEndpoint } from "../utils/checkEndpoint"
 
 export default defineEventHandler(async () => {
-    return await checkEndpoint('https://example.com')
+    const urls = [
+        'https://example.com',
+        'https://example.org',
+        'https://example.net',
+        'https://example.com1'
+    ]
+
+    const results = await Promise.all(
+        urls.map(url => checkEndpoint(url))
+    )
+
+    return results
 })

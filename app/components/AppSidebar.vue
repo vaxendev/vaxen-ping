@@ -1,0 +1,65 @@
+<template>
+    <UDashboardSidebar
+        class="w-[240px] min-w-[240px] max-w-[240px] shrink-0"
+        :collapsible="false"
+        :resizable="false"
+
+    >
+        <template #header>
+            <div class="flex items-center gap-3">
+                <UIcon 
+                    name="i-lucide-activity"
+                    class="size-7 text-red-500"
+                />
+
+                <h1 class="text-xl font-semibold whitespace-nowrap">
+                    API Monitor
+                </h1>
+            </div>
+        </template>
+
+        <UNavigationMenu 
+            :items="items"
+            orientation="vertical"
+            color="error"
+        />
+
+        <template #footer>
+            <span class="text-xs text-muted">
+                API Monitor v0.1.0
+            </span>
+        </template>
+    </UDashboardSidebar>
+</template>
+
+<script setup lang="ts">
+import type { NavigationMenuItem } from '@nuxt/ui';
+
+const items: NavigationMenuItem[] = [
+    {
+        label: 'Dashboard',
+        icon: 'i-lucide-layout-dashboard',
+        to: '/dashboard'
+    },
+    {
+        label: 'Endpoints',
+        icon: 'i-lucide-layers',
+        to: '/endpoints'
+    },
+    {
+        label: 'Monitoring',
+        icon: 'i-lucide-activity',
+        to: '/monitoring'
+    },
+    {
+        label: 'Logs',
+        icon: 'i-lucide-logs',
+        to: '/logs'
+    },
+    {
+        label: 'Settings',
+        icon: 'i-lucide-settings',
+        to: '/settings'
+    }
+]
+</script>
