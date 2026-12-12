@@ -87,22 +87,7 @@
 </template>
 
 <script setup lang="ts">
-const { data, status: fetchStatus, error, refresh } = await useFetch('/api/check', {
-    key: 'endpoints',
-    cache: 'no-store'
-})
-
-const totalEndpoints = computed(() => {
-    return data.value?.length ?? 0
-})
-
-const onlineEndpoints = computed(() => {
-    return data.value?.filter((item) => item.status == 'online').length ?? 0
-})
-
-const offlineEndpoints = computed(() => {
-    return data.value?.filter((item) => item.status == 'offline').length ?? 0
-})
+const { data, totalEndpoints, onlineEndpoints, offlineEndpoints } = useEndpoints()
 
 const averageResponseTime = computed(() => {
     const endpoints = data.value ?? []
@@ -143,7 +128,7 @@ type ResponseTimeRecord = {
     responseTime: number
 }
 
-const responseHistory = ref<ResponseTimeRecord[]>([])
+const responseHistory = useState<ResponseTimeRecord[]>('dashboard-response-history', () => [])
 
 const filteredHistory = computed(() => {
     const minutes = rangeMinutes[selectedRange.value] ?? 30
@@ -153,39 +138,5 @@ const filteredHistory = computed(() => {
     return responseHistory.value.filter(
         item => item.timestamp >= cutoff
     )
-})
-
-let interval: ReturnType<typeof setInterval> | null = null
-
-onMounted(() => {
-    watch(fetchStatus, (newStatus) => {
-        if (newStatus !== 'success') return
-
-        if (!data.value?.some(item => item.responseTime !== null)) return
-
-        responseHistory.value.push({
-            timestamp: Date.now(),
-            responseTime: averageResponseTime.value
-        })
-
-        console.log('History:', responseHistory.value.length)
-
-    }, { immediate: true })
-
-    interval = setInterval(async () => {
-        if (fetchStatus.value === 'pending') return
-
-        console.log('Automatic check started')
-
-        await refresh()
-
-        console.log('Check completed:', fetchStatus.value)
-    }, 5000)
-})
-
-onUnmounted(() => {
-    if (interval !== null) {
-        clearInterval(interval)
-    }
 })
 </script>

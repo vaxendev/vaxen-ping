@@ -1,5 +1,5 @@
 <template>
-    <div class="h-[clamp(160px,26dvh,256px)] w-full mt-3">
+    <div class="h-[clamp(160px,26dvh,256px)] w-full mt-3"> 
         <div
             v-if="props.history.length < 2"
             class="flex h-full flex-col items-center justify-center gap-3"

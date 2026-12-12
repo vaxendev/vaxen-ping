@@ -19,3 +19,7 @@
         </UDashboardPanel>
     </UDashboardGroup>
 </template>
+
+<script setup lang="ts">
+useMonitoringEngine()
+</script>

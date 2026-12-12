@@ -83,4 +83,8 @@ const navigationItems = computed(() => {
             : 'border-l-1 border-transparent'
     }))
 })
+
+const isActive = (path: string) => {
+    return route.path === path || route.path.startsWith(`${path}/`)
+}
 </script>

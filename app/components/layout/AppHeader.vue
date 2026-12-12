@@ -42,6 +42,32 @@
                 :loading="pending"
             />
         </div>
+
+        <div
+            v-if="route.path === '/monitoring' || route.path.startsWith('/monitoring/')"
+            class="flex items-center gap-3"
+        >
+            <UButton
+                icon="i-lucide-refresh-ccw"
+                color="neutral"
+                variant="outline"
+                size="lg"
+                square
+                class="cursor-pointer"
+                aria-label="Refresh"
+                @click="checkNow"
+                :loading="pending"
+            />
+
+            <UButton
+                icon="i-heroicons-play-solid"
+                label="Check now"
+                size="lg"
+                class="bg-red-500 hover:bg-red-600 text-white cursor-pointer"
+                @click="checkNow"
+                :loading="pending"
+            />
+        </div>
         
         <div 
             v-if="route.path === '/endpoints'"
@@ -90,10 +116,17 @@ const pages: Record<string, {
     '/settings': {
         title: 'Settings',
         description: 'Manage your application preferences.'
-    }
+    },
 }
 
 const currentPage = computed(() => {
+    if (route.path.startsWith('/monitoring/')) {
+        return {
+            title: 'Endpoint Details',
+            description: 'View endpoint availability and performance.'
+        }
+    }
+
     return pages[route.path] ?? {
         title: 'API Monitor',
         description: ''
