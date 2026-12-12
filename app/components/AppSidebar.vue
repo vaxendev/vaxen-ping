@@ -18,10 +18,19 @@
             </div>
         </template>
 
-        <UNavigationMenu 
-            :items="items"
+        <UNavigationMenu
+            :items="navigationItems"
             orientation="vertical"
-            color="error"
+            color="primary"
+            variant="pill"
+            highlight
+            highlight-color="primary"
+            :ui="{
+                list: 'flex flex-col gap-1',
+                link: 'py-3 px-3 gap-3 rounded-lg cursor-pointer',
+                linkLeadingIcon: 'size-5',
+                linkLabel: 'text-sm font-medium'
+            }"
         />
 
         <template #footer>
@@ -62,4 +71,16 @@ const items: NavigationMenuItem[] = [
         to: '/settings'
     }
 ]
+
+const route = useRoute()
+
+const navigationItems = computed(() => {
+    return items.map(item => ({
+        ...item,
+        active: route.path === item.to,
+        class: route.path === item.to
+            ? 'border-l-1 border-red-500 bg-primary/10'
+            : 'border-l-1 border-transparent'
+    }))
+})
 </script>

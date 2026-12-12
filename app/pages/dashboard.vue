@@ -1,60 +1,30 @@
 <template>
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <UCard>
-            <div class="flex items-center justify-between">
-                <span class="text-sm text-muted">
-                    Total Endpoints
-                </span>
-    
-                <UIcon name="i-lucide-globe" class="size-5 text-muted" />
-            </div>
-    
-            <p class="mt-3 text-3xl font-semibold">
-                {{ totalEndpoints }}
-            </p>
-        </UCard>
+        <StatsCard
+            title="Total Endpoints"
+            :value="totalEndpoints"
+            icon="i-lucide-globe"
+        />
 
-        <UCard>
-            <div class="flex items-center justify-between">
-                <span class="text-sm text-muted">
-                    Online
-                </span>
+        <StatsCard
+            title="Online"
+            :value="onlineEndpoints"
+            icon="i-lucide-circle-check"
+            icon-color="text-green-500"
+        />
 
-                <UIcon name="i-lucide-circle-check" class="size-5 text-green-500" />
-            </div>
+        <StatsCard
+            title="Offline"
+            :value="offlineEndpoints"
+            icon="i-lucide-circle-x"
+            icon-color="text-red-500"
+        />
 
-            <p class="mt-3 text-3xl font-semibold">
-                {{ onlineEndpoints }}
-            </p>
-        </UCard>
-
-        <UCard>
-            <div class="flex items-center justify-between">
-                <span class="text-sm text-muted">
-                    Offline
-                </span>
-
-                <UIcon name="i-lucide-circle-x" class="size-5 text-red-500" />
-            </div>
-
-            <p class="mt-3 text-3xl font-semibold">
-                {{ offlineEndpoints }}
-            </p>
-        </UCard>
-
-        <UCard>
-            <div class="flex items-center justify-between">
-                <span class="text-sm text-muted">
-                    Avg. Response Time
-                </span>
-
-                <UIcon name="i-lucide-clock" class="size-5 text-muted" />
-            </div>
-
-            <p class="mt-3 text-3xl font-semibold">
-                {{ averageResponseTime }} ms
-            </p>
-        </UCard>
+        <StatsCard
+            title="Avg. Response Time"
+            :value="`${averageResponseTime} ms`"
+            icon="i-lucide-clock"
+        />
     </div>
 
    <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">

@@ -42,6 +42,25 @@
                 :loading="pending"
             />
         </div>
+        
+        <div 
+            v-if="route.path === '/endpoints'"
+            class="flex items-center gap-3"
+        >
+            <UButton
+                icon="i-lucide-refresh-ccw"
+                color="neutral"
+                variant="outline"
+                size="lg"
+                square
+                class="cursor-pointer"
+                aria-label="Refresh"
+                @click="checkNow"
+                :loading="pending"
+            />
+
+            <AddEndpointModal v-if="route.path === '/endpoints'" />
+        </div>
     </div>
 </template>
 

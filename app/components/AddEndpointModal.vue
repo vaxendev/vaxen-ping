@@ -1,0 +1,153 @@
+<template>
+    <UModal
+        v-model:open="open"
+        title="Add Endpoint"
+        description="Configure a new endpoint to monitor."
+        :ui="{
+            content: 'max-w-lg',
+            header: 'p-4 sm:p-4 min-h-0',
+            wrapper: 'relative pl-13',
+            body: 'p-4 sm:p-4',
+            footer: 'p-4 sm:p-4',
+            title: 'text-lg font-semibold',
+            description: 'text-sm text-muted',
+            close: 'top-4 end-4'
+        }"
+    >
+        <UButton
+            icon="i-lucide-plus"
+            label="Add Endpoint"
+            size="lg"
+            class="bg-red-500 hover:bg-red-600 text-white cursor-pointer gap-1.5"
+        />
+
+        <template #title>
+            <span class="absolute left-0 top-1/2 -translate-y-1/2 flex items-center justify-center size-10 rounded-lg bg-red-400/10">
+                <UIcon
+                    name="i-lucide-globe"
+                    class="size-5 text-red-400"
+                />
+            </span>
+
+            Add Endpoint
+        </template>
+
+        <template #body>
+            <div class="flex flex-col gap-3">
+                <UFormField
+                    label="Endpoint Name"
+                    name="name"
+                    required
+                >
+                    <UInput
+                        placeholder="e.g. Production API"
+                        class="w-full"
+                        size="md"
+                    />
+                </UFormField>
+
+                <UFormField
+                    label="Endpoint URL"
+                    name="url"
+                    required
+                >
+                    <UInput
+                        icon="i-lucide-link"
+                        placeholder="https://api.example.com/health"
+                        type="url"
+                        class="w-full"
+                        size="md"
+                    />
+                </UFormField>
+            </div>
+
+            <USeparator class="my-3 mt-5" />
+
+            <div class="flex flex-col gap-3">
+                <h2 class="text-sm font-semibold text-default">
+                    Monitoring Settings
+                </h2>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <UFormField label="HTTP METHOD" name="method">
+                        <USelect
+                            :items="['GET', 'HEAD']"
+                            default-value="GET"
+                            class="w-full"
+                        />
+                    </UFormField>
+
+                    <UFormField label="Check Interval" name="interval">
+                        <USelect
+                            :items="['30 seconds', '1 minute', '5 minutes', '30 minutes']"
+                            default-value="1 minute"
+                            class="w-full"
+                        />
+                    </UFormField>
+
+                    <UFormField label="Request Timeout" name="timeout">
+                        <USelect
+                            :items="['5 seconds', '10 seconds', '15 second', '30 seconds']"
+                            default-value="5 seconds"
+                            class="w-full"
+                        />
+                    </UFormField>
+
+                    <UFormField label="Expected Status" name="expectedStatus">
+                        <USelect
+                            :items="['2xx', '200', '201', '204']"
+                            default-value="2xx"
+                            class="w-full"
+                        />
+                    </UFormField>
+                </div>
+
+                <div class="flex items-center justify-between gap-3 rounded-lg border border-default p-3">
+                    <div class="flex flex-col gap-1">
+                        <span class="text-sm font-medium text-default">
+                            Enable Monitoring
+                        </span>
+
+                        <span class="text-xs text-muted">
+                            Start monitoring after creation.
+                        </span>
+                    </div>
+
+                    <USwitch
+                        v-model="enabled"
+                        size="md"
+                        color="primary"
+                        aria-label="Enable Monitoring"
+                        :ui="{
+                            base: 'cursor-pointer data-[state=checked]:bg-red-500',
+                            thumb:'bg-white'
+                        }"
+                    />
+                </div>
+            </div>
+        </template>
+
+        <template #footer>
+            <div class="flex justify-end gap-3 w-full">
+                <UButton
+                    label="Cancel"
+                    color="neutral"
+                    variant="outline"
+                    @click="open = false"
+                />
+
+                <UButton
+                    icon="i-lucide-plus"
+                    label="Add Endpoint"
+                    size="lg"
+                    class="bg-red-500 hover:bg-red-600 text-white cursor-pointer gap-1.5"
+                />
+            </div>
+        </template>
+    </UModal>
+</template>
+
+<script setup lang="ts">
+const open = ref(false)
+const enabled = ref(true)
+</script>

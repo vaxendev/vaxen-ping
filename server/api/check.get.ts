@@ -2,12 +2,12 @@ import { checkEndpoint } from "../utils/checkEndpoint"
 
 export default defineEventHandler(async () => {
     const urls = [
-        'https://example.com',
-        'https://example.org',
-        'https://example.net',
-        'https://example.com1',
-        'https://exampe.com1',
-        'https://example.com1',
+        'https://vexaespor.com',
+        'https://vexa.vaxen.site',
+        'https://vexagaming.com',
+        'https://vaxen.space',
+        'https://vaxen.dev',
+        'https://tolga.best',
 
     ]
 
