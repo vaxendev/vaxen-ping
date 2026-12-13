@@ -56,6 +56,11 @@
             v-if="endpoint"
             :checks="endpointChecks"
         />
+
+        <EndpointChecksTable
+            v-if="endpoint"
+            :checks="endpointChecks"
+        />
     </div>
 </template>
 
