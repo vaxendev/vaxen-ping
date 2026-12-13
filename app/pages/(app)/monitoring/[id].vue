@@ -51,12 +51,15 @@
             v-if="endpoint" 
             :history="endpointHistory"
         />
+
+        <EndpointUptimeHistory
+            v-if="endpoint"
+            :checks="endpointChecks"
+        />
     </div>
 </template>
 
 <script setup lang="ts">
-import EndpointResponseChart from '~/components/monitoring/details/EndpointResponseChart.vue'
-
 const route = useRoute()
 
 const { data } = useEndpoints()
@@ -73,14 +76,19 @@ const endpoint = computed(() => {
 
 const { history } = useEndpointHistory()
 
-const endpointHistory = computed(() => {
+const endpointChecks = computed(() => {
     if (!endpoint.value) return []
 
-    return (history.value[endpoint.value.url] ?? [])
-        .flatMap(check => check.responseTime === null ? [] : [{
+    return history.value[endpoint.value.url] ?? []
+})
+
+const endpointHistory = computed(() => {
+    return endpointChecks.value.flatMap(check => 
+        check.responseTime === null ? [] : [{
             responseTime: check.responseTime,
-            lastCheck: check.lastCheck
-        }])
+            lastCheck: check.lastCheck  
+        }]
+    )
 })
 
 const avgResponse = computed(() => {

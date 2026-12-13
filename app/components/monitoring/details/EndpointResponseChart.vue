@@ -124,8 +124,8 @@ const chartData = computed(() => ({
     datasets: [{
         label: 'Response Time',
         data: filteredHistory.value.map(item => item.responseTime),
-        borderColor: '#ef4444',
-        backgroundColor: 'rgba(239, 68, 68, 0.08)',
+        borderColor: '#22c55e',
+        backgroundColor: 'rgba(34, 197, 94, 0.08)',
         borderWidth: 2,
         pointRadius: 0,
         pointHoverRadius: 5,

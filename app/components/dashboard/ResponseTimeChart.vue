@@ -66,8 +66,8 @@ const chartData = computed(() => ({
         {
             label: 'Response Time (ms)',
             data: props.history.map(item => item.responseTime),
-            borderColor: '#ef4444',
-            backgroundColor: 'rgba(239, 68, 68, 0.08)',
+            borderColor: '#22c55e',
+            backgroundColor: 'rgba(34, 197, 94, 0.08)',
             borderWidth: 2,
             tension: 0.3,
             fill: true,
