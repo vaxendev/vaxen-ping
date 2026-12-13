@@ -1,3 +1,4 @@
+
 <template>
     <section class="rounded-xl border border-default bg-default">
         <div class="flex flex-wrap items-center justify-between gap-4 p-5">
@@ -83,7 +84,7 @@
                     <tr v-if="!paginatedChecks.length">
                         <td colspan="4" class="py-12 text-center">
                             <div class="flex flex-col items-center gap-2">
-                                <UIcon 
+                                <UIcon
                                     name="i-lucide-history"
                                     class="size-8 text-muted"
                                 />
@@ -102,53 +103,18 @@
             </table>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-4 border-t border-default p-4">
-            <span class="text-xs text-muted">
-                Showing {{ startIndex }}-{{ endIndex }}
-                of {{ fileredChecks.length }} checks
-            </span>
-
-            <div class="flex items-center gap-4">
-                <select 
-                    v-model.number="pageSize"
-                    class="rounded-md border border-default bg-default px-2 py-1.5 text-xs outline-none"
-                >
-                    <option :value="10">10 per page</option>
-                    <option :value="25">25 per page</option>
-                    <option :value="50">50 per page</option>
-                </select>
-
-                <div class="flex items-center gap-2">
-                    <UButton
-                        icon="i-lucide-chevron-left"
-                        color="neutral"
-                        variant="outline"
-                        size="sm"
-                        :disabled="page <= 1"
-                        aria-label="Previous page"
-                        @click="page--"
-                    />
-
-                    <span class="text-xs tabular-nums text-muted">
-                        {{ page }} / {{ totalPages }}
-                    </span>
-
-                    <UButton
-                        icon="i-lucide-chevron-right"
-                        color="neutral"
-                        variant="outline"
-                        size="sm"
-                        :disabled="page >= totalPages"
-                        aria-label="Next page"
-                        @click="page++"
-                    />
-                </div>
-            </div>
-        </div>
+        <AppPagination
+            v-model:page="page"
+            v-model:page-size="pageSize"
+            :total="filteredChecks.length"
+            label="checks"
+        />
     </section>
 </template>
 
 <script setup lang="ts">
+import AppPagination from '~/components/shared/AppPagination.vue'
+
 type EndpointCheck = {
     status: 'online' | 'offline'
     responseTime: number | null
@@ -164,50 +130,29 @@ const statusFilter = ref<'all' | 'online' | 'offline'>('all')
 const page = ref(1)
 const pageSize = ref(10)
 
-const fileredChecks = computed(() => {
+const filteredChecks = computed(() => {
     return props.checks
-        .filter(check => 
+        .filter(check =>
             statusFilter.value === 'all' ||
             check.status === statusFilter.value
         )
         .sort((a, b) => b.lastCheck - a.lastCheck)
 })
 
-const totalPages = computed(() => 
-    Math.max(1, Math.ceil(fileredChecks.value.length / pageSize.value))
-)
-
 const paginatedChecks = computed(() => {
     const start = (page.value - 1) * pageSize.value
 
-    return fileredChecks.value.slice(
+    return filteredChecks.value.slice(
         start,
         start + pageSize.value
     )
 })
 
-const startIndex = computed(() => 
-    fileredChecks.value.length
-        ? (page.value - 1) * pageSize.value + 1
-        : 0
-)
-
-const endIndex = computed(() => 
-    Math.min(
-        page.value * pageSize.value,
-        fileredChecks.value.length
-    )
-)
-
-watch([statusFilter, pageSize], () => {
+watch(statusFilter, () => {
     page.value = 1
 })
 
-watch(totalPages, value => {
-    page.value = Math.min(page.value, value)
-})
-
-const formatDate = (timestamp: number) => 
+const formatDate = (timestamp: number) =>
     new Date(timestamp).toLocaleString('en-GB', {
         day: '2-digit',
         month: 'short',
