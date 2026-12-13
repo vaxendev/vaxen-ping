@@ -41,13 +41,75 @@
         </div>
 
         <div class="mt-4 flex gap-0.5 sm:gap-1">
-            <div
+            <UTooltip
                 v-for="(block, index) in blocks"
                 :key="index"
-                :title="getTooltip(block)"
-                :class="getBlockColor(block)"
-                class="h-7 min-w-0 flex-1 cursor-pointer rounded-sm transition-opacity hover:opacity-60"
-            />
+                :delay-duration="0"
+                :content="{ side: 'top', sideOffset: 10 }"
+                :ui="{
+                    content: 'h-auto p-3 rounded-lg bg-default ring-1 ring-default shadow-xl'
+                }"
+                arrow
+            >
+                <UButton
+                    color="neutral"
+                    variant="ghost"
+                    :class="getBlockColor(block)"
+                    :aria-label="getBlockStatus(block)"
+                    class="h-7 min-w-0 flex-1 cursor-pointer rounded-sm p-0 transition-opacity hover:opacity-70"
+                />
+
+                <template #content>
+                    <div class="flex min-w-56 flex-col gap-3">
+                        <div class="flex items-center gap-2">
+                            <span
+                                :class="getBlockColor(block)"
+                                class="size-2 rounded-full"
+                            />
+
+                            <span class="text-sm font-medium">
+                                {{ getBlockStatus(block) }}
+                            </span>
+                        </div>
+
+                        <p class="text-xs text-muted">
+                            {{ formatDate(block.start) }}
+                            -
+                            {{ formatDate(block.end) }}
+                        </p>
+
+                        <div class="flex flex-col gap-2 border-t border-default pt-3">
+                            <div class="flex items-center justify-between">
+                                <span class="text-muted">Uptime</span>
+                                <span class="font-medium">
+                                    {{ getBlockUptime(block) }}
+                                </span>
+                            </div>
+
+                            <div class="flex items-center justify-between">
+                                <span class="text-muted">Total checks</span>
+                                <span>
+                                    {{ block.online + block.offline }}
+                                </span>
+                            </div>
+
+                            <div class="flex items-center justify-between">
+                                <span class="text-muted">Successful</span>
+                                <span class="text-green-500">
+                                    {{ block.online }}
+                                </span>
+                            </div>
+
+                            <div class="flex items-center justify-between">
+                                <span class="text-muted">Failed</span>
+                                <span class="text-red-500">
+                                    {{ block.offline }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </UTooltip>
         </div>
 
         <div class="mt-2 flex justify-between text-xs text-zinc-500">
@@ -179,24 +241,18 @@ const formatDate = (timestamp: number) =>
         minute: '2-digit'
     })
 
-const getTooltip = (block: {
-    start: number
-    end: number
-    online: number
-    offline: number
-}) => {
+const getBlockUptime = (block: UptimeBlock) => {
     const total = block.online + block.offline
 
-    const percentage = total
-        ? `${(block.online / total * 100).toFixed(2)}%`
-        : 'No data'
+    if (!total) return '—'
 
-    return [
-        `${formatDate(block.start)} - ${formatDate(block.end)}`,
-        `Uptime: ${percentage}`,
-        `Checks: ${total}`,
-        `Successful: ${block.online}`,,
-        `Failed: ${block.offline}`
-    ].join('\n')
+    return `${(block.online / total * 100).toFixed(2)}%`
+}
+
+const getBlockStatus = (block: UptimeBlock) => {
+    if (block.offline > 0) return 'Downtime'
+    if (block.online > 0) return 'Operational'
+
+    return 'No data'
 }
 </script>
