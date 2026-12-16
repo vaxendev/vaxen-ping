@@ -44,11 +44,15 @@
     </div>
     <UTable
         v-model:row-selection="rowSelection"
-        :data="endpoints"
+        :data="data"
         :columns="tableColumns"
-        :get-row-id="row => row.url" 
+        :sticky="mode === 'logs'"
+        :class="mode === 'logs' ? 'h-full overflow-auto' : ''"
+        :get-row-id="(row: MonitorRecord) => mode === 'logs'
+            ? `${row.url}-${row.lastCheck}`
+            : row.url"
         :ui="{
-            thead: 'bg-elevated/50',
+            thead: 'bg-elevated',
             th: 'text-muted font-medium py-2 px-3 first:rounded-tl-lg last:rounded-tr-lg',
             td: 'text-default',
             separator: 'bg-(--ui-border)'
@@ -114,25 +118,30 @@
 </template>
 
 <script setup lang="ts">
-type Endpoint = {
+type MonitorRecord = {
     url: string
     statusCode: number | null
     status: 'online' | 'offline'
     responseTime: number | null
-    errorMessage: string | null
+    errorMessage?: string | null
     lastCheck: number
 }
 
-const props = defineProps<{
-    endpoints: Endpoint[]
+const props = withDefaults(defineProps<{
+    data: MonitorRecord[]
     selectable?: boolean
-}>()
+    mode?: 'endpoints' | 'logs'
+}>(), {
+    data: () => [],
+    selectable: false,
+    mode: 'endpoints'
+})
 
 import type { TableColumn } from '@nuxt/ui'
 
 import { h, resolveComponent } from 'vue'
 
-const columns: TableColumn<Endpoint>[] = [
+const columns: TableColumn<MonitorRecord>[] = [
     {
         accessorKey: 'url',
         header: 'URL'
@@ -168,7 +177,7 @@ const selectedCount = computed(() => {
         .filter(value => value === true).length
 })
 
-const selectColumn: TableColumn<Endpoint> = {
+const selectColumn: TableColumn<MonitorRecord> = {
     id: 'select',
 
     header: ({ table }) => h(UCheckbox, {
@@ -203,8 +212,12 @@ const selectColumn: TableColumn<Endpoint> = {
 }
 
 const tableColumns = computed(() => {
-    return props.selectable
-        ? [selectColumn, ...columns]
+    const visibleColumns = props.mode === 'logs'
+        ? columns.filter(column => column.id !== 'actions')
         : columns
+
+    return props.selectable
+        ? [selectColumn, ...visibleColumns]
+        : visibleColumns
 })
 </script>

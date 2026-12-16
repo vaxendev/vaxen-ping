@@ -79,9 +79,11 @@
 </template>
 
 <script setup lang="ts">
+import { useFilters } from '~/composables/useFilters'
+
 const { data, status, refresh, totalEndpoints, onlineEndpoints, offlineEndpoints, lastCheck } = useEndpoints()
 
-const { search, selectedStatus, selectedSort, statuses, sortOptions, filteredEndpoints } = useEndpointFilters(data)
+const { search, selectedStatus, selectedSort, statuses, sortOptions, filteredData: filteredEndpoints } = useFilters(data)
 
 const responseHistory = computed(() => {
     const result: Record<string, number[]> = {}

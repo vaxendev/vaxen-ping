@@ -113,7 +113,7 @@
 </template>
 
 <script setup lang="ts">
-import AppPagination from '~/components/shared/AppPagination.vue'
+import AppPagination from '~/components/shared/TablePagination.vue'
 
 type EndpointCheck = {
     status: 'online' | 'offline'

@@ -4,6 +4,24 @@ export const useEndpoints = () => {
         cache: 'no-store'
     })
 
+    const logs = useState<NonNullable<typeof data.value>>(
+        'endpoint-logs',
+        () => []
+    )
+
+    watch(data, (endpoints) => {
+        if (!endpoints?.length) return
+
+        const newLogs = endpoints.filter(endpoint =>
+            !logs.value.some(log =>
+                log.url === endpoint.url &&
+                log.lastCheck === endpoint.lastCheck
+            )
+        )
+
+        logs.value = [...newLogs, ...logs.value]
+    }, { immediate: true })
+
     const totalEndpoints = computed(() => {
         return data.value?.length ?? 0
     })
@@ -27,6 +45,7 @@ export const useEndpoints = () => {
         status,
         error,
         refresh,
+        logs,
         totalEndpoints,
         onlineEndpoints,
         offlineEndpoints,

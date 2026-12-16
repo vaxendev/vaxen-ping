@@ -44,7 +44,7 @@ const props = withDefaults(defineProps<{
 const page = defineModel<number>('page', { required: true })
 const pageSize = defineModel<number>('pageSize', { required: true })
 
-const pageSizes = [10, 25, 50, 100].map(value => ({
+const pageSizes = (props.label === 'checks' ? [25, 50, 100, 200] : [10, 25, 50, 100]).map(value => ({
     label: `${value} per page`,
     value
 }))

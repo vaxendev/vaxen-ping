@@ -15,7 +15,6 @@ export const useEndpointUptime = () => {
 
         return (online / checks.length) * 100
     }
-
     function getUptimeBlocks(url: string) {
         const checks = history.value[url] ?? []
         const now = Date.now()

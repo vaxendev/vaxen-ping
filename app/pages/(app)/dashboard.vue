@@ -71,7 +71,7 @@
                 to="/endpoints"
             />
 
-            <EndpointTable :endpoints="(data ?? []).slice(0, 3)" />
+            <DataTable :data="(data ?? []).slice(0, 3)" />
         </UCard>
 
         <UCard class="min-w-0">
