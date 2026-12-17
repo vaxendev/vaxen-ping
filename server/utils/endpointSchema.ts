@@ -19,4 +19,13 @@ export const endpointSchema = z.object({
     isPaused: z.boolean().optional()
 })
 
+export const bulkUpdateEndpointSchema = z.object({
+    ids: z.array(z.uuid()).min(1),
+    isPaused: z.boolean()
+})
+
+export const bulkDeleteEndpointSchema = z.object({
+    ids: z.array(z.uuid()).min(1)
+})
+
 export const updateEndpointSchema = endpointSchema.partial()
