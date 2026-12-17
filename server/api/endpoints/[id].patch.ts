@@ -1,0 +1,48 @@
+import { prisma } from "../../utils/prisma"
+import { updateEndpointSchema } from "../../utils/endpointSchema"
+import { Prisma } from "../../generated/prisma/client"
+
+export default defineEventHandler(async (event) => {
+    try {
+        const id = getRouterParam(event, 'id')
+    
+        if (!id) {
+            throw createError({
+                statusCode: 400,
+                statusMessage: 'Endpoint ID is required'
+            })
+        }
+    
+        const body = await readValidatedBody(
+            event,
+            updateEndpointSchema.parse
+        )
+    
+        const endpoint = await prisma.endpoint.update({
+            where: {
+                id
+            },
+            data: body
+        })
+
+        return endpoint
+    } catch (error: unknown) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError) {
+            if (error.code === 'P2025') {
+                throw createError({
+                    statusCode: 404,
+                    statusMessage: 'Endpoint not found'
+                })
+            }
+        }
+
+        if (isError(error)) {
+            throw error
+        }
+
+        throw createError({
+            statusCode: 500,
+            statusMessage: 'Internal Server Error'
+        })
+    }
+})

@@ -1,0 +1,54 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../server/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum HttpMethod {
+  GET
+  POST
+  PUT
+  PATCH
+  DELETE
+  HEAD
+  OPTIONS
+}
+
+enum EndpointStatus {
+  PENDING
+  ONLINE
+  OFFLINE
+}
+
+model Endpoint {
+  id          String         @id @default(uuid())
+  name        String
+  url         String
+  method      HttpMethod     @default(GET)
+  status      EndpointStatus @default(PENDING)
+  interval    Int            @default(30)
+  timeout     Int            @default(5000)
+  isPaused    Boolean        @default(false)
+  lastCheckAt DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  logs CheckLog[]
+}
+
+model CheckLog {
+  id           String         @id @default(uuid())
+  endpointId   String
+  status       EndpointStatus
+  statusCode   Int?
+  responseTime Int?
+  errorMessage String?
+  checkedAt    DateTime       @default(now())
+
+  endpoint Endpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  @@index([endpointId, checkedAt])
+}
