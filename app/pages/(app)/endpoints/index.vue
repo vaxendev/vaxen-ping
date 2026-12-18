@@ -9,21 +9,21 @@
 
             <StatsCard
                 title="Active Monitoring"
-                value="—"
+                :value="activeEndpoints"
                 icon="i-lucide-activity"
                 icon-color="text-green-500"
             />
 
             <StatsCard
                 title="Paused"
-                value="—"
+                :value="pausedEndpoints"
                 icon="i-lucide-circle-pause"
                 icon-color="text-yellow-500"
             />
 
             <StatsCard
                 title="Avg. Uptime (24h)"
-                value="—"
+                :value="averageUptime"
                 icon="i-lucide-chart-no-axes-combined"
             />
         </div>
@@ -85,11 +85,57 @@
 <script setup lang="ts">
 import { useFilters } from '~/composables/useFilters'
 
-const { data } = useEndpoints()
+const { data, refresh, totalEndpoints, pausedEndpoints } = useEndpoints()
 
-const { search, selectedStatus, statuses, filteredData: filteredEndpoints } = useFilters(data)
+const { data: logs, refresh: refreshLogs } = useLogs()
 
-const totalEndpoints = computed(() => data.value?.length ?? 0)
+const { now } = useCountdown()
+
+const activeEndpoints = computed(() => {
+    return data.value?.filter(endpoint => !endpoint.isPaused).length ?? 0
+})
+
+const averageUptime = computed(() => {
+    const cutoff = now.value - 24 * 60 * 60 * 1000
+
+    const recentLogs = (logs.value ?? []).filter(log => {
+        return new Date(log.checkedAt).getTime() >= cutoff
+            && log.status !== 'PENDING'
+    })
+
+    if (!recentLogs.length) return '—'
+
+    const successful = recentLogs.filter(
+        log => log.status === 'ONLINE'
+    ).length
+
+    return `${(successful / recentLogs.length * 100).toFixed(2)}%`  
+})
+
+const latestLogs = computed(() => {
+    const result: Record<string, NonNullable<typeof logs.value>[number]> = {}
+
+    for (const log of logs.value ?? []) {
+        if (!(log.endpointId in result)) {
+            result[log.endpointId] = log
+        }
+    }
+
+    return result
+})
+
+const endpoints = computed(() => {
+    return (data.value ?? []).map(endpoint => ({
+        ...endpoint,
+        statusCode: latestLogs.value[endpoint.id]?.statusCode ?? null,
+        responseTime: latestLogs.value[endpoint.id]?.responseTime ?? null,
+        lastCheck: endpoint.lastCheckAt
+            ? new Date(endpoint.lastCheckAt).getTime()
+            : null
+    }))
+})
+
+const { search, selectedStatus, statuses, filteredData: filteredEndpoints } = useFilters(endpoints)
 
 const page = ref(1)
 const pageSize = ref(25)
@@ -100,7 +146,14 @@ const paginatedEndpoints = computed(() => {
     return filteredEndpoints.value.slice(start, start + pageSize.value)
 })
 
-watch([search, selectedStatus], () => {
+watch([search, selectedStatus, pageSize], () => {
     page.value = 1
 })
+
+usePolling(async () => {
+    await Promise.all([
+        refresh(),
+        refreshLogs(    )
+    ])
+}, 5000)
 </script>

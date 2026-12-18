@@ -48,9 +48,7 @@
         :columns="tableColumns"
         :sticky="mode === 'logs'"
         :class="mode === 'logs' ? 'h-full overflow-auto' : ''"
-        :get-row-id="(row: MonitorRecord) => mode === 'logs'
-            ? `${row.url}-${row.lastCheck}`
-            : row.url"
+        :get-row-id="(row: MonitorRecord) => row.id"
         :ui="{
             thead: 'bg-elevated',
             th: 'text-muted font-medium py-2 px-3 first:rounded-tl-lg last:rounded-tr-lg',
@@ -79,12 +77,26 @@
 
         <template #status-cell="{ row }">
             <UBadge
-                :color="row.original.status === 'online' ? 'success' : 'error'"
+                :color="row.original.isPaused
+                    ? 'neutral'
+                    : row.original.status === 'ONLINE'
+                        ? 'success'
+                        : row.original.status === 'OFFLINE'
+                            ? 'error'
+                            : 'warning'"
                 variant="soft"
-                class="capitalize gap-1"
+                class="gap-1"
             >
-                <span class="size-1.5 rounded-full bg-current"></span>
-                {{ row.original.status }}
+                <span class="size-1.5 rounded-full bg-current" />
+
+                {{ row.original.isPaused
+                    ? 'Paused'
+                    : row.original.status === 'ONLINE'
+                        ? 'Online'
+                        : row.original.status === 'OFFLINE'
+                            ? 'Offline'
+                            : 'Pending'
+                }}
             </UBadge>
         </template>
 
@@ -101,30 +113,45 @@
 
         <template #lastCheck-cell="{ row }">
             <span class="text-muted">
-                {{ new Date(row.original.lastCheck).toLocaleTimeString('en-GB') }}
+                {{ row.original.lastCheck !== null
+                    ? new Date(row.original.lastCheck).toLocaleTimeString('en-GB')
+                    : '—'
+                }}
             </span>
         </template>
 
-        <template #actions-cell>
-            <UButton
-                icon="i-lucide-ellipsis-vertical"
-                color="neutral"
-                variant="ghost"
-                disabled
-                aria-label="Endpoint actions"
-            />
+        <template #actions-cell="{ row }">
+            <UDropdownMenu
+                :items="getActions(row.original)"
+                :content="{ align: 'end' }"
+                :ui="{
+                    content: 'w-56 rounded-lg p-1',
+                    item: 'gap-3 px-3 py-2 cursor-pointer',
+                    itemLeadingIcon: 'size-4'
+                }"
+            >
+                <UButton
+                    icon="i-lucide-ellipsis-vertical"
+                    color="neutral"
+                    variant="ghost"
+                    class="cursor-pointer"
+                    aria-label="Endpoint actions"
+                />
+            </UDropdownMenu>
         </template>
     </UTable>
 </template>
 
 <script setup lang="ts">
 type MonitorRecord = {
+    id: string
     url: string
+    status: 'ONLINE' | 'OFFLINE' | 'PENDING'
     statusCode: number | null
-    status: 'online' | 'offline'
     responseTime: number | null
+    lastCheck: number | null
     errorMessage?: string | null
-    lastCheck: number
+    isPaused?: boolean
 }
 
 const props = withDefaults(defineProps<{
@@ -137,7 +164,55 @@ const props = withDefaults(defineProps<{
     mode: 'endpoints'
 })
 
-import type { TableColumn } from '@nuxt/ui'
+import type { TableColumn, DropdownMenuItem } from '@nuxt/ui'
+
+const { togglePause, checkNow } = useEndpointActions()
+
+const getActions = (endpoint: MonitorRecord): DropdownMenuItem[][] => {
+    return [
+        [
+            {
+                label: 'View details',
+                icon: 'i-lucide-eye',
+                to: `/monitoring/${endpoint.id}`
+            },
+            {
+                label: 'Edit endpoint',
+                icon: 'i-lucide-pencil',
+                disabled: true
+            }
+        ],
+        [
+            {
+                label: 'Check Now',
+                icon: 'i-lucide-refresh-cw',
+                disabled: endpoint.isPaused,
+                onSelect: () => checkNow(endpoint.id)
+            },
+            {
+                label: endpoint.isPaused
+                    ? 'Resume monitoring'
+                    : 'Pause monitoring',
+                icon: endpoint.isPaused
+                    ? 'i-lucide-play'
+                    : 'i-lucide-pause',
+                onSelect: () => togglePause(
+                    endpoint.id,
+                    endpoint.isPaused ?? false
+                )
+            }
+        ],
+        [
+            {
+                label: 'Delete endpoint',
+                icon: 'i-lucide-trash-2',
+                color: 'error',
+                disabled: true
+            }
+        ]
+    ]
+}
+
 
 import { h, resolveComponent } from 'vue'
 
