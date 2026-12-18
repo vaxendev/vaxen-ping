@@ -1,10 +1,10 @@
 <template>
     <UCard
         class="flex min-w-0 flex-col"
-        :ui="{ body: 'flex flex-1 flex-col justify-between gap-1 px-3 py-2 sm:px-3 sm:py-2 lg:[@media(max-height:719px)]:gap-0.5 lg:[@media(max-height:719px)]:py-1 [@media(min-height:960px)]:gap-4 [@media(min-height:960px)]:p-4' }"
+        :ui="{ body: 'flex flex-1 flex-col justify-between gap-2 p-3' }"
     >
-        <div class="flex items-center gap-2 sm:gap-3">
-            <div class="flex shrink-0 items-center justify-center size-8 rounded-lg bg-elevated [@media(min-height:960px)]:size-10">
+        <div class="flex items-center gap-3">
+            <div class="flex shrink-0 items-center justify-center size-8 rounded-lg bg-elevated">
                 <UIcon name="i-lucide-globe" class="size-5 text-muted" />
             </div>
 
@@ -19,12 +19,12 @@
             </div>
 
             <UBadge
-                :color="status === 'online' ? 'success' : 'error'"
+                :color="statusColor"
                 variant="soft"
-                class="capitalize gap-1"
+                class="gap-1"
             >
                 <span class="size-1.5 rounded-full bg-current" />
-                {{ status }}
+                {{ statusLabel }}
             </UBadge>
 
             <UButton
@@ -38,35 +38,35 @@
 
         <USeparator />
 
-        <div class="flex items-center justify-between gap-2 sm:gap-3">
+        <div class="flex items-center justify-between gap-3">
             <div class="flex flex-col gap-1">
-                <span class="text-sm/4 text-muted">
+                <span class="text-sm text-muted">
                     Response Time
                 </span>
-    
-                <p class="text-2xl/6 font-semibold">
-                    {{ responseTime !== null ? `${responseTime} ms` : '-' }}
+
+                <p class="text-2xl font-semibold">
+                    {{ responseTime !== null ? `${responseTime} ms` : '—' }}
                 </p>
             </div>
 
-            <div class="h-11 w-1/2 [&>div]:h-full [@media(min-height:960px)]:h-16">
+            <div class="h-12 w-1/2">
                 <ResponseTimeSparkline
-                    v-if="status === 'online'"
+                    v-if="status === 'ONLINE'"
                     :history="history"
+                    class="h-full"
                 />
 
-                <div v-else class="flex items-center justify-center">
-                    <span class="text-xs text-muted">No response</span>
+                <div v-else class="flex h-full items-center justify-center">
+                    <span class="text-xs text-muted">
+                        {{ status === 'PENDING' ? 'Waiting for check' : 'No response' }}
+                    </span>
                 </div>
             </div>
         </div>
 
         <USeparator />
 
-        <UptimeHistory
-            :url="url"
-            class="lg:[@media(max-height:719px)]:[row-gap:0.25rem]"
-        />
+        <UptimeHistory :logs="logs" />
 
         <USeparator />
 
@@ -75,7 +75,7 @@
                 <UIcon name="i-lucide-clock" class="size-4" />
 
                 <span>
-                    {{ checking ? 'Checking...' : `Next check in ${nextCheckIn}s` }}
+                    {{ countdownLabel }}
                 </span>
             </div>
 
@@ -86,25 +86,52 @@
                 variant="ghost"
                 size="sm"
                 class="cursor-pointer"
-                :to="`/monitoring/${hostname}`"
+                :to="`/monitoring/${id}`"
             />
         </div>
     </UCard>
 </template>
 
 <script setup lang="ts">
-import ResponseTimeSparkline from './ResponseTimeSparkline.vue';
+import ResponseTimeSparkline from './ResponseTimeSparkline.vue'
 
 const props = defineProps<{
+    id: string
     url: string
-    status: 'online' | 'offline'
+    status: 'ONLINE' | 'OFFLINE' | 'PENDING'
     responseTime: number | null
     history: number[]
     nextCheckIn: number
-    checking: boolean
+    isPaused: boolean
+    logs: {
+        status: 'ONLINE' | 'OFFLINE' | 'PENDING'
+        checkedAt: string
+    }[]
 }>()
 
 const hostname = computed(() => {
     return new URL(props.url).hostname
+})
+
+const statusColor = computed(() => {
+    if (props.status === 'ONLINE') return 'success'
+    if (props.status === 'OFFLINE') return 'error'
+
+    return 'warning'
+})
+
+const statusLabel = computed(() => {
+    if (props.status === 'ONLINE') return 'Online'
+    if (props.status === 'OFFLINE') return 'Offline'
+
+    return 'Pending'
+})
+
+const countdownLabel = computed(() => {
+    if (props.isPaused) return 'Paused'
+
+    if (props.nextCheckIn === 0) return 'Waiting for check...'
+
+    return `Next check in ${props.nextCheckIn}s`
 })
 </script>

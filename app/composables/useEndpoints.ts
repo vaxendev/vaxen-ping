@@ -1,43 +1,37 @@
 export const useEndpoints = () => {
-    const { data, status, error, refresh } = useFetch('/api/check', {
+    const { data, status, error, refresh } = useFetch('/api/endpoints', {
         key: 'endpoints',
         cache: 'no-store'
     })
-
-    const logs = useState<NonNullable<typeof data.value>>(
-        'endpoint-logs',
-        () => []
-    )
-
-    watch(data, (endpoints) => {
-        if (!endpoints?.length) return
-
-        const newLogs = endpoints.filter(endpoint =>
-            !logs.value.some(log =>
-                log.url === endpoint.url &&
-                log.lastCheck === endpoint.lastCheck
-            )
-        )
-
-        logs.value = [...newLogs, ...logs.value]
-    }, { immediate: true })
 
     const totalEndpoints = computed(() => {
         return data.value?.length ?? 0
     })
 
     const onlineEndpoints = computed(() => {
-        return data.value?.filter(item => item.status === 'online').length ?? 0
+        return data.value?.filter(item => item.status === 'ONLINE').length ?? 0
     })
 
     const offlineEndpoints = computed(() => {
-        return data.value?.filter(item => item.status === 'offline').length ?? 0
+        return data.value?.filter(item => item.status === 'OFFLINE').length ?? 0
+    })
+
+    const pendingEndpoints = computed(() => {
+        return data.value?.filter(item => item.status === 'PENDING').length ?? 0
+    })
+
+    const pausedEndpoints = computed(() => {
+        return data.value?.filter(item => item.isPaused).length ?? 0
     })
 
     const lastCheck = computed(() => {
-        if (!data.value?.length) return null
+        const timestamps = data.value
+            ?.filter(item => item.lastCheckAt !== null)
+            .map(item => new Date(item.lastCheckAt!).getTime()) ?? []
+        
+        if (!timestamps.length) return null
 
-        return Math.max(...data.value.map(item => item.lastCheck))
+        return Math.max(...timestamps)
     })
 
     return {
@@ -45,10 +39,11 @@ export const useEndpoints = () => {
         status,
         error,
         refresh,
-        logs,
         totalEndpoints,
         onlineEndpoints,
         offlineEndpoints,
+        pendingEndpoints,
+        pausedEndpoints,
         lastCheck
     }
 }

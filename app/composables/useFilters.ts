@@ -2,9 +2,10 @@ import type { Ref } from 'vue'
 
 type FilterItem = {
     url: string
+    name?: string
     status: string
     responseTime?: number | null
-    lastCheck?: number
+    checkedAt?: string
 }
 
 export function useFilters<T extends FilterItem>(
@@ -21,8 +22,11 @@ export function useFilters<T extends FilterItem>(
             label: mode === 'logs' ? 'All statuses' : 'All endpoints',
             value: 'all'
         },
-        { label: 'Online', value: 'online' },
-        { label: 'Offline', value: 'offline' }
+        { label: 'Online', value: 'ONLINE' },
+        { label: 'Offline', value: 'OFFLINE' },
+        ...(mode === 'endpoints'
+            ? [{ label: 'Pending', value: 'PENDING' }]
+            : [])
     ]
 
     const sortOptions = [
@@ -46,7 +50,8 @@ export function useFilters<T extends FilterItem>(
 
         const filtered = (data.value ?? []).filter(item => {
             const matchesSearch =
-                item.url.toLowerCase().includes(query)
+                item.url.toLowerCase().includes(query) ||
+                (item.name ?? '').toLowerCase().includes(query)
 
             const matchesStatus =
                 selectedStatus.value === 'all' ||
@@ -55,7 +60,10 @@ export function useFilters<T extends FilterItem>(
             const matchesRange =
                 mode !== 'logs' ||
                 selectedRange.value === 0 ||
-                (item.lastCheck ?? 0) >= cutoff
+                (
+                    item.checkedAt !== undefined &&
+                    new Date(item.checkedAt).getTime() >= cutoff
+    )
 
             return matchesSearch && matchesStatus && matchesRange
         })

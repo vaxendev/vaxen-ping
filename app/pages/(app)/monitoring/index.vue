@@ -1,8 +1,7 @@
 <template>
-    <div class="flex flex-col flex-1 min-h-0 gap-3 lg:[@media(max-height:719px)]:gap-2">
+    <div class="flex flex-col flex-1 min-h-0 gap-3">
 
         <MonitoringStatus
-            class="lg:[@media(max-height:719px)]:[&>[data-slot=body]]:py-1"
             :total="totalEndpoints"
             :online="onlineEndpoints"
             :offline="offlineEndpoints"
@@ -42,23 +41,25 @@
             </div>
         </div>
 
-        <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain lg:[container-type:size]">
+        <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
             <div class="grid grid-cols-1 gap-3 p-px md:grid-cols-2 lg:grid-cols-3">
                 <MonitoringCard
                     v-for="endpoint in filteredEndpoints"
-                    :key="endpoint.url"
-                    class="lg:min-h-[calc(50cqh_-_0.375rem_-_1px)]"
+                    :key="endpoint.id"
+                    :id="endpoint.id"
+                    class="min-h-64"
                     :url="endpoint.url"
                     :status="endpoint.status"
                     :response-time="endpoint.responseTime"
-                    :history="responseHistory[endpoint.url] ?? []"
-                    :next-check-in="nextCheckIn"
-                    :checking="status === 'pending'"
+                    :history="responseHistory[endpoint.id] ?? []"
+                    :next-check-in="getNextCheckIn(endpoint.lastCheckAt, endpoint.interval)"
+                    :is-paused="endpoint.isPaused"
+                    :logs="endpointLogs[endpoint.id] ?? []"
                 />
             </div>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm text-muted shrink-0">
+        <div class="flex flex-wrap items-center justify-between gap-3 text-sm text-muted shrink-0">
             <span>
                 Showing {{ filteredEndpoints.length }} of {{ totalEndpoints }} endpoints
             </span>
@@ -83,21 +84,65 @@ import { useFilters } from '~/composables/useFilters'
 
 const { data, status, refresh, totalEndpoints, onlineEndpoints, offlineEndpoints, lastCheck } = useEndpoints()
 
-const { search, selectedStatus, selectedSort, statuses, sortOptions, filteredData: filteredEndpoints } = useFilters(data)
+const { data: logs, refresh: refreshLogs } = useLogs()
 
 const responseHistory = computed(() => {
     const result: Record<string, number[]> = {}
 
-    for (const [url, checks] of Object.entries(history.value)) {
-        result[url] = checks
-            .map(check => check.responseTime)
-            .filter((time): time is number => time !== null)
-            .slice(-20)
+    for (const log of [...(logs.value ?? [])].reverse()) {
+        if (log.responseTime === null) continue
+
+        const checks = result[log.endpointId] ??= []
+
+        checks.push(log.responseTime)
+    }
+
+    for (const id of Object.keys(result)) {
+        result[id] = result[id]!.slice(-20)
     }
 
     return result
 })
 
-const { history } = useEndpointHistory()
-const nextCheckIn = useState('monitoring-next-check-in', () => 60)
+const latestResponseTimes = computed(() => {
+    const result: Record<string, number | null> = {}
+
+    for (const log of logs.value ?? []) {
+        if (!(log.endpointId in result)) {
+            result[log.endpointId] = log.responseTime
+        }
+    }
+
+    return result
+})
+
+const endpoints = computed(() => {
+    return (data.value ?? []).map(endpoint => ({
+        ...endpoint,
+        responseTime: latestResponseTimes.value[endpoint.id] ?? null
+    }))
+})
+
+const { search, selectedStatus, selectedSort, statuses, sortOptions, filteredData: filteredEndpoints } = useFilters(endpoints)
+
+const { getNextCheckIn } = useCountdown()
+
+usePolling(async () => {
+    await Promise.all([
+        refresh(),
+        refreshLogs()
+    ])
+}, 5000)
+
+const endpointLogs = computed(() => {
+    const result: Record<string, NonNullable<typeof logs.value>> = {}
+
+    for (const log of logs.value ?? []) {
+        const checks = result[log.endpointId] ??= []
+
+        checks.push(log)
+    }
+
+    return result
+})
 </script>

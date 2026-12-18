@@ -139,7 +139,7 @@
 <script setup lang="ts">
 type EndpointCheck = {
     responseTime: number | null
-    status: 'online' | 'offline'
+    status: 'ONLINE' | 'OFFLINE' | 'PENDING'
     lastCheck: number
 }
 
@@ -190,7 +190,7 @@ const uptime = computed(() => {
 
     if (!checks.length) return null
 
-    const online = checks.filter(check => check.status === 'online').length
+    const online = checks.filter(check => check.status === 'ONLINE').length
 
     return (online / checks.length * 100).toFixed(2)
 })
@@ -216,7 +216,7 @@ const blocks = computed<UptimeBlock[]>(() => {
 
         if (!block) continue
 
-        if (check.status === 'online') {
+        if (check.status === 'ONLINE') {
             block.online++
         } else {
             block.offline++

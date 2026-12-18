@@ -13,7 +13,7 @@
             v-if="endpoint"
             :url="endpoint.url"
             :status="endpoint.status"
-            :last-check="endpoint.lastCheck"
+            :last-check="lastCheck"
         />
 
         <div
@@ -29,7 +29,7 @@
 
             <StatsCard
                 title="Response Time"
-                :value="endpoint.responseTime !== null ? `${endpoint?.responseTime} ms` : '-'"
+                :value="latestCheck?.responseTime != null ? `${latestCheck.responseTime} ms` : '—'"
                 icon="i-lucide-clock"
             />
 
@@ -41,14 +41,14 @@
 
             <StatsCard
                 title="HTTP Status"
-                :value="endpoint.statusCode ?? '—'"
+                :value="latestCheck?.statusCode ?? '—'"
                 icon="i-lucide-circle-check"
-                :icon-color="endpoint.status === 'online' ? 'text-green-500' : 'text-red-500'"
+                :icon-color="endpoint.status === 'ONLINE' ? 'text-green-500' : endpoint.status === 'OFFLINE' ? 'text-red-500' : 'text-muted'"
             />
         </div>
 
-        <EndpointResponseChart 
-            v-if="endpoint" 
+        <EndpointResponseChart
+            v-if="endpoint"
             :history="endpointHistory"
         />
 
@@ -67,31 +67,39 @@
 <script setup lang="ts">
 const route = useRoute()
 
+const id = computed(() => String(route.params.id))
+
 const { data } = useEndpoints()
 
-const { getUptime } = useEndpointUptime()
-
-const id = computed(() => route.params.id)
-
 const endpoint = computed(() => {
-    return data.value?.find(item => {
-        return new URL(item.url).hostname === id.value
-    })
+    return data.value?.find(item => item.id === id.value)
 })
 
-const { history } = useEndpointHistory()
+const { data: logs } = useFetch(() => `/api/endpoints/${id.value}/logs`)
+
+const latestCheck = computed(() => {
+    return logs.value?.[0] ?? null
+})
+
+const lastCheck = computed(() => {
+    if (!endpoint.value?.lastCheckAt) return null
+
+    return new Date(endpoint.value.lastCheckAt).getTime()
+})
 
 const endpointChecks = computed(() => {
-    if (!endpoint.value) return []
-
-    return history.value[endpoint.value.url] ?? []
+    return (logs.value ?? []).map(log => ({
+        ...log,
+        url: endpoint.value?.url ?? '',
+        lastCheck: new Date(log.checkedAt).getTime()
+    }))
 })
 
 const endpointHistory = computed(() => {
-    return endpointChecks.value.flatMap(check => 
+    return [...endpointChecks.value].reverse().flatMap(check =>
         check.responseTime === null ? [] : [{
             responseTime: check.responseTime,
-            lastCheck: check.lastCheck  
+            lastCheck: check.lastCheck
         }]
     )
 })
@@ -100,7 +108,7 @@ const avgResponse = computed(() => {
     const times = endpointHistory.value.map(item => item.responseTime)
 
     if (!times.length) return '—'
-    
+
     const avg = Math.round(
         times.reduce((sum, time) => sum + time, 0) / times.length
     )
@@ -109,10 +117,18 @@ const avgResponse = computed(() => {
 })
 
 const uptime = computed(() => {
-    if (!endpoint.value) return '—'
+    const cutoff = Date.now() - 24 * 60 * 60 * 1000
 
-    const value = getUptime(endpoint.value.url)
+    const checks = endpointChecks.value.filter(check =>
+        check.lastCheck >= cutoff
+    )
 
-    return value === null ? '—' : `${value.toFixed(2)}%`
+    if (!checks.length) return '—'
+
+    const successful = checks.filter(check =>
+        check.status === 'ONLINE'
+    ).length
+
+    return `${((successful / checks.length) * 100).toFixed(2)}%`
 })
 </script>

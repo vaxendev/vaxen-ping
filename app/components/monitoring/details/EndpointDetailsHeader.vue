@@ -30,7 +30,7 @@
             </div>
 
             <UBadge
-                :color="status === 'online' ? 'success' : 'error'"
+                :color="status === 'ONLINE' ? 'success' : 'error'"
                 variant="soft"
                 class="capitalize gap-1"
             >
@@ -57,7 +57,7 @@
             </div>
 
             <span class="text-muted">
-                Last check: {{ new Date(lastCheck).toLocaleTimeString('en-GB') }}
+                Last check: {{ lastCheck !== null ? new Date(lastCheck).toLocaleString() : 'Never checked' }}
             </span>
         </div>
     </UCard>
@@ -66,8 +66,8 @@
 <script setup lang="ts">
 const props = defineProps<{
     url: string
-    status: 'online' | 'offline'
-    lastCheck: number
+    status: 'ONLINE' | 'OFFLINE' | 'PENDING'
+    lastCheck: number | null
 }>()
 
 const hostname = computed(() => new URL(props.url).hostname)

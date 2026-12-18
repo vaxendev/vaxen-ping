@@ -1,6 +1,6 @@
 
 <template>
-    <section class="rounded-xl border border-default bg-default">
+    <section class="flex flex-col rounded-xl border border-default bg-default">
         <div class="flex flex-wrap items-center justify-between gap-4 p-5">
             <div>
                 <h2 class="font-semibold">
@@ -12,33 +12,34 @@
                 </p>
             </div>
 
-            <select
+           <select
                 v-model="statusFilter"
                 class="rounded-md border border-default bg-default px-3 py-2 text-sm outline-none"
             >
                 <option value="all">All Status</option>
-                <option value="online">Online</option>
-                <option value="offline">Offline</option>
+                <option value="ONLINE">Online</option>
+                <option value="OFFLINE">Offline</option>
+                <option value="PENDING">Pending</option>
             </select>
         </div>
 
-        <div class="overflow-x-auto">
-            <table class="w-full whitespace-nowrap text-left text-sm">
-                <thead class="border-y border-default bg-elevated/20 text-muted">
+        <div class="max-h-144 overflow-auto table-scroll">
+           <table class="w-full whitespace-nowrap text-left text-sm border-separate border-spacing-0">
+                <thead class="sticky top-0 z-20 bg-default text-muted">
                     <tr>
-                        <th class="px-5 py-3 font-medium">
+                        <th class="px-5 py-3 font-medium border-b border-default">
                             Timestamp
                         </th>
 
-                        <th class="px-5 py-3 font-medium">
+                        <th class="px-5 py-3 font-medium border-b border-default">
                             Status
                         </th>
 
-                        <th class="px-5 py-3 font-medium">
+                        <th class="px-5 py-3 font-medium border-b border-default">
                             HTTP Code
                         </th>
 
-                        <th class="px-5 py-3 font-medium">
+                        <th class="px-5 py-3 font-medium border-b border-default">
                             Response Time
                         </th>
                     </tr>
@@ -56,17 +57,19 @@
 
                         <td class="px-5 py-3">
                             <UBadge
-                                :color="check.status === 'online' ? 'success' : 'error'"
+                                :color="check.status === 'ONLINE' ? 'success' : check.status === 'OFFLINE' ? 'error' : 'warning'"
                                 variant="soft"
                             >
                                 <span
                                     class="size-1.5 rounded-full"
-                                    :class="check.status === 'online'
-                                        ? 'bg-green-500'
-                                        : 'bg-red-500'"
+                                    :class="{
+                                        'bg-green-500': check.status === 'ONLINE',
+                                        'bg-red-500': check.status === 'OFFLINE',
+                                        'bg-yellow-500': check.status === 'PENDING'
+                                    }"
                                 />
 
-                                {{ check.status === 'online' ? 'Online' : 'Offline' }}
+                                {{ check.status === 'ONLINE' ? 'Online' : check.status === 'OFFLINE' ? 'Offline' : 'Pending' }}
                             </UBadge>
                         </td>
 
@@ -116,7 +119,7 @@
 import AppPagination from '~/components/shared/TablePagination.vue'
 
 type EndpointCheck = {
-    status: 'online' | 'offline'
+    status: 'ONLINE' | 'OFFLINE' | 'PENDING'
     responseTime: number | null
     lastCheck: number
     statusCode?: number | null
@@ -126,7 +129,7 @@ const props = defineProps<{
     checks: EndpointCheck[]
 }>()
 
-const statusFilter = ref<'all' | 'online' | 'offline'>('all')
+const statusFilter = ref<'all' | 'ONLINE' | 'OFFLINE' | 'PENDING'>('all')
 const page = ref(1)
 const pageSize = ref(10)
 
@@ -161,3 +164,27 @@ const formatDate = (timestamp: number) =>
         second: '2-digit'
     })
 </script>
+
+<style scoped>
+.table-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+.table-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.table-scroll::-webkit-scrollbar-thumb {
+    background: #52525b;
+    border-radius: 10px;
+}
+
+.table-scroll::-webkit-scrollbar-thumb:hover {
+    background: #71717a;
+}
+
+.table-scroll::-webkit-scrollbar-button {
+    display: none;
+}
+</style>
