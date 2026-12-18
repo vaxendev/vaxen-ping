@@ -6,20 +6,21 @@ export async function checkEndpoint(url: string) {
 
     try {
         const start = performance.now()
+
         const response = await fetch(url, {
             signal: AbortSignal.timeout(5000)
-        })        
+        })
+
         const end = performance.now()
 
         statusCode = response.status
         status = response.ok ? 'online' : 'offline'
         responseTime = Math.round(end - start)
-    } catch (error) {
-        console.log(error);
+    } catch (error: unknown) {
+        console.error(error)
 
         errorMessage = 'Request failed'
-    }   
-
+    }
 
     return {
         url,
