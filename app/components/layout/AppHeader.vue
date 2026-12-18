@@ -55,7 +55,7 @@
                 square
                 class="cursor-pointer"
                 aria-label="Refresh"
-                @click="checkNow"
+                @click="refreshData"
                 :loading="pending"
             />
 
@@ -65,7 +65,7 @@
                 size="lg"
                 class="bg-red-500 hover:bg-red-600 text-white cursor-pointer"
                 @click="checkNow"
-                :loading="pending"
+                :loading="checking"
             />
         </div>
         
@@ -134,14 +134,45 @@ const currentPage = computed(() => {
 })
 
 const pending = ref(false)
+const checking = ref(false)
 
-async function checkNow() {
+const { data: endpoints } = useEndpoints()
+
+const refreshData = async () => {
+    if (pending.value) return
+
     pending.value = true
 
     try {
-        await refreshNuxtData('endpoints')
+        await refreshNuxtData(['endpoints', 'logs'])
     } finally {
         pending.value = false
+    }
+}
+
+const checkNow = async () => {
+    if (checking.value) return
+
+    checking.value = true
+
+    try {
+        const activeEndpoints = (endpoints.value ?? []).filter(
+            endpoint => !endpoint.isPaused
+        )
+
+        const targets = route.path.startsWith('/monitoring/')
+            ? activeEndpoints.filter(endpoint => endpoint.id === route.params.id)
+            : activeEndpoints
+
+        for (const endpoint of targets) {
+            await $fetch(`/api/endpoints/${endpoint.id}/check`, {
+                method: 'POST'
+            }).catch(console.error)
+        }
+
+        await refreshNuxtData(['endpoints', 'logs'])
+    } finally {
+        checking.value = false
     }
 }
 </script>

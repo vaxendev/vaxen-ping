@@ -63,9 +63,12 @@ export async function checkEndpointV2(
         })
 
         statusCode = response.status
-        status = response.ok ? 'ONLINE' : 'OFFLINE'
 
-        if (!response.ok) {
+        const isSuccessful = response.status >= 200 && response.status < 400
+
+        status = isSuccessful ? 'ONLINE' : 'OFFLINE'
+
+        if (!isSuccessful) {
             errorMessage = `HTTP ${response.status}`
         }
 

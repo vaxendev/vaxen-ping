@@ -90,7 +90,7 @@ const handleDelete = async () => {
         const success = await deleteEndpoint(props.endpoint.id)
 
         if (success) {
-            open.value = true
+            open.value = false
         }
     } finally {
         loading.value = false

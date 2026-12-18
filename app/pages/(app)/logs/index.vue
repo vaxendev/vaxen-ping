@@ -105,27 +105,17 @@
 <script setup lang="ts">
 import { useFilters } from '~/composables/useFilters'
 
-const { logs } = useEndpoints()
+const { data, refresh, totalChecks, successfulChecks, failedChecks, successRate } = useLogs()
+
+const logs = computed(() => {
+    return (data.value ?? []).map(log => ({
+        ...log,
+        url: log.endpoint.url,
+        lastCheck: new Date(log.checkedAt).getTime()
+    }))
+})
 
 const { search, selectedStatus, selectedRange, statuses, ranges, filteredData: filteredLogs } = useFilters(logs, 'logs')
-
-const totalChecks = computed(() => logs.value.length)
-
-const successfulChecks = computed(() =>
-    logs.value.filter(item => item.status === 'online').length
-)
-
-const failedChecks = computed(() =>
-    logs.value.filter(item => item.status === 'offline').length
-)
-
-const successRate = computed(() => {
-    if (!totalChecks.value) return 0
-
-    return Math.round(
-        successfulChecks.value / totalChecks.value * 100
-    )
-})
 
 const page = ref(1)
 const pageSize = ref(25)
@@ -136,7 +126,11 @@ const paginatedLogs = computed(() => {
     return filteredLogs.value.slice(start, start + pageSize.value)
 })
 
-watch([search, selectedStatus, selectedRange], () => {
+watch([search, selectedStatus, selectedRange, pageSize], () => {
     page.value = 1
 })
+
+usePolling(async () => {
+    await refresh()
+}, 5000)
 </script>

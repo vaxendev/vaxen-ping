@@ -2,15 +2,15 @@
     <div class="space-y-4">
         <div
             v-for="item in recentActivity"
-            :key="item.url"
+            :key="item.id"
             class="flex items-center gap-3"
         >
             <div class="flex size-9 shrink-0 items-center justify-center rounded-full bg-elevated">
                 <UIcon
-                    :name="item.status === 'online'
+                    :name="item.status === 'ONLINE'
                         ? 'i-lucide-circle-check'
                         : 'i-lucide-circle-x'"
-                    :class="item.status === 'online'
+                    :class="item.status === 'ONLINE'
                         ? 'text-green-500'
                         : 'text-red-500'"
                     class="size-5"
@@ -28,7 +28,7 @@
             </div>
 
             <span class="text-xs text-muted shrink-0">
-                {{ item.status === 'online'
+                {{ item.status === 'ONLINE'
                     ? `Online (${item.statusCode})`
                     : 'Offline'
                 }}
@@ -39,9 +39,10 @@
 
 <script setup lang="ts">
 type Endpoint = {
+    id: string
     url: string
     statusCode: number | null
-    status: 'online' | 'offline'
+    status: 'ONLINE' | 'OFFLINE' | 'PENDING'
     responseTime: number | null
     errorMessage: string | null
     lastCheck: number

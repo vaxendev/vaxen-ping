@@ -189,6 +189,8 @@ const handleAdd = async () => {
     try {
         const success = await addEndpoint({
             ...form,
+            name: form.name.trim(),
+            url: normalizeUrl(form.url),
             isPaused: !enabled.value
         })
 
@@ -208,5 +210,15 @@ const handleAdd = async () => {
     } finally {
         loading.value = false
     }
+}
+
+const normalizeUrl = (url: string) => {
+    const value = url.trim()
+
+    if (/^[a-z][a-z\d+.-]*:\/\//i.test(value)) {
+        return value
+    }
+
+    return `https://${value}`
 }
 </script>
