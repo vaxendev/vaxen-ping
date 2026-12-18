@@ -140,9 +140,16 @@
             </UDropdownMenu>
         </template>
     </UTable>
+
+    <DeleteEndpointModal
+        v-model:open="deleteModalOpen"
+        :endpoint="selectedEndpoint"
+    />
 </template>
 
 <script setup lang="ts">
+import DeleteEndpointModal from '~/components/endpoints/DeleteEndpointModal.vue'
+
 type MonitorRecord = {
     id: string
     url: string
@@ -167,6 +174,15 @@ const props = withDefaults(defineProps<{
 import type { TableColumn, DropdownMenuItem } from '@nuxt/ui'
 
 const { togglePause, checkNow } = useEndpointActions()
+
+const deleteModalOpen = ref(false)
+
+const selectedEndpoint = ref<MonitorRecord | null>(null)
+
+const openDeleteModal = (endpoint: MonitorRecord) => {
+    selectedEndpoint.value = endpoint
+    deleteModalOpen.value = true
+}
 
 const getActions = (endpoint: MonitorRecord): DropdownMenuItem[][] => {
     return [
@@ -204,10 +220,10 @@ const getActions = (endpoint: MonitorRecord): DropdownMenuItem[][] => {
         ],
         [
             {
-                label: 'Delete endpoint',
+                label: 'Delete Endpoint',
                 icon: 'i-lucide-trash-2',
                 color: 'error',
-                disabled: true
+                onSelect: () => openDeleteModal(endpoint)
             }
         ]
     ]

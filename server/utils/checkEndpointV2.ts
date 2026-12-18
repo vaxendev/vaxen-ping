@@ -1,4 +1,6 @@
 import type { HttpMethod } from "../generated/prisma/client"
+import { validateTargetUrl } from './validateTargetUrl'
+import { Agent, fetch } from 'undici'
 
 interface CheckEndpointOptions {
     url: string
@@ -14,11 +16,6 @@ interface CheckEndpointResult {
     checkedAt: Date
 }
 
-const allowedOrigins = new Set([
-    'https://example.com',
-    'https://api.github.com'
-])
-
 export async function checkEndpointV2(
     options: CheckEndpointOptions
 ): Promise<CheckEndpointResult> {
@@ -31,19 +28,36 @@ export async function checkEndpointV2(
 
     const start = performance.now()
 
-    try {
-        const target = new URL(url)
+    let dispatcher: Agent | undefined
 
-        if (!allowedOrigins.has(target.origin)) {
-            throw new Error('URL is not allowed')
-        }
+    try {
+        const { target, addresses } = await validateTargetUrl(url)
 
         if (method !== 'GET' && method !== 'HEAD') {
             throw new Error('HTTP method is not allowed')
         }
 
+        const address = addresses[0]
+
+        if (!address) {
+            throw new Error('No valid IP address found')
+        }
+
+        dispatcher = new Agent({
+            connect: {
+                lookup: (_hostname, options, callback) => {
+                    if (options.all) {
+                        callback(null, [address])
+                    } else {
+                        callback(null, address.address, address.family)
+                    }
+                }
+            }
+        })
+
         const response = await fetch(target, {
             method,
+            dispatcher,
             signal: AbortSignal.timeout(timeout),
             redirect: 'manual'
         })
@@ -66,6 +80,8 @@ export async function checkEndpointV2(
         }
     } finally {
         responseTime = Math.round(performance.now() - start)
+
+        await dispatcher?.destroy()
     }
 
     return {

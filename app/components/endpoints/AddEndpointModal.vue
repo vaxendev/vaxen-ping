@@ -40,6 +40,7 @@
                     required
                 >
                     <UInput
+                        v-model="form.name"
                         placeholder="e.g. Production API"
                         class="w-full"
                         size="md"
@@ -52,6 +53,7 @@
                     required
                 >
                     <UInput
+                        v-model="form.url"
                         icon="i-lucide-link"
                         placeholder="https://api.example.com/health"
                         type="url"
@@ -71,24 +73,24 @@
                 <div class="grid grid-cols-2 gap-3">
                     <UFormField label="HTTP METHOD" name="method">
                         <USelect
+                            v-model="form.method"
                             :items="['GET', 'HEAD']"
-                            default-value="GET"
                             class="w-full"
                         />
                     </UFormField>
 
                     <UFormField label="Check Interval" name="interval">
                         <USelect
-                            :items="['30 seconds', '1 minute', '5 minutes', '30 minutes']"
-                            default-value="1 minute"
+                            v-model="form.interval"
+                            :items="intervals"
                             class="w-full"
                         />
                     </UFormField>
 
                     <UFormField label="Request Timeout" name="timeout">
                         <USelect
-                            :items="['5 seconds', '10 seconds', '15 second', '30 seconds']"
-                            default-value="5 seconds"
+                            v-model="form.timeout"
+                            :items="timeouts"
                             class="w-full"
                         />
                     </UFormField>
@@ -141,6 +143,9 @@
                     label="Add Endpoint"
                     size="lg"
                     class="bg-red-500 hover:bg-red-600 text-white cursor-pointer gap-1.5"
+                    :loading="loading"
+                    :disabled="!form.name.trim() || !form.url.trim()"
+                    @click="handleAdd"
                 />
             </div>
         </template>
@@ -150,4 +155,58 @@
 <script setup lang="ts">
 const open = ref(false)
 const enabled = ref(true)
+const loading = ref(false)
+
+const { addEndpoint } = useEndpointActions()
+
+const form = reactive({
+    name: '',
+    url: '',
+    method: 'GET' as 'GET' | 'HEAD',
+    interval: 60,
+    timeout: 5000
+})
+
+const intervals = [
+    { label: '30 seconds', value: 30 },
+    { label: '1 minute', value: 60 },
+    { label: '5 minutes', value: 300 },
+    { label: '30 minutes', value: 1800 }
+]
+
+const timeouts = [
+    { label: '5 seconds', value: 5000 },
+    { label: '10 seconds', value: 10000 },
+    { label: '15 seconds', value: 15000 },
+    { label: '30 seconds', value: 30000 }
+]
+
+const handleAdd = async () => {
+    if (!form.name.trim() || !form.url.trim() || loading.value) return
+
+    loading.value = true
+
+    try {
+        const success = await addEndpoint({
+            ...form,
+            isPaused: !enabled.value
+        })
+
+        if (success) {
+            open.value = false
+
+            Object.assign(form, {
+                name: '',
+                url: '',
+                method: 'GET',
+                interval: 60,
+                timeout: 5000
+            })
+
+            enabled.value = true
+        }
+    } finally {
+        loading.value = false
+    }
+}
 </script>

@@ -10,7 +10,7 @@
                     <div class="flex shrink-0 items-center justify-center size-12 rounded-lg bg-red-500/10">
                         <UIcon
                             name="i-lucide-trash-2"
-                            class="size-6 text-red-500"
+                            class="size-6 text-red-400"
                         />
                     </div>
 
@@ -54,7 +54,8 @@
                     label="Delete Endpoint"
                     icon="i-lucide-trash-2"
                     color="error"
-                    class="cursor-pointer"
+                    class="cursor-pointer text-white"
+                    :ui="{ leadingIcon: 'text-white' }"
                     :loading="loading"
                     :disabled="!endpoint"
                     @click="handleDelete"

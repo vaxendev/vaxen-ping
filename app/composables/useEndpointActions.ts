@@ -70,5 +70,37 @@ export const useEndpointActions = () => {
         }
     }
 
-    return { togglePause, checkNow, deleteEndpoint }
+    const addEndpoint = async (body: {
+        name: string
+        url: string
+        method: 'GET' | 'HEAD'
+        interval: number
+        timeout: number
+        isPaused: boolean
+    }) => {
+        try {
+            await $fetch('/api/endpoints', {
+                method: 'POST',
+                body
+            })
+
+            await refreshNuxtData('endpoints')
+
+            toast.add({
+                title: 'Endpoint added successfully',
+                color: 'success'
+            })
+
+            return true
+        } catch {
+            toast.add({
+                title: 'Failed to add endpoint',
+                color: 'error'
+            })
+
+            return false
+        }
+    }
+
+    return { togglePause, checkNow, deleteEndpoint, addEndpoint }
 }
