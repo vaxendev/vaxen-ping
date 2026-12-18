@@ -69,13 +69,21 @@ const route = useRoute()
 
 const id = computed(() => String(route.params.id))
 
-const { data } = useEndpoints()
+const { data, refresh } = useEndpoints()
+
+const { now } = useCountdown()
 
 const endpoint = computed(() => {
     return data.value?.find(item => item.id === id.value)
 })
 
-const { data: logs } = useFetch(() => `/api/endpoints/${id.value}/logs`)
+const { data: logs, refresh: refreshLogs } = useFetch(
+    () => `/api/endpoints/${id.value}/logs`,
+    {
+        key: 'endpoint-details-logs',
+        cache: 'no-store'
+    }
+)
 
 const latestCheck = computed(() => {
     return logs.value?.[0] ?? null
@@ -117,10 +125,11 @@ const avgResponse = computed(() => {
 })
 
 const uptime = computed(() => {
-    const cutoff = Date.now() - 24 * 60 * 60 * 1000
+    const cutoff = now.value - 24 * 60 * 60 * 1000
 
     const checks = endpointChecks.value.filter(check =>
-        check.lastCheck >= cutoff
+        check.lastCheck >= cutoff &&
+        check.status !== 'PENDING'
     )
 
     if (!checks.length) return '—'
@@ -131,4 +140,8 @@ const uptime = computed(() => {
 
     return `${((successful / checks.length) * 100).toFixed(2)}%`
 })
+
+usePolling(async () => {
+    await Promise.all([refresh(), refreshLogs()])
+}, 5000)
 </script>

@@ -29,7 +29,7 @@
                 square
                 class="cursor-pointer"
                 aria-label="Refresh"
-                @click="checkNow"
+                @click="refreshData"
                 :loading="pending"
             />
 
@@ -39,7 +39,7 @@
                 size="lg"
                 class="bg-red-500 hover:bg-red-600 text-white cursor-pointer"
                 @click="checkNow"
-                :loading="pending"
+                :loading="checking"
             />
         </div>
 
@@ -68,8 +68,8 @@
                 :loading="checking"
             />
         </div>
-        
-        <div 
+
+        <div
             v-if="route.path === '/endpoints'"
             class="flex items-center gap-3"
         >
@@ -81,11 +81,11 @@
                 square
                 class="cursor-pointer"
                 aria-label="Refresh"
-                @click="checkNow"
+                @click="refreshData"
                 :loading="pending"
             />
 
-            <AddEndpointModal v-if="route.path === '/endpoints'" />
+            <AddEndpointModal />
         </div>
     </div>
 </template>
@@ -144,7 +144,11 @@ const refreshData = async () => {
     pending.value = true
 
     try {
-        await refreshNuxtData(['endpoints', 'logs'])
+        await refreshNuxtData([
+            'endpoints',
+            'logs',
+            'endpoint-details-logs'
+        ])
     } finally {
         pending.value = false
     }
@@ -161,7 +165,9 @@ const checkNow = async () => {
         )
 
         const targets = route.path.startsWith('/monitoring/')
-            ? activeEndpoints.filter(endpoint => endpoint.id === route.params.id)
+            ? activeEndpoints.filter(endpoint =>
+                endpoint.id === String(route.params.id)
+            )
             : activeEndpoints
 
         for (const endpoint of targets) {
@@ -170,7 +176,11 @@ const checkNow = async () => {
             }).catch(console.error)
         }
 
-        await refreshNuxtData(['endpoints', 'logs'])
+        await refreshNuxtData([
+            'endpoints',
+            'logs',
+            'endpoint-details-logs'
+        ])
     } finally {
         checking.value = false
     }
