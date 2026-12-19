@@ -38,6 +38,7 @@ export type EndpointSumAggregateOutputType = {
 
 export type EndpointMinAggregateOutputType = {
   id: string | null
+  userId: string | null
   name: string | null
   url: string | null
   method: $Enums.HttpMethod | null
@@ -52,6 +53,7 @@ export type EndpointMinAggregateOutputType = {
 
 export type EndpointMaxAggregateOutputType = {
   id: string | null
+  userId: string | null
   name: string | null
   url: string | null
   method: $Enums.HttpMethod | null
@@ -66,6 +68,7 @@ export type EndpointMaxAggregateOutputType = {
 
 export type EndpointCountAggregateOutputType = {
   id: number
+  userId: number
   name: number
   url: number
   method: number
@@ -92,6 +95,7 @@ export type EndpointSumAggregateInputType = {
 
 export type EndpointMinAggregateInputType = {
   id?: true
+  userId?: true
   name?: true
   url?: true
   method?: true
@@ -106,6 +110,7 @@ export type EndpointMinAggregateInputType = {
 
 export type EndpointMaxAggregateInputType = {
   id?: true
+  userId?: true
   name?: true
   url?: true
   method?: true
@@ -120,6 +125,7 @@ export type EndpointMaxAggregateInputType = {
 
 export type EndpointCountAggregateInputType = {
   id?: true
+  userId?: true
   name?: true
   url?: true
   method?: true
@@ -221,6 +227,7 @@ export type EndpointGroupByArgs<ExtArgs extends runtime.Types.Extensions.Interna
 
 export type EndpointGroupByOutputType = {
   id: string
+  userId: string
   name: string
   url: string
   method: $Enums.HttpMethod
@@ -258,6 +265,7 @@ export type EndpointWhereInput = {
   OR?: Prisma.EndpointWhereInput[]
   NOT?: Prisma.EndpointWhereInput | Prisma.EndpointWhereInput[]
   id?: Prisma.StringFilter<"Endpoint"> | string
+  userId?: Prisma.StringFilter<"Endpoint"> | string
   name?: Prisma.StringFilter<"Endpoint"> | string
   url?: Prisma.StringFilter<"Endpoint"> | string
   method?: Prisma.EnumHttpMethodFilter<"Endpoint"> | $Enums.HttpMethod
@@ -268,11 +276,13 @@ export type EndpointWhereInput = {
   lastCheckAt?: Prisma.DateTimeNullableFilter<"Endpoint"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Endpoint"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Endpoint"> | Date | string
+  user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   logs?: Prisma.CheckLogListRelationFilter
 }
 
 export type EndpointOrderByWithRelationInput = {
   id?: Prisma.SortOrder
+  userId?: Prisma.SortOrder
   name?: Prisma.SortOrder
   url?: Prisma.SortOrder
   method?: Prisma.SortOrder
@@ -283,6 +293,7 @@ export type EndpointOrderByWithRelationInput = {
   lastCheckAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  user?: Prisma.UserOrderByWithRelationInput
   logs?: Prisma.CheckLogOrderByRelationAggregateInput
 }
 
@@ -291,6 +302,7 @@ export type EndpointWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.EndpointWhereInput | Prisma.EndpointWhereInput[]
   OR?: Prisma.EndpointWhereInput[]
   NOT?: Prisma.EndpointWhereInput | Prisma.EndpointWhereInput[]
+  userId?: Prisma.StringFilter<"Endpoint"> | string
   name?: Prisma.StringFilter<"Endpoint"> | string
   url?: Prisma.StringFilter<"Endpoint"> | string
   method?: Prisma.EnumHttpMethodFilter<"Endpoint"> | $Enums.HttpMethod
@@ -301,11 +313,13 @@ export type EndpointWhereUniqueInput = Prisma.AtLeast<{
   lastCheckAt?: Prisma.DateTimeNullableFilter<"Endpoint"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Endpoint"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Endpoint"> | Date | string
+  user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   logs?: Prisma.CheckLogListRelationFilter
 }, "id">
 
 export type EndpointOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
+  userId?: Prisma.SortOrder
   name?: Prisma.SortOrder
   url?: Prisma.SortOrder
   method?: Prisma.SortOrder
@@ -328,6 +342,7 @@ export type EndpointScalarWhereWithAggregatesInput = {
   OR?: Prisma.EndpointScalarWhereWithAggregatesInput[]
   NOT?: Prisma.EndpointScalarWhereWithAggregatesInput | Prisma.EndpointScalarWhereWithAggregatesInput[]
   id?: Prisma.StringWithAggregatesFilter<"Endpoint"> | string
+  userId?: Prisma.StringWithAggregatesFilter<"Endpoint"> | string
   name?: Prisma.StringWithAggregatesFilter<"Endpoint"> | string
   url?: Prisma.StringWithAggregatesFilter<"Endpoint"> | string
   method?: Prisma.EnumHttpMethodWithAggregatesFilter<"Endpoint"> | $Enums.HttpMethod
@@ -352,11 +367,13 @@ export type EndpointCreateInput = {
   lastCheckAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  user: Prisma.UserCreateNestedOneWithoutEndpointsInput
   logs?: Prisma.CheckLogCreateNestedManyWithoutEndpointInput
 }
 
 export type EndpointUncheckedCreateInput = {
   id?: string
+  userId: string
   name: string
   url: string
   method?: $Enums.HttpMethod
@@ -382,11 +399,13 @@ export type EndpointUpdateInput = {
   lastCheckAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  user?: Prisma.UserUpdateOneRequiredWithoutEndpointsNestedInput
   logs?: Prisma.CheckLogUpdateManyWithoutEndpointNestedInput
 }
 
 export type EndpointUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   url?: Prisma.StringFieldUpdateOperationsInput | string
   method?: Prisma.EnumHttpMethodFieldUpdateOperationsInput | $Enums.HttpMethod
@@ -402,6 +421,7 @@ export type EndpointUncheckedUpdateInput = {
 
 export type EndpointCreateManyInput = {
   id?: string
+  userId: string
   name: string
   url: string
   method?: $Enums.HttpMethod
@@ -430,6 +450,7 @@ export type EndpointUpdateManyMutationInput = {
 
 export type EndpointUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   url?: Prisma.StringFieldUpdateOperationsInput | string
   method?: Prisma.EnumHttpMethodFieldUpdateOperationsInput | $Enums.HttpMethod
@@ -442,8 +463,19 @@ export type EndpointUncheckedUpdateManyInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
+export type EndpointListRelationFilter = {
+  every?: Prisma.EndpointWhereInput
+  some?: Prisma.EndpointWhereInput
+  none?: Prisma.EndpointWhereInput
+}
+
+export type EndpointOrderByRelationAggregateInput = {
+  _count?: Prisma.SortOrder
+}
+
 export type EndpointCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  userId?: Prisma.SortOrder
   name?: Prisma.SortOrder
   url?: Prisma.SortOrder
   method?: Prisma.SortOrder
@@ -463,6 +495,7 @@ export type EndpointAvgOrderByAggregateInput = {
 
 export type EndpointMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  userId?: Prisma.SortOrder
   name?: Prisma.SortOrder
   url?: Prisma.SortOrder
   method?: Prisma.SortOrder
@@ -477,6 +510,7 @@ export type EndpointMaxOrderByAggregateInput = {
 
 export type EndpointMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  userId?: Prisma.SortOrder
   name?: Prisma.SortOrder
   url?: Prisma.SortOrder
   method?: Prisma.SortOrder
@@ -497,6 +531,48 @@ export type EndpointSumOrderByAggregateInput = {
 export type EndpointScalarRelationFilter = {
   is?: Prisma.EndpointWhereInput
   isNot?: Prisma.EndpointWhereInput
+}
+
+export type EndpointCreateNestedManyWithoutUserInput = {
+  create?: Prisma.XOR<Prisma.EndpointCreateWithoutUserInput, Prisma.EndpointUncheckedCreateWithoutUserInput> | Prisma.EndpointCreateWithoutUserInput[] | Prisma.EndpointUncheckedCreateWithoutUserInput[]
+  connectOrCreate?: Prisma.EndpointCreateOrConnectWithoutUserInput | Prisma.EndpointCreateOrConnectWithoutUserInput[]
+  createMany?: Prisma.EndpointCreateManyUserInputEnvelope
+  connect?: Prisma.EndpointWhereUniqueInput | Prisma.EndpointWhereUniqueInput[]
+}
+
+export type EndpointUncheckedCreateNestedManyWithoutUserInput = {
+  create?: Prisma.XOR<Prisma.EndpointCreateWithoutUserInput, Prisma.EndpointUncheckedCreateWithoutUserInput> | Prisma.EndpointCreateWithoutUserInput[] | Prisma.EndpointUncheckedCreateWithoutUserInput[]
+  connectOrCreate?: Prisma.EndpointCreateOrConnectWithoutUserInput | Prisma.EndpointCreateOrConnectWithoutUserInput[]
+  createMany?: Prisma.EndpointCreateManyUserInputEnvelope
+  connect?: Prisma.EndpointWhereUniqueInput | Prisma.EndpointWhereUniqueInput[]
+}
+
+export type EndpointUpdateManyWithoutUserNestedInput = {
+  create?: Prisma.XOR<Prisma.EndpointCreateWithoutUserInput, Prisma.EndpointUncheckedCreateWithoutUserInput> | Prisma.EndpointCreateWithoutUserInput[] | Prisma.EndpointUncheckedCreateWithoutUserInput[]
+  connectOrCreate?: Prisma.EndpointCreateOrConnectWithoutUserInput | Prisma.EndpointCreateOrConnectWithoutUserInput[]
+  upsert?: Prisma.EndpointUpsertWithWhereUniqueWithoutUserInput | Prisma.EndpointUpsertWithWhereUniqueWithoutUserInput[]
+  createMany?: Prisma.EndpointCreateManyUserInputEnvelope
+  set?: Prisma.EndpointWhereUniqueInput | Prisma.EndpointWhereUniqueInput[]
+  disconnect?: Prisma.EndpointWhereUniqueInput | Prisma.EndpointWhereUniqueInput[]
+  delete?: Prisma.EndpointWhereUniqueInput | Prisma.EndpointWhereUniqueInput[]
+  connect?: Prisma.EndpointWhereUniqueInput | Prisma.EndpointWhereUniqueInput[]
+  update?: Prisma.EndpointUpdateWithWhereUniqueWithoutUserInput | Prisma.EndpointUpdateWithWhereUniqueWithoutUserInput[]
+  updateMany?: Prisma.EndpointUpdateManyWithWhereWithoutUserInput | Prisma.EndpointUpdateManyWithWhereWithoutUserInput[]
+  deleteMany?: Prisma.EndpointScalarWhereInput | Prisma.EndpointScalarWhereInput[]
+}
+
+export type EndpointUncheckedUpdateManyWithoutUserNestedInput = {
+  create?: Prisma.XOR<Prisma.EndpointCreateWithoutUserInput, Prisma.EndpointUncheckedCreateWithoutUserInput> | Prisma.EndpointCreateWithoutUserInput[] | Prisma.EndpointUncheckedCreateWithoutUserInput[]
+  connectOrCreate?: Prisma.EndpointCreateOrConnectWithoutUserInput | Prisma.EndpointCreateOrConnectWithoutUserInput[]
+  upsert?: Prisma.EndpointUpsertWithWhereUniqueWithoutUserInput | Prisma.EndpointUpsertWithWhereUniqueWithoutUserInput[]
+  createMany?: Prisma.EndpointCreateManyUserInputEnvelope
+  set?: Prisma.EndpointWhereUniqueInput | Prisma.EndpointWhereUniqueInput[]
+  disconnect?: Prisma.EndpointWhereUniqueInput | Prisma.EndpointWhereUniqueInput[]
+  delete?: Prisma.EndpointWhereUniqueInput | Prisma.EndpointWhereUniqueInput[]
+  connect?: Prisma.EndpointWhereUniqueInput | Prisma.EndpointWhereUniqueInput[]
+  update?: Prisma.EndpointUpdateWithWhereUniqueWithoutUserInput | Prisma.EndpointUpdateWithWhereUniqueWithoutUserInput[]
+  updateMany?: Prisma.EndpointUpdateManyWithWhereWithoutUserInput | Prisma.EndpointUpdateManyWithWhereWithoutUserInput[]
+  deleteMany?: Prisma.EndpointScalarWhereInput | Prisma.EndpointScalarWhereInput[]
 }
 
 export type EnumHttpMethodFieldUpdateOperationsInput = {
@@ -521,6 +597,80 @@ export type EndpointUpdateOneRequiredWithoutLogsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.EndpointUpdateToOneWithWhereWithoutLogsInput, Prisma.EndpointUpdateWithoutLogsInput>, Prisma.EndpointUncheckedUpdateWithoutLogsInput>
 }
 
+export type EndpointCreateWithoutUserInput = {
+  id?: string
+  name: string
+  url: string
+  method?: $Enums.HttpMethod
+  status?: $Enums.EndpointStatus
+  interval?: number
+  timeout?: number
+  isPaused?: boolean
+  lastCheckAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  logs?: Prisma.CheckLogCreateNestedManyWithoutEndpointInput
+}
+
+export type EndpointUncheckedCreateWithoutUserInput = {
+  id?: string
+  name: string
+  url: string
+  method?: $Enums.HttpMethod
+  status?: $Enums.EndpointStatus
+  interval?: number
+  timeout?: number
+  isPaused?: boolean
+  lastCheckAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  logs?: Prisma.CheckLogUncheckedCreateNestedManyWithoutEndpointInput
+}
+
+export type EndpointCreateOrConnectWithoutUserInput = {
+  where: Prisma.EndpointWhereUniqueInput
+  create: Prisma.XOR<Prisma.EndpointCreateWithoutUserInput, Prisma.EndpointUncheckedCreateWithoutUserInput>
+}
+
+export type EndpointCreateManyUserInputEnvelope = {
+  data: Prisma.EndpointCreateManyUserInput | Prisma.EndpointCreateManyUserInput[]
+  skipDuplicates?: boolean
+}
+
+export type EndpointUpsertWithWhereUniqueWithoutUserInput = {
+  where: Prisma.EndpointWhereUniqueInput
+  update: Prisma.XOR<Prisma.EndpointUpdateWithoutUserInput, Prisma.EndpointUncheckedUpdateWithoutUserInput>
+  create: Prisma.XOR<Prisma.EndpointCreateWithoutUserInput, Prisma.EndpointUncheckedCreateWithoutUserInput>
+}
+
+export type EndpointUpdateWithWhereUniqueWithoutUserInput = {
+  where: Prisma.EndpointWhereUniqueInput
+  data: Prisma.XOR<Prisma.EndpointUpdateWithoutUserInput, Prisma.EndpointUncheckedUpdateWithoutUserInput>
+}
+
+export type EndpointUpdateManyWithWhereWithoutUserInput = {
+  where: Prisma.EndpointScalarWhereInput
+  data: Prisma.XOR<Prisma.EndpointUpdateManyMutationInput, Prisma.EndpointUncheckedUpdateManyWithoutUserInput>
+}
+
+export type EndpointScalarWhereInput = {
+  AND?: Prisma.EndpointScalarWhereInput | Prisma.EndpointScalarWhereInput[]
+  OR?: Prisma.EndpointScalarWhereInput[]
+  NOT?: Prisma.EndpointScalarWhereInput | Prisma.EndpointScalarWhereInput[]
+  id?: Prisma.StringFilter<"Endpoint"> | string
+  userId?: Prisma.StringFilter<"Endpoint"> | string
+  name?: Prisma.StringFilter<"Endpoint"> | string
+  url?: Prisma.StringFilter<"Endpoint"> | string
+  method?: Prisma.EnumHttpMethodFilter<"Endpoint"> | $Enums.HttpMethod
+  status?: Prisma.EnumEndpointStatusFilter<"Endpoint"> | $Enums.EndpointStatus
+  interval?: Prisma.IntFilter<"Endpoint"> | number
+  timeout?: Prisma.IntFilter<"Endpoint"> | number
+  isPaused?: Prisma.BoolFilter<"Endpoint"> | boolean
+  lastCheckAt?: Prisma.DateTimeNullableFilter<"Endpoint"> | Date | string | null
+  createdAt?: Prisma.DateTimeFilter<"Endpoint"> | Date | string
+  updatedAt?: Prisma.DateTimeFilter<"Endpoint"> | Date | string
+}
+
 export type EndpointCreateWithoutLogsInput = {
   id?: string
   name: string
@@ -533,10 +683,12 @@ export type EndpointCreateWithoutLogsInput = {
   lastCheckAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  user: Prisma.UserCreateNestedOneWithoutEndpointsInput
 }
 
 export type EndpointUncheckedCreateWithoutLogsInput = {
   id?: string
+  userId: string
   name: string
   url: string
   method?: $Enums.HttpMethod
@@ -577,9 +729,69 @@ export type EndpointUpdateWithoutLogsInput = {
   lastCheckAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  user?: Prisma.UserUpdateOneRequiredWithoutEndpointsNestedInput
 }
 
 export type EndpointUncheckedUpdateWithoutLogsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  url?: Prisma.StringFieldUpdateOperationsInput | string
+  method?: Prisma.EnumHttpMethodFieldUpdateOperationsInput | $Enums.HttpMethod
+  status?: Prisma.EnumEndpointStatusFieldUpdateOperationsInput | $Enums.EndpointStatus
+  interval?: Prisma.IntFieldUpdateOperationsInput | number
+  timeout?: Prisma.IntFieldUpdateOperationsInput | number
+  isPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  lastCheckAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type EndpointCreateManyUserInput = {
+  id?: string
+  name: string
+  url: string
+  method?: $Enums.HttpMethod
+  status?: $Enums.EndpointStatus
+  interval?: number
+  timeout?: number
+  isPaused?: boolean
+  lastCheckAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+export type EndpointUpdateWithoutUserInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  url?: Prisma.StringFieldUpdateOperationsInput | string
+  method?: Prisma.EnumHttpMethodFieldUpdateOperationsInput | $Enums.HttpMethod
+  status?: Prisma.EnumEndpointStatusFieldUpdateOperationsInput | $Enums.EndpointStatus
+  interval?: Prisma.IntFieldUpdateOperationsInput | number
+  timeout?: Prisma.IntFieldUpdateOperationsInput | number
+  isPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  lastCheckAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  logs?: Prisma.CheckLogUpdateManyWithoutEndpointNestedInput
+}
+
+export type EndpointUncheckedUpdateWithoutUserInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  url?: Prisma.StringFieldUpdateOperationsInput | string
+  method?: Prisma.EnumHttpMethodFieldUpdateOperationsInput | $Enums.HttpMethod
+  status?: Prisma.EnumEndpointStatusFieldUpdateOperationsInput | $Enums.EndpointStatus
+  interval?: Prisma.IntFieldUpdateOperationsInput | number
+  timeout?: Prisma.IntFieldUpdateOperationsInput | number
+  isPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  lastCheckAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  logs?: Prisma.CheckLogUncheckedUpdateManyWithoutEndpointNestedInput
+}
+
+export type EndpointUncheckedUpdateManyWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   url?: Prisma.StringFieldUpdateOperationsInput | string
@@ -626,6 +838,7 @@ export type EndpointCountOutputTypeCountLogsArgs<ExtArgs extends runtime.Types.E
 
 export type EndpointSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  userId?: boolean
   name?: boolean
   url?: boolean
   method?: boolean
@@ -636,12 +849,14 @@ export type EndpointSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   lastCheckAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   logs?: boolean | Prisma.Endpoint$logsArgs<ExtArgs>
   _count?: boolean | Prisma.EndpointCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["endpoint"]>
 
 export type EndpointSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  userId?: boolean
   name?: boolean
   url?: boolean
   method?: boolean
@@ -652,10 +867,12 @@ export type EndpointSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exte
   lastCheckAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["endpoint"]>
 
 export type EndpointSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  userId?: boolean
   name?: boolean
   url?: boolean
   method?: boolean
@@ -666,10 +883,12 @@ export type EndpointSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exte
   lastCheckAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["endpoint"]>
 
 export type EndpointSelectScalar = {
   id?: boolean
+  userId?: boolean
   name?: boolean
   url?: boolean
   method?: boolean
@@ -682,21 +901,28 @@ export type EndpointSelectScalar = {
   updatedAt?: boolean
 }
 
-export type EndpointOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "url" | "method" | "status" | "interval" | "timeout" | "isPaused" | "lastCheckAt" | "createdAt" | "updatedAt", ExtArgs["result"]["endpoint"]>
+export type EndpointOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "name" | "url" | "method" | "status" | "interval" | "timeout" | "isPaused" | "lastCheckAt" | "createdAt" | "updatedAt", ExtArgs["result"]["endpoint"]>
 export type EndpointInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   logs?: boolean | Prisma.Endpoint$logsArgs<ExtArgs>
   _count?: boolean | Prisma.EndpointCountOutputTypeDefaultArgs<ExtArgs>
 }
-export type EndpointIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
-export type EndpointIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
+export type EndpointIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
+}
+export type EndpointIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
+}
 
 export type $EndpointPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "Endpoint"
   objects: {
+    user: Prisma.$UserPayload<ExtArgs>
     logs: Prisma.$CheckLogPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
+    userId: string
     name: string
     url: string
     method: $Enums.HttpMethod
@@ -1101,6 +1327,7 @@ readonly fields: EndpointFieldRefs;
  */
 export interface Prisma__EndpointClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
+  user<T extends Prisma.UserDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.UserDefaultArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   logs<T extends Prisma.Endpoint$logsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Endpoint$logsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CheckLogPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
@@ -1132,6 +1359,7 @@ export interface Prisma__EndpointClient<T, Null = never, ExtArgs extends runtime
  */
 export interface EndpointFieldRefs {
   readonly id: Prisma.FieldRef<"Endpoint", 'String'>
+  readonly userId: Prisma.FieldRef<"Endpoint", 'String'>
   readonly name: Prisma.FieldRef<"Endpoint", 'String'>
   readonly url: Prisma.FieldRef<"Endpoint", 'String'>
   readonly method: Prisma.FieldRef<"Endpoint", 'HttpMethod'>
@@ -1396,6 +1624,10 @@ export type EndpointCreateManyAndReturnArgs<ExtArgs extends runtime.Types.Extens
    */
   data: Prisma.EndpointCreateManyInput | Prisma.EndpointCreateManyInput[]
   skipDuplicates?: boolean
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.EndpointIncludeCreateManyAndReturn<ExtArgs> | null
 }
 
 /**
@@ -1466,6 +1698,10 @@ export type EndpointUpdateManyAndReturnArgs<ExtArgs extends runtime.Types.Extens
    * Limit how many Endpoints to update.
    */
   limit?: number
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.EndpointIncludeUpdateManyAndReturn<ExtArgs> | null
 }
 
 /**

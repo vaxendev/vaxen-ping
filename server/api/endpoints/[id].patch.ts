@@ -1,9 +1,12 @@
 import { prisma } from "../../utils/prisma"
 import { updateEndpointSchema } from "../../utils/endpointSchema"
 import { Prisma } from "../../generated/prisma/client"
+import { requireSession } from '../../utils/session'
 
 export default defineEventHandler(async (event) => {
     try {
+        const session = await requireSession(event)
+
         const id = getRouterParam(event, 'id')
     
         if (!id) {
@@ -20,7 +23,8 @@ export default defineEventHandler(async (event) => {
     
         const endpoint = await prisma.endpoint.update({
             where: {
-                id
+                id,
+                userId: session.userId
             },
             data: body
         })

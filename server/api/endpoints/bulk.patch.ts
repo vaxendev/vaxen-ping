@@ -1,8 +1,11 @@
 import { prisma } from "../../utils/prisma"
 import { bulkUpdateEndpointSchema } from "../../utils/endpointSchema"
+import { requireSession } from '../../utils/session'
 
 export default defineEventHandler(async (event) => {
     try {
+        const session = await requireSession(event)
+
         const body = await readValidatedBody(
             event,
             bulkUpdateEndpointSchema.parse
@@ -12,7 +15,8 @@ export default defineEventHandler(async (event) => {
             where: {
                 id: {
                     in: body.ids
-                }
+                },
+                userId: session.userId
             },
             data: {
                 isPaused: body.isPaused

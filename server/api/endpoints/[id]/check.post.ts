@@ -1,7 +1,11 @@
-import { monitorEndpoint } from "../../../services/monitoring"
+import { monitorEndpoint } from '../../../services/monitoring'
+import { prisma } from '../../../utils/prisma'
+import { requireSession } from '../../../utils/session'
 
 export default defineEventHandler(async (event) => {
     try {
+        const session = await requireSession(event)
+
         const id = getRouterParam(event, 'id')
 
         if (!id) {
@@ -11,7 +15,21 @@ export default defineEventHandler(async (event) => {
             })
         }
 
-        return await monitorEndpoint(id) 
+        const endpoint = await prisma.endpoint.findUnique({
+            where: {
+                id,
+                userId: session.userId
+            }
+        })
+
+        if (!endpoint) {
+            throw createError({
+                statusCode: 404,
+                statusMessage: 'Endpoint not found'
+            })
+        }
+
+        return await monitorEndpoint(id)
     } catch (error: unknown) {
         if (isError(error)) {
             throw error

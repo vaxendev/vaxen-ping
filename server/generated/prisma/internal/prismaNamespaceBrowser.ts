@@ -110,6 +110,7 @@ export type SessionScalarFieldEnum = (typeof SessionScalarFieldEnum)[keyof typeo
 
 export const EndpointScalarFieldEnum = {
   id: 'id',
+  userId: 'userId',
   name: 'name',
   url: 'url',
   method: 'method',

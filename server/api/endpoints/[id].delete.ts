@@ -1,8 +1,11 @@
 import { prisma } from "../../utils/prisma"
 import { Prisma } from "../../generated/prisma/client"
+import { requireSession } from '../../utils/session'
 
 export default defineEventHandler(async (event) => {
     try {
+        const session = await requireSession(event)
+
         const id = getRouterParam(event, 'id')
     
         if (!id) {
@@ -14,7 +17,8 @@ export default defineEventHandler(async (event) => {
     
         await prisma.endpoint.delete({
             where: {
-                id
+                id,
+                userId: session.userId
             }
         })
     

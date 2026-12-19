@@ -41,7 +41,8 @@ model User {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  sessions Session[]
+  sessions  Session[]
+  endpoints Endpoint[]
 }
 
 model Session {
@@ -66,6 +67,8 @@ model Session {
 
 model Endpoint {
   id          String         @id @default(uuid())
+  userId      String
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   name        String
   url         String
   method      HttpMethod     @default(GET)
@@ -78,6 +81,8 @@ model Endpoint {
   updatedAt   DateTime       @updatedAt
 
   logs CheckLog[]
+
+  @@index([userId])
 }
 
 model CheckLog {
