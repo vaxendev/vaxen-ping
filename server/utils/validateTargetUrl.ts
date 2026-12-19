@@ -8,6 +8,13 @@ export async function validateTargetUrl(url: string) {
         throw new Error('Invalid URL protocol')
     }
 
+    if (
+        target.port &&
+        !['80', '443'].includes(target.port)
+    ) {
+        throw new Error('URL port is not allowed')
+    }
+
     if (target.username || target.password) {
         throw new Error('URL credentials are not allowed')
     }

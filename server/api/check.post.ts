@@ -19,7 +19,10 @@ export default defineEventHandler(async (event) => {
 
     for (const endpoint of endpoints) {
         try {
-            const result = await monitorEndpoint(endpoint.id)
+            const result = await monitorEndpoint(
+                endpoint.id,
+                session.userId
+            )
 
             results.push(result)
         } catch (error: unknown) {

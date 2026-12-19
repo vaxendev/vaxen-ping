@@ -47,7 +47,6 @@
                         </div>
                     </div>
 
-                    <!-- Endpoint Usage -->
                     <div class="flex flex-col gap-3 rounded-lg border border-default bg-default p-3">
                         <div class="flex items-center justify-between text-xs">
                             <span class="text-muted">
@@ -71,7 +70,6 @@
 
                 <USeparator />
 
-                <!-- Account Menu -->
                 <div class="flex flex-col gap-1 p-2">
                     <UButton
                         label="My account"
@@ -113,7 +111,6 @@
 
                 <USeparator />
 
-                <!-- Logout -->
                 <div class="p-2">
                     <UButton
                         label="Log out"

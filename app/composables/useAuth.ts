@@ -77,6 +77,8 @@ export const useAuth = () => {
             user.value = null
             session.value = null
             initialized.value = true
+
+            clearNuxtData()
         } finally {
             pending.value = false
         }

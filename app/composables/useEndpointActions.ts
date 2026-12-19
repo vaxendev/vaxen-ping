@@ -1,5 +1,14 @@
 export const useEndpointActions = () => {
     const toast = useToast()
+    const { user } = useAuth()
+
+    const endpointsKey = computed(() =>
+        `endpoints:${user.value?.id ?? 'guest'}`
+    )
+
+    const logsKey = computed(() =>
+        `logs:${user.value?.id ?? 'guest'}`
+    )
 
     const togglePause = async (id: string, isPaused: boolean) => {
         try {
@@ -10,7 +19,7 @@ export const useEndpointActions = () => {
                 }
             })
 
-            await refreshNuxtData('endpoints')
+            await refreshNuxtData(endpointsKey.value)
 
             toast.add({
                 title: isPaused
@@ -32,7 +41,10 @@ export const useEndpointActions = () => {
                 method: 'POST'
             })
 
-            await refreshNuxtData(['endpoints', 'logs'])
+            await refreshNuxtData([
+                endpointsKey.value,
+                logsKey.value
+            ])
 
             toast.add({
                 title: 'Endpoint check completed',
@@ -52,7 +64,10 @@ export const useEndpointActions = () => {
                 method: 'DELETE'
             })
 
-            await refreshNuxtData(['endpoints', 'logs'])
+            await refreshNuxtData([
+                endpointsKey.value,
+                logsKey.value
+            ])
 
             toast.add({
                 title: 'Endpoint deleted successfully',
@@ -84,7 +99,7 @@ export const useEndpointActions = () => {
                 body
             })
 
-            await refreshNuxtData('endpoints')
+            await refreshNuxtData(endpointsKey.value)
 
             toast.add({
                 title: 'Endpoint added successfully',
@@ -92,9 +107,14 @@ export const useEndpointActions = () => {
             })
 
             return true
-        } catch {
+        } catch (error) {
+            const err = error as {
+                data?: { statusMessage?: string }
+            }
+
             toast.add({
                 title: 'Failed to add endpoint',
+                description: err.data?.statusMessage || 'Something went wrong',
                 color: 'error'
             })
 

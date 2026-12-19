@@ -35,7 +35,7 @@
 
         <template #footer>
             <div class="flex w-full flex-col gap-3">
-                <UserMenu />
+                <UserMenu :endpoint-count="data?.length" />
 
                 <span class="text-xs text-muted">
                     API Monitor v0.1.0
@@ -48,6 +48,8 @@
 <script setup lang="ts">
 import type { NavigationMenuItem } from '@nuxt/ui';
 import UserMenu from '~/components/layout/UserMenu.vue'
+
+const { data } = useEndpoints()
 
 const items: NavigationMenuItem[] = [
     {

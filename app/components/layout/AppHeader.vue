@@ -136,7 +136,17 @@ const currentPage = computed(() => {
 const pending = ref(false)
 const checking = ref(false)
 
-const { data: endpoints } = useEndpoints()
+const { user } = useAuth()
+
+const toast = useToast()
+
+const endpointsKey = computed(() =>
+    `endpoints:${user.value?.id ?? 'guest'}`
+)
+
+const logsKey = computed(() =>
+    `logs:${user.value?.id ?? 'guest'}`
+)
 
 const refreshData = async () => {
     if (pending.value) return
@@ -145,8 +155,8 @@ const refreshData = async () => {
 
     try {
         await refreshNuxtData([
-            'endpoints',
-            'logs',
+            endpointsKey.value,
+            logsKey.value,
             'endpoint-details-logs'
         ])
     } finally {
@@ -160,27 +170,28 @@ const checkNow = async () => {
     checking.value = true
 
     try {
-        const activeEndpoints = (endpoints.value ?? []).filter(
-            endpoint => !endpoint.isPaused
-        )
+        if (route.path.startsWith('/monitoring/')) {
+            const id = String(route.params.id)
 
-        const targets = route.path.startsWith('/monitoring/')
-            ? activeEndpoints.filter(endpoint =>
-                endpoint.id === String(route.params.id)
-            )
-            : activeEndpoints
-
-        for (const endpoint of targets) {
-            await $fetch(`/api/endpoints/${endpoint.id}/check`, {
+            await $fetch(`/api/endpoints/${id}/check`, {
                 method: 'POST'
-            }).catch(console.error)
+            })
+        } else {
+            await $fetch('/api/check', {
+                method: 'POST'
+            })
         }
 
         await refreshNuxtData([
-            'endpoints',
-            'logs',
+            endpointsKey.value,
+            logsKey.value,
             'endpoint-details-logs'
         ])
+    } catch {
+        toast.add({
+            title: 'Failed to check endpoints',
+            color: 'error'
+        })
     } finally {
         checking.value = false
     }

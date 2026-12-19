@@ -1,6 +1,8 @@
 export const useLogs = () => {
+    const { user } = useAuth()
+
     const { data, status, error, refresh } = useFetch('/api/logs', {
-        key: 'logs',
+        key: computed(() => `logs:${user.value?.id ?? 'guest'}`),
         cache: 'no-store'
     })
 
