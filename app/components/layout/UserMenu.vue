@@ -6,7 +6,7 @@
     >
         <button
             type="button"
-            class="flex w-full items-center gap-3 rounded-xl border border-default bg-elevated/10 p-3 text-left transition-colors hover:bg-elevated cursor-pointer"
+            class="flex w-full items-center gap-3 rounded-xl border border-default bg-elevated/1    0 p-3 text-left transition-colors hover:bg-elevated cursor-pointer"
         >
             <div class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-red-500/15 font-semibold text-red-400">
                 {{ initials }}
