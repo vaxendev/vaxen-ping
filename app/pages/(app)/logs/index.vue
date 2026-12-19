@@ -105,6 +105,10 @@
 <script setup lang="ts">
 import { useFilters } from '~/composables/useFilters'
 
+definePageMeta({
+    middleware: 'auth'
+})
+
 const { data, refresh, totalChecks, successfulChecks, failedChecks, successRate } = useLogs()
 
 const logs = computed(() => {

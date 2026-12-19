@@ -87,7 +87,8 @@ import { loginSchema, type LoginSchema } from '#shared/schemas/auth'
 import type { FormSubmitEvent } from '@nuxt/ui'
 
 definePageMeta({
-    layout: 'auth'
+    layout: 'auth',
+    middleware: 'guest'
 })
 
 const showPassword = ref(false)

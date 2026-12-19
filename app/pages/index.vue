@@ -7,5 +7,14 @@ definePageMeta({
     layout: false
 })
 
-await navigateTo('/login', { replace: true })
+const { initialized, isAuthenticated, fetchSession } = useAuth()
+
+if (!initialized.value) {
+    await fetchSession()
+}
+
+await navigateTo(
+    isAuthenticated.value ? '/dashboard' : '/login',
+    { replace: true }
+)
 </script>

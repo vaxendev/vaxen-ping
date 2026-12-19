@@ -53,7 +53,8 @@ import { forgotPasswordSchema, type ForgotPasswordSchema } from '#shared/schemas
 import type { FormSubmitEvent } from '@nuxt/ui'
 
 definePageMeta({
-    layout: 'auth'
+    layout: 'auth',
+    middleware: 'guest'
 })
 
 const email = ref('')

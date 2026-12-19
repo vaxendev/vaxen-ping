@@ -65,6 +65,10 @@
 </template>
 
 <script setup lang="ts">
+definePageMeta({
+    middleware: 'auth'
+})
+
 const route = useRoute()
 
 const id = computed(() => String(route.params.id))

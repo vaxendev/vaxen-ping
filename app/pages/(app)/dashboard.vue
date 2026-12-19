@@ -89,6 +89,10 @@
 </template>
 
 <script setup lang="ts">
+definePageMeta({
+    middleware: 'auth'
+})
+
 const { data, refresh, totalEndpoints, onlineEndpoints, offlineEndpoints } = useEndpoints()
 
 const { data: logs, refresh: refreshLogs, averageResponseTime } = useLogs()

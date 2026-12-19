@@ -35,7 +35,7 @@ export async function requireSession(event: H3Event) {
         }
     
         if (session.expiresAt <= new Date()) {
-            await prisma.session.delete({
+            await prisma.session.deleteMany({
                 where: {
                     id: session.id
                 }

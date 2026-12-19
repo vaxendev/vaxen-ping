@@ -108,7 +108,8 @@ import type { FormSubmitEvent } from '@nuxt/ui'
 import { email } from 'zod'
 
 definePageMeta({
-    layout: 'auth'
+    layout: 'auth',
+    middleware: 'guest'
 })
 
 const showPassword = ref(false)
