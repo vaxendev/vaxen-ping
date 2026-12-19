@@ -1,8 +1,16 @@
 import { prisma } from "../../utils/prisma"
+import { requireSession } from '../../utils/session'
 
-export default defineEventHandler(async () => {
+export default defineEventHandler(async (event) => {
     try {
+        const session = await requireSession(event)
+
         const logs = await prisma.checkLog.findMany({
+            where: {
+                endpoint: {
+                    userId: session.userId
+                }
+            },
             orderBy: {
                 checkedAt: 'desc'
             },

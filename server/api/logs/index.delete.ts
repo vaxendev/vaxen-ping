@@ -1,8 +1,17 @@
 import { prisma } from "../../utils/prisma"
+import { requireSession } from '../../utils/session'
 
-export default defineEventHandler(async () => {
+export default defineEventHandler(async (event) => {
     try {
-        const deletedLogs = await prisma.checkLog.deleteMany()
+        const session = await requireSession(event)
+
+        const deletedLogs = await prisma.checkLog.deleteMany({
+            where: {
+                endpoint: {
+                    userId: session.userId
+                }
+            }
+        })
 
         return {
             success: true,
