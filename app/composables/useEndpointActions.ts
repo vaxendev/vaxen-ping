@@ -122,5 +122,66 @@ export const useEndpointActions = () => {
         }
     }
 
-    return { togglePause, checkNow, deleteEndpoint, addEndpoint }
+    const bulkUpdateEndpoints = async (ids: string[], isPaused: boolean) => {
+        try {
+            const result = await $fetch('/api/endpoints/bulk', {
+                method: 'PATCH',
+                body: {
+                    ids,
+                    isPaused
+                }
+            })
+
+            await refreshNuxtData([
+                endpointsKey.value,
+                logsKey.value
+            ])
+
+            toast.add({
+                title: `${result.count} endpoints ${isPaused ? 'paused' : 'resumed'}`,
+                color: 'success'
+            })
+
+            return true
+        } catch {
+            toast.add({
+                title: 'Failed to update endpoints',
+                color: 'error'
+            })
+
+            return false
+        }
+    }
+
+    const bulkDeleteEndpoints = async (ids: string[]) => {
+        try {
+            const result = await $fetch('/api/endpoints/bulk', {
+                method: 'DELETE',
+                body: {
+                    ids
+                }
+            })
+
+            await refreshNuxtData([
+                endpointsKey.value,
+                logsKey.value
+            ])
+
+            toast.add({
+                title: `${result.count} endpoints deleted successfully`,
+                color: 'success'
+            })
+
+            return true
+        } catch {
+            toast.add({
+                title: 'Failed to delete endpoints',
+                color: 'error'
+            })
+
+            return false
+        }
+    }
+
+    return { togglePause, checkNow, deleteEndpoint, addEndpoint, bulkUpdateEndpoints, bulkDeleteEndpoints }
 }

@@ -1,6 +1,6 @@
 <template>
     <div
-        v-if="selectedCount > 0 && selectable"
+        v-if="selectedCount > 0 && selectable && mode === 'endpoints'"
         class="flex items-center justify-between gap-3 mb-3"
     >
         <span class="text-sm font-medium text-muted">
@@ -14,6 +14,8 @@
                 color="neutral"
                 variant="outline"
                 class="cursor-pointer"
+                :disabled="bulkLoading"
+                @click="handleBulkUpdate(false)"
             />
 
             <UButton
@@ -22,6 +24,8 @@
                 color="neutral"
                 variant="outline"
                 class="cursor-pointer"
+                :disabled="bulkLoading"
+                @click="handleBulkUpdate(true)"
             />
 
             <UButton
@@ -30,6 +34,8 @@
                 color="error"
                 variant="outline"
                 class="cursor-pointer"
+                :disabled="bulkLoading"
+                @click="bulkDeleteModalOpen = true"
             />
 
             <UButton
@@ -38,10 +44,12 @@
                 variant="ghost"
                 aria-label="Clear selection"
                 class="cursor-pointer"
+                :disabled="bulkLoading"
                 @click="rowSelection = {}"
             />
         </div>
     </div>
+
     <UTable
         v-model:row-selection="rowSelection"
         :data="data"
@@ -145,9 +153,47 @@
         v-model:open="deleteModalOpen"
         :endpoint="selectedEndpoint"
     />
+
+    <UModal
+        v-model:open="bulkDeleteModalOpen"
+        title="Delete endpoints"
+        :description="`Delete ${selectedCount} selected endpoints?`"
+    >
+        <template #body>
+            <p class="text-sm text-muted">
+                The selected endpoints and their check history
+                will be permanently deleted. This action cannot be undone.
+            </p>
+        </template>
+
+        <template #footer>
+            <div class="flex w-full justify-end gap-3">
+                <UButton
+                    label="Cancel"
+                    color="neutral"
+                    variant="outline"
+                    :disabled="bulkLoading"
+                    class="cursor-pointer"
+                    @click="bulkDeleteModalOpen = false"
+                />
+
+                <UButton
+                    :label="`Delete ${selectedCount} endpoints`"
+                    icon="i-lucide-trash-2"
+                    color="error"
+                    :loading="bulkLoading"
+                    :disabled="!selectedCount"
+                    class="cursor-pointer"
+                    @click="handleBulkDelete"
+                />
+            </div>
+        </template>
+    </UModal>
 </template>
 
 <script setup lang="ts">
+import { h, resolveComponent } from 'vue'
+import type { TableColumn, DropdownMenuItem } from '@nuxt/ui'
 import DeleteEndpointModal from '~/components/endpoints/DeleteEndpointModal.vue'
 
 type MonitorRecord = {
@@ -171,17 +217,71 @@ const props = withDefaults(defineProps<{
     mode: 'endpoints'
 })
 
-import type { TableColumn, DropdownMenuItem } from '@nuxt/ui'
-
-const { togglePause, checkNow } = useEndpointActions()
+const { togglePause, checkNow, bulkUpdateEndpoints, bulkDeleteEndpoints } = useEndpointActions()
 
 const deleteModalOpen = ref(false)
+const bulkDeleteModalOpen = ref(false)
+const bulkLoading = ref(false)
 
 const selectedEndpoint = ref<MonitorRecord | null>(null)
+
+const rowSelection = ref<Record<string, boolean>>({})
+
+const selectedIds = computed(() =>
+    Object.entries(rowSelection.value)
+        .filter(([, selected]) => selected)
+        .map(([id]) => id)
+)
+
+const selectedCount = computed(() => selectedIds.value.length)
 
 const openDeleteModal = (endpoint: MonitorRecord) => {
     selectedEndpoint.value = endpoint
     deleteModalOpen.value = true
+}
+
+const handleBulkUpdate = async (isPaused: boolean) => {
+    if (
+        props.mode !== 'endpoints' ||
+        !selectedIds.value.length ||
+        bulkLoading.value
+    ) return
+
+    bulkLoading.value = true
+
+    try {
+        const success = await bulkUpdateEndpoints(
+            selectedIds.value,
+            isPaused
+        )
+
+        if (success) {
+            rowSelection.value = {}
+        }
+    } finally {
+        bulkLoading.value = false
+    }
+}
+
+const handleBulkDelete = async () => {
+    if (
+        props.mode !== 'endpoints' ||
+        !selectedIds.value.length ||
+        bulkLoading.value
+    ) return
+
+    bulkLoading.value = true
+
+    try {
+        const success = await bulkDeleteEndpoints(selectedIds.value)
+
+        if (success) {
+            rowSelection.value = {}
+            bulkDeleteModalOpen.value = false
+        }
+    } finally {
+        bulkLoading.value = false
+    }
 }
 
 const getActions = (endpoint: MonitorRecord): DropdownMenuItem[][] => {
@@ -229,9 +329,6 @@ const getActions = (endpoint: MonitorRecord): DropdownMenuItem[][] => {
     ]
 }
 
-
-import { h, resolveComponent } from 'vue'
-
 const columns: TableColumn<MonitorRecord>[] = [
     {
         accessorKey: 'url',
@@ -261,13 +358,6 @@ const columns: TableColumn<MonitorRecord>[] = [
 
 const UCheckbox = resolveComponent('UCheckbox')
 
-const rowSelection = ref<Record<string, boolean>>({})
-
-const selectedCount = computed(() => {
-    return Object.values(rowSelection.value)
-        .filter(value => value === true).length
-})
-
 const selectColumn: TableColumn<MonitorRecord> = {
     id: 'select',
 
@@ -275,6 +365,8 @@ const selectColumn: TableColumn<MonitorRecord> = {
         modelValue: table.getIsSomePageRowsSelected()
             ? 'indeterminate'
             : table.getIsAllPageRowsSelected(),
+
+        disabled: bulkLoading.value,
 
         'onUpdate:modelValue': (value: boolean | 'indeterminate') => {
             table.toggleAllPageRowsSelected(value === true)
@@ -289,6 +381,8 @@ const selectColumn: TableColumn<MonitorRecord> = {
 
     cell: ({ row }) => h(UCheckbox, {
         modelValue: row.getIsSelected(),
+
+        disabled: bulkLoading.value,
 
         'onUpdate:modelValue': (value: boolean | 'indeterminate') => {
             row.toggleSelected(value === true)
@@ -307,7 +401,7 @@ const tableColumns = computed(() => {
         ? columns.filter(column => column.id !== 'actions')
         : columns
 
-    return props.selectable
+    return props.selectable && props.mode === 'endpoints'
         ? [selectColumn, ...visibleColumns]
         : visibleColumns
 })
