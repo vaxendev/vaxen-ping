@@ -1,7 +1,11 @@
 <template>
-    <div></div>
+    <div />
 </template>
 
 <script setup lang="ts">
-navigateTo('/dashboard')
+definePageMeta({
+    layout: false
+})
+
+await navigateTo('/login', { replace: true })
 </script>
