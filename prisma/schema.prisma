@@ -45,11 +45,18 @@ model User {
 }
 
 model Session {
-  id        String   @id @default(uuid())
-  tokenHash String   @unique
-  userId    String
-  expiresAt DateTime
-  createdAt DateTime @default(now())
+  id           String   @id @default(uuid())
+  tokenHash    String   @unique
+  userId       String
+  ipAddress    String?
+  userAgent    String?
+  deviceName   String?
+  deviceType   String?
+  os           String?
+  browser      String?
+  lastActiveAt DateTime @default(now())
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

@@ -94,6 +94,13 @@ export const SessionScalarFieldEnum = {
   id: 'id',
   tokenHash: 'tokenHash',
   userId: 'userId',
+  ipAddress: 'ipAddress',
+  userAgent: 'userAgent',
+  deviceName: 'deviceName',
+  deviceType: 'deviceType',
+  os: 'os',
+  browser: 'browser',
+  lastActiveAt: 'lastActiveAt',
   expiresAt: 'expiresAt',
   createdAt: 'createdAt'
 } as const
