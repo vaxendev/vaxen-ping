@@ -1,0 +1,76 @@
+import { prisma } from "../../utils/prisma"
+import { Prisma } from '../../generated/prisma/client'
+import { registerSchema } from '#shared/schemas/auth'
+import argon2 from 'argon2'
+
+export default defineEventHandler(async (event) => {
+    try {
+        const body = await readValidatedBody(
+            event,
+            registerSchema.parse
+        )
+    
+        const { username, email, password } = body
+    
+        const existingUser = await prisma.user.findFirst({
+            where: {
+                OR: [
+                    { username },
+                    { email }
+                ]
+            }
+        })
+    
+        if (existingUser) {
+            throw createError({
+                statusCode: 409,
+                statusMessage: 'User already exists'
+            })
+        }
+    
+        const passwordHash = await argon2.hash(password, {
+            type: argon2.argon2id
+        })
+    
+        const user = await prisma.user.create({
+            data: {
+                username,
+                email,
+                passwordHash
+            }
+        })
+
+        setResponseStatus(event, 201)
+    
+        return {
+            success: true,
+            user: {
+                id: user.id,
+                username: user.username,
+                email: user.email,
+                role: user.role,
+                endpointLimit: user.endpointLimit,
+                createdAt: user.createdAt
+            }
+        }
+    } catch (error: unknown) {
+        if (
+            error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === 'P2002'
+        ) {
+            throw createError({
+                statusCode: 409,
+                statusMessage: 'User already exists'
+            })
+        }
+
+        if (isError(error)) {
+            throw error
+        }
+
+        throw createError({
+            statusCode: 500,
+            statusMessage: 'Internal Server Error'
+        })
+    }
+})
