@@ -34,15 +34,20 @@
         />
 
         <template #footer>
-            <span class="text-xs text-muted">
-                API Monitor v0.1.0
-            </span>
+            <div class="flex w-full flex-col gap-3">
+                <UserMenu />
+
+                <span class="text-xs text-muted">
+                    API Monitor v0.1.0
+                </span>
+            </div>
         </template>
     </UDashboardSidebar>
 </template>
 
 <script setup lang="ts">
 import type { NavigationMenuItem } from '@nuxt/ui';
+import UserMenu from '~/components/layout/UserMenu.vue'
 
 const items: NavigationMenuItem[] = [
     {

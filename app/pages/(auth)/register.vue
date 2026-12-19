@@ -83,6 +83,7 @@
                     type="submit"
                     label="Create account"
                     size="xl"
+                    :pending="pending"
                     block
                     class="cursor-pointer bg-red-500 hover:bg-red-600 font-semibold text-white"
                 />
@@ -105,12 +106,15 @@
 <script setup lang="ts">
 import { registerSchema, type RegisterSchema } from '#shared/schemas/auth'
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { email } from 'zod'
 
 definePageMeta({
     layout: 'auth',
     middleware: 'guest'
 })
+
+const { register, pending } = useAuth()
+
+const toast = useToast()
 
 const showPassword = ref(false)
 const showConfirmPassword = ref(false)
@@ -123,7 +127,28 @@ const state = reactive({
 })
 
 async function onSubmit(event: FormSubmitEvent<RegisterSchema>) {
-    const e = event.data
-    console.log(`Username: ${e.username}\nEmail: ${e.email}\nPassword: ${e.password}\nRemember me: ${e.confirmPassword}`);
+    try {
+        await register(event.data)
+
+        toast.add({
+            title: 'Account created',
+            description: 'Your account has been created successfully',
+            color: 'success',
+            icon: 'i-lucide-circle-check'
+        })
+
+        await navigateTo('/login')
+    } catch (error) {
+        const err = error as {
+            data?: { statusMessage?: string }
+        }
+
+        toast.add({
+            title: 'Registration failed',
+            description: err.data?.statusMessage || 'Something went wrong',
+            color: 'error',
+            icon: 'i-lucide-circle-alert'
+        })
+    }
 }
 </script>

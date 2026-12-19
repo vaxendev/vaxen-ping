@@ -20,6 +20,7 @@
                 <UFormField label="Username" name="username">
                     <UInput
                         v-model="state.username"
+                        autocomplete="username"
                         type="text"
                         size="xl"
                         class="w-full"
@@ -29,6 +30,7 @@
                 <UFormField label="Password" name="password">
                     <UInput
                         v-model="state.password"
+                        autocomplete="current-password"
                         :type="showPassword ? 'text' : 'password'"
                         size="xl"
                         class="w-full"
@@ -63,6 +65,7 @@
                     type="submit"
                     label="Sign in"
                     size="xl"
+                    :loading="pending"
                     block
                     class="cursor-pointer bg-red-500 hover:bg-red-600 font-semibold text-white"
                 />
@@ -83,6 +86,7 @@
 </template>
 
 <script setup lang="ts">
+import { useToast } from '#imports'
 import { loginSchema, type LoginSchema } from '#shared/schemas/auth'
 import type { FormSubmitEvent } from '@nuxt/ui'
 
@@ -90,6 +94,10 @@ definePageMeta({
     layout: 'auth',
     middleware: 'guest'
 })
+
+const { login, pending, isAuthenticated } = useAuth()
+
+const toast = useToast()
 
 const showPassword = ref(false)
 
@@ -100,7 +108,30 @@ const state = reactive({
 })
 
 async function onSubmit(event: FormSubmitEvent<LoginSchema>) {
-    const e = event.data
-    console.log(`Username: ${e.username}\nPassword: ${e.password}\nRemember me: ${e.rememberMe}`);
+    try {
+        await login(event.data)
+
+        if (isAuthenticated.value) {
+            await navigateTo('/dashboard')
+        } else {
+            toast.add({
+                title: 'Login failed',
+                description: 'Unable to establish a session',
+                color: 'error',
+                icon: 'i-lucide-circle-alert'
+            })
+        }
+    } catch (error) {
+        const err = error as {
+            data?: { statusMessage?: string }
+        }
+
+        toast.add({
+            title: 'Login failed',
+            description: err.data?.statusMessage || 'Something went wrong',
+            color: 'error',
+            icon: 'i-lucide-circle-alert'
+        })
+    }
 }
 </script>
