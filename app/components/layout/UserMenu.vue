@@ -6,7 +6,7 @@
     >
         <button
             type="button"
-            class="flex w-full items-center gap-3 rounded-xl border border-default bg-elevated/1    0 p-3 text-left transition-colors hover:bg-elevated cursor-pointer"
+            class="flex w-full items-center gap-3 rounded-xl border border-default bg-elevated/10 p-3 text-left transition-colors hover:bg-elevated cursor-pointer"
         >
             <div class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-red-500/15 font-semibold text-red-400">
                 {{ initials }}
@@ -128,11 +128,12 @@
 </template>
 
 <script setup lang="ts">
-const props = defineProps<{
-    endpointCount?: number
-}>()
-
 const { user, logout, pending } = useAuth()
+
+const { data, endpointLimit, usagePercentage } = useEndpoints()
+
+const endpointCount = computed(() => data.value?.length)
+
 const toast = useToast()
 
 const open = ref(false)
@@ -140,17 +141,6 @@ const open = ref(false)
 const initials = computed(() =>
     user.value?.username.slice(0, 2).toUpperCase() || 'U'
 )
-
-const endpointLimit = computed(() => user.value?.endpointLimit ?? 0)
-
-const usagePercentage = computed(() => {
-    if (!endpointLimit.value) return 0
-
-    return Math.min(
-        ((props.endpointCount ?? 0) / endpointLimit.value) * 100,
-        100
-    )
-})
 
 async function handleLogout() {
     try {

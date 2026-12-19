@@ -35,7 +35,7 @@
 
         <template #footer>
             <div class="flex w-full flex-col gap-3">
-                <UserMenu :endpoint-count="data?.length" />
+                <UserMenu />
 
                 <span class="text-xs text-muted">
                     API Monitor v0.1.0

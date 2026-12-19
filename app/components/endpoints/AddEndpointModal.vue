@@ -16,9 +16,10 @@
     >
         <UButton
             icon="i-lucide-plus"
-            label="Add Endpoint"
+            :label="isLimitReached ? 'Limit reached' : 'Add Endpoint'"
             size="lg"
             class="bg-red-500 hover:bg-red-600 text-white cursor-pointer gap-1.5"
+            :disabled="!canAddEndpoint"
         />
 
         <template #title>
@@ -144,7 +145,7 @@
                     size="lg"
                     class="bg-red-500 hover:bg-red-600 text-white cursor-pointer gap-1.5"
                     :loading="loading"
-                    :disabled="!form.name.trim() || !form.url.trim()"
+                    :disabled="!form.name.trim() || !form.url.trim() || !canAddEndpoint"
                     @click="handleAdd"
                 />
             </div>
@@ -158,6 +159,12 @@ const enabled = ref(true)
 const loading = ref(false)
 
 const { addEndpoint } = useEndpointActions()
+
+const { status, isLimitReached } = useEndpoints()
+
+const canAddEndpoint = computed(() =>
+    status.value === 'success' && !isLimitReached.value
+)
 
 const form = reactive({
     name: '',
@@ -182,7 +189,7 @@ const timeouts = [
 ]
 
 const handleAdd = async () => {
-    if (!form.name.trim() || !form.url.trim() || loading.value) return
+    if (!form.name.trim() || !form.url.trim() || loading.value || !canAddEndpoint.value) return
 
     loading.value = true
 

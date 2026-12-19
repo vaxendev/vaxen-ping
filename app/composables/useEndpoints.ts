@@ -10,6 +10,26 @@ export const useEndpoints = () => {
         return data.value?.length ?? 0
     })
 
+    const endpointLimit = computed(() => user.value?.endpointLimit ?? 0)
+
+    const remainingEndpoints = computed(() =>
+        Math.max(endpointLimit.value - totalEndpoints.value, 0)
+    )
+
+    const isLimitReached = computed(() =>
+        status.value === 'success' &&
+        totalEndpoints.value >= endpointLimit.value
+    )
+
+    const usagePercentage = computed(() => {
+        if (!endpointLimit.value) return 0
+
+        return Math.min(
+            (totalEndpoints.value / endpointLimit.value) * 100,
+            100
+        )
+    })
+
     const onlineEndpoints = computed(() => {
         return data.value?.filter(item => item.status === 'ONLINE').length ?? 0
     })
@@ -42,6 +62,10 @@ export const useEndpoints = () => {
         error,
         refresh,
         totalEndpoints,
+        endpointLimit,
+        remainingEndpoints,
+        isLimitReached,
+        usagePercentage,
         onlineEndpoints,
         offlineEndpoints,
         pendingEndpoints,
