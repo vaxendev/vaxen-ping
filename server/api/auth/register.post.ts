@@ -1,10 +1,14 @@
 import { prisma } from "../../utils/prisma"
 import { Prisma } from '../../generated/prisma/client'
 import { registerSchema } from '#shared/schemas/auth'
+import { limitRegisterIP } from '../../utils/authRateLimit'
+import { withPasswordLimit } from '../../utils/passwordLimiter'
 import argon2 from 'argon2'
 
 export default defineEventHandler(async (event) => {
     try {
+        await limitRegisterIP(event)
+
         const body = await readValidatedBody(
             event,
             registerSchema.parse
@@ -28,9 +32,11 @@ export default defineEventHandler(async (event) => {
             })
         }
     
-        const passwordHash = await argon2.hash(password, {
-            type: argon2.argon2id
-        })
+        const passwordHash = await withPasswordLimit(event, () => 
+            argon2.hash(password, {
+                type: argon2.argon2id
+            })
+        )
     
         const user = await prisma.user.create({
             data: {

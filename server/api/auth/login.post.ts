@@ -3,17 +3,22 @@ import { loginSchema } from '#shared/schemas/auth'
 import argon2 from 'argon2'
 import { randomBytes, createHash } from 'node:crypto'
 import { getDeviceInfo } from '../../utils/device'
+import { limitLoginIP, limitLoginAccount } from '../../utils/authRateLimit'
+import { withPasswordLimit } from '../../utils/passwordLimiter'
 
 export default defineEventHandler(async (event) => {
     try {
+        await limitLoginIP(event)
 
         const body = await readValidatedBody(
             event,
             loginSchema.parse
         )
-    
+
         const { username, password, rememberMe } = body
-    
+        
+        await limitLoginAccount(event, username)
+
         const user = await prisma.user.findUnique({
             where: {
                 username
@@ -27,7 +32,11 @@ export default defineEventHandler(async (event) => {
             })
         }
     
-        if (!await argon2.verify(user.passwordHash, password)) {
+        const isValidPassword = await withPasswordLimit(event, () => 
+            argon2.verify(user.passwordHash, password)
+        )
+
+        if (!isValidPassword) {
             throw createError({
                 statusCode: 401,
                 statusMessage: 'Invalid username or password'
