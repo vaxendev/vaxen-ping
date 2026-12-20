@@ -183,5 +183,48 @@ export const useEndpointActions = () => {
         }
     }
 
-    return { togglePause, checkNow, deleteEndpoint, addEndpoint, bulkUpdateEndpoints, bulkDeleteEndpoints }
+    const updateEndpoint = async (
+        id: string,
+        body: Partial<{
+            name: string
+            url: string
+            method: 'GET' | 'HEAD'
+            interval: number
+            timeout: number
+            isPaused: boolean
+        }>
+    ) => {
+        try {
+            await $fetch(`/api/endpoints/${id}`, {
+                method: 'PATCH',
+                body
+            })
+
+            await refreshNuxtData([
+                endpointsKey.value,
+                logsKey.value
+            ])
+
+            toast.add({
+                title: 'Endpoint updated successfully',
+                color: 'success'
+            })
+
+            return true
+        } catch (error) {
+            const err = error as {
+                data?: { statusMessage?: string }
+            }
+
+            toast.add({
+                title: 'Failed to update endpoint',
+                description: err.data?.statusMessage || 'Something went wrong',
+                color: 'error'
+            })
+
+            return false
+        }
+    }
+
+    return { togglePause, checkNow, deleteEndpoint, addEndpoint, bulkUpdateEndpoints, bulkDeleteEndpoints, updateEndpoint }
 }
