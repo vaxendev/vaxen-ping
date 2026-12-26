@@ -112,7 +112,7 @@ REDIS_URL="redis://localhost:6379"
 pnpm prisma migrate deploy
 ```
 
-After updating an existing installation, run this command again before you start the app; the first start then permanently deletes check logs older than 30 days.
+To update an existing installation, stop the app before you pull the changes, then run this command again. The first start afterwards permanently deletes check logs older than 30 days, so back up the database first if you want to keep them.
 
 ### 4. Run
 
