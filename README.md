@@ -112,6 +112,8 @@ REDIS_URL="redis://localhost:6379"
 pnpm prisma migrate deploy
 ```
 
+After updating an existing installation, run this command again before you start the app; the first start then permanently deletes check logs older than 30 days.
+
 ### 4. Run
 
 ```bash
@@ -133,7 +135,7 @@ Outside development, the app has to run behind a reverse proxy that serves it ov
 | `pnpm preview` | Serves the production build locally |
 | `pnpm generate` | Runs Nuxt static generation. The app needs its server, so use `build` instead |
 | `pnpm prisma generate` | Regenerates the Prisma client. Needed only after changing the schema, because the client is committed |
-| `node --test tests/passwordLimiter.test.mjs` | Runs the password limiter tests |
+| `node --test tests/*.test.mjs` | Runs the unit tests |
 
 `pnpm install` also runs `nuxt prepare` through the `postinstall` script.
 
@@ -178,9 +180,12 @@ All routes except register, login and logout require a valid session cookie.
 | `PATCH` | `/api/endpoints/bulk` | Pause or resume several endpoints |
 | `DELETE` | `/api/endpoints/bulk` | Delete several endpoints |
 | `POST` | `/api/endpoints/:id/check` | Check one endpoint now |
-| `GET` | `/api/endpoints/:id/logs` | List the logs of one endpoint |
+| `GET` | `/api/endpoints/:id/logs` | List the logs of one endpoint, with pagination and a status filter |
+| `GET` | `/api/endpoints/:id/stats` | Uptime and response time figures for one endpoint |
 | `POST` | `/api/check` | Check all your active endpoints now |
-| `GET` | `/api/logs` | List all your logs |
+| `GET` | `/api/logs` | List your logs, with pagination, filters and search |
+| `GET` | `/api/logs/summary` | Totals, recent logs and 24-hour uptime for each endpoint |
+| `GET` | `/api/logs/series` | Response time chart data |
 | `DELETE` | `/api/logs` | Delete all your logs |
 
 ## Project structure
@@ -197,8 +202,8 @@ api-monitor/
 ├── server/
 │   ├── api/              API routes
 │   ├── generated/prisma/ Generated Prisma client
-│   ├── plugins/          Monitoring timer
-│   ├── services/         Runs a check and stores the result
+│   ├── plugins/          Monitoring timer and log cleanup
+│   ├── services/         Runs checks, stores results and computes log statistics
 │   └── utils/            Sessions, rate limits, URL validation, database and Redis clients
 ├── shared/schemas/       Account validation schemas shared by client and server
 └── tests/                Node.js tests
@@ -230,7 +235,7 @@ The [Prisma schema](prisma/schema.prisma) has four models: `User`, `Session`, `E
 | Registration attempts | 3 per 15 minutes per IP address |
 | Concurrent password operations | 4 |
 
-Check logs are not deleted automatically. For now they are removed only by deleting an endpoint or by calling `DELETE /api/logs`, so log pages get slower as the history grows.
+Check logs are kept for 30 days. The server deletes older ones when it starts and then every hour. The period is fixed; the log retention selector on the Settings page is not connected yet.
 
 ## Roadmap
 
