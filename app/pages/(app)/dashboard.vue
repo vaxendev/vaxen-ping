@@ -49,7 +49,7 @@
                     />
                 </div>
 
-                <ResponseTimeChart :history="filteredHistory" />
+                <ResponseTimeChart :history="series?.points ?? []" />
             </UCard>
 
             <UCard>
@@ -95,27 +95,13 @@ definePageMeta({
 
 const { data, refresh, totalEndpoints, onlineEndpoints, offlineEndpoints } = useEndpoints()
 
-const { data: logs, refresh: refreshLogs, averageResponseTime } = useLogs()
-
-const { now } = useCountdown()
-
-const latestLogs = computed(() => {
-    const result: Record<string, NonNullable<typeof logs.value>[number]> = {}
-
-    for (const log of logs.value ?? []) {
-        if (!(log.endpointId in result)) {
-            result[log.endpointId] = log
-        }
-    }
-
-    return result
-})
+const { data: summary, refresh: refreshSummary, averageResponseTime, byEndpoint } = useLogSummary()
 
 const endpoints = computed(() => {
     return (data.value ?? []).map(endpoint => ({
         ...endpoint,
-        statusCode: latestLogs.value[endpoint.id]?.statusCode ?? null,
-        responseTime: latestLogs.value[endpoint.id]?.responseTime ?? null,
+        statusCode: byEndpoint.value[endpoint.id]?.latest?.statusCode ?? null,
+        responseTime: byEndpoint.value[endpoint.id]?.latest?.responseTime ?? null,
         lastCheck: endpoint.lastCheckAt
             ? new Date(endpoint.lastCheckAt).getTime()
             : null
@@ -123,9 +109,8 @@ const endpoints = computed(() => {
 })
 
 const recentActivity = computed(() => {
-    return (logs.value ?? []).slice(0, 5).map(log => ({
+    return (summary.value?.recent ?? []).map(log => ({
         ...log,
-        url: data.value?.find(endpoint => endpoint.id === log.endpointId)?.url ?? '',
         lastCheck: new Date(log.checkedAt).getTime()
     }))
 })
@@ -146,27 +131,11 @@ const rangeMinutes: Record<string, number> = {
     'Last 7 days': 10080
 }
 
-const responseHistory = computed(() => {
-    return [...(logs.value ?? [])].reverse().flatMap(log => {
-        if (log.responseTime === null) return []
+const range = computed(() => rangeMinutes[selectedRange.value] ?? 30)
 
-        return [{
-            timestamp: new Date(log.checkedAt).getTime(),
-            responseTime: log.responseTime
-        }]
-    })
-})
-
-const filteredHistory = computed(() => {
-    const minutes = rangeMinutes[selectedRange.value] ?? 30
-    const cutoff = now.value - minutes * 60 * 1000
-
-    return responseHistory.value.filter(
-        item => item.timestamp >= cutoff
-    )
-})
+const { data: series, refresh: refreshSeries } = useLogSeries(range)
 
 usePolling(async () => {
-    await Promise.all([refresh(), refreshLogs()])
+    await Promise.all([refresh(), refreshSummary(), refreshSeries()])
 }, 5000)
 </script>

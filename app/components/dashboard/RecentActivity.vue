@@ -43,8 +43,6 @@ type Endpoint = {
     url: string
     statusCode: number | null
     status: 'ONLINE' | 'OFFLINE' | 'PENDING'
-    responseTime: number | null
-    errorMessage: string | null
     lastCheck: number
 }
 

@@ -137,22 +137,10 @@
 </template>
 
 <script setup lang="ts">
-type EndpointCheck = {
-    responseTime: number | null
-    status: 'ONLINE' | 'OFFLINE' | 'PENDING'
-    lastCheck: number
-}
-
-type UptimeBlock = {
-    start: number
-    end: number
-    online: number
-    offline: number
-}
-
+import type { UptimeBlock, UptimeRange } from '~~/server/utils/logAggregates'
 
 const props = defineProps<{
-    checks: EndpointCheck[]
+    history: UptimeRange[]
 }>()
 
 const ranges = [
@@ -163,67 +151,30 @@ const ranges = [
 
 const selectedRange = ref(168)
 
-const range = computed(() => 
-    ranges.find(item => item.hours === selectedRange.value) ?? ranges[1]!
-)
-
-const endTime = computed(() => 
-    props.checks.reduce(
-        (latest, check) => Math.max(latest, check.lastCheck),
-        Date.now()
-    )
-)
-
-const startTime = computed(() => 
-    endTime.value - range.value.hours * 60 * 60 * 1000
-)
-
-const filteredChecks = computed(() => 
-    props.checks.filter(check => 
-        check.lastCheck >= startTime.value &&
-        check.lastCheck <= endTime.value
-    )
+const current = computed(() =>
+    props.history.find(item => item.hours === selectedRange.value)
 )
 
 const uptime = computed(() => {
-    const checks = filteredChecks.value
+    if (!current.value?.total) return null
 
-    if (!checks.length) return null
-
-    const online = checks.filter(check => check.status === 'ONLINE').length
-
-    return (online / checks.length * 100).toFixed(2)
+    return (current.value.online / current.value.total * 100).toFixed(2)
 })
 
 const blocks = computed<UptimeBlock[]>(() => {
-    const count = range.value.blocks
-    const duration = (endTime.value - startTime.value) / count
+    if (current.value) return current.value.blocks
 
-    const result: UptimeBlock[] = Array.from({ length: count }, (_, i) => ({
-        start: startTime.value + i * duration,
-        end: startTime.value + (i + 1) * duration,
+    // Keeps the bar visible until the data arrives
+    const count = ranges.find(item => item.hours === selectedRange.value)?.blocks ?? 0
+    const duration = selectedRange.value * 60 * 60 * 1000 / count
+    const start = Date.now() - count * duration
+
+    return Array.from({ length: count }, (_, index) => ({
+        start: start + index * duration,
+        end: start + (index + 1) * duration,
         online: 0,
         offline: 0
     }))
-
-    for (const check of filteredChecks.value) {
-        const index = Math.min(
-            Math.floor((check.lastCheck - startTime.value) / duration),
-            count - 1
-        )
-
-        const block = result[index]
-
-        if (!block) continue
-
-        if (check.status === 'ONLINE') {
-            block.online++
-        } else {
-            block.offline++
-        }
-    }
-
-    return result
 })
 
 const getBlockColor = (block: UptimeBlock) => {

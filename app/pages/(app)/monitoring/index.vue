@@ -51,10 +51,11 @@
                     :url="endpoint.url"
                     :status="endpoint.status"
                     :response-time="endpoint.responseTime"
-                    :history="responseHistory[endpoint.id] ?? []"
+                    :history="byEndpoint[endpoint.id]?.responseTimes ?? []"
                     :next-check-in="getNextCheckIn(endpoint.lastCheckAt, endpoint.interval)"
                     :is-paused="endpoint.isPaused"
-                    :logs="endpointLogs[endpoint.id] ?? []"
+                    :uptime="byEndpoint[endpoint.id]?.uptime24h ?? { online: 0, total: 0 }"
+                    :blocks="byEndpoint[endpoint.id]?.uptime24h.blocks ?? unknownBlocks"
                 />
             </div>
         </div>
@@ -88,42 +89,14 @@ definePageMeta({
 
 const { data, status, refresh, totalEndpoints, onlineEndpoints, offlineEndpoints, lastCheck } = useEndpoints()
 
-const { data: logs, refresh: refreshLogs } = useLogs()
+const { refresh: refreshSummary, byEndpoint } = useLogSummary()
 
-const responseHistory = computed(() => {
-    const result: Record<string, number[]> = {}
-
-    for (const log of [...(logs.value ?? [])].reverse()) {
-        if (log.responseTime === null) continue
-
-        const checks = result[log.endpointId] ??= []
-
-        checks.push(log.responseTime)
-    }
-
-    for (const id of Object.keys(result)) {
-        result[id] = result[id]!.slice(-20)
-    }
-
-    return result
-})
-
-const latestResponseTimes = computed(() => {
-    const result: Record<string, number | null> = {}
-
-    for (const log of logs.value ?? []) {
-        if (!(log.endpointId in result)) {
-            result[log.endpointId] = log.responseTime
-        }
-    }
-
-    return result
-})
+const unknownBlocks = Array.from({ length: 24 }, () => 'unknown' as const)
 
 const endpoints = computed(() => {
     return (data.value ?? []).map(endpoint => ({
         ...endpoint,
-        responseTime: latestResponseTimes.value[endpoint.id] ?? null
+        responseTime: byEndpoint.value[endpoint.id]?.latest?.responseTime ?? null
     }))
 })
 
@@ -134,19 +107,7 @@ const { getNextCheckIn } = useCountdown()
 usePolling(async () => {
     await Promise.all([
         refresh(),
-        refreshLogs()
+        refreshSummary()
     ])
 }, 5000)
-
-const endpointLogs = computed(() => {
-    const result: Record<string, NonNullable<typeof logs.value>> = {}
-
-    for (const log of logs.value ?? []) {
-        const checks = result[log.endpointId] ??= []
-
-        checks.push(log)
-    }
-
-    return result
-})
 </script>

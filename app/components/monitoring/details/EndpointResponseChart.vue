@@ -17,7 +17,7 @@
         <div class="h-64 mt-4">
             <ClientOnly>
                 <Line
-                    v-if="filteredHistory.length >= 2"
+                    v-if="points.length >= 2"
                     :data="chartData"
                     :options="chartOptions"
                 />
@@ -66,10 +66,7 @@ import type { ChartOptions } from 'chart.js'
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Filler)
 
 const props = defineProps<{
-    history: {
-        responseTime: number
-        lastCheck: number
-    }[]
+    endpointId: string
 }>()
 
 const selectedPeriod = ref('24h')
@@ -81,49 +78,38 @@ const periods = [
     { label: 'Last 7 days', value: '7d' }
 ]
 
-const periodDurations: Record<string, number> = {
-    '1h': 60 * 60 * 1000,
-    '6h': 6 * 60 * 60 * 1000,
-    '24h': 24 * 60 * 60 * 1000,
-    '7d': 7 * 24 * 60 * 60 * 1000
+const periodMinutes: Record<string, number> = {
+    '1h': 60,
+    '6h': 360,
+    '24h': 1440,
+    '7d': 10080
 }
 
-const filteredHistory = computed(() => {
-    const duration = periodDurations[selectedPeriod.value] ?? 86400000
-    const cutoff = Date.now() - duration
+const range = computed(() => periodMinutes[selectedPeriod.value] ?? 1440)
 
-    return props.history.filter(item => item.lastCheck >= cutoff)
-})
+const { data: series, refresh } = useLogSeries(range, props.endpointId)
+
+const points = computed(() => series.value?.points ?? [])
 
 const stats = computed(() => {
-    const times = filteredHistory.value.map(item => item.responseTime)
-
-    if (!times.length) {
-        return [
-            { label: 'Minimum', value: '—' },
-            { label: 'Average', value: '—' },
-            { label: 'Maximum', value: '—' }
-        ]
-    }
-
-    const min = Math.min(...times)
-    const max = Math.max(...times)
-    const avg = Math.round(times.reduce((sum, time) => sum + time, 0) / times.length)
+    const { min, avg, max } = series.value ?? {}
 
     return [
-        { label: 'Minimum', value: `${min} ms` },
-        { label: 'Average', value: `${avg} ms` },
-        { label: 'Maximum', value: `${max} ms` }
+        { label: 'Minimum', value: min != null ? `${min} ms` : '—' },
+        { label: 'Average', value: avg != null ? `${avg} ms` : '—' },
+        { label: 'Maximum', value: max != null ? `${max} ms` : '—' }
     ]
 })
 
+usePolling(refresh, 5000)
+
 const chartData = computed(() => ({
-    labels: filteredHistory.value.map(item =>
-        new Date(item.lastCheck).toLocaleTimeString('en-GB')
+    labels: points.value.map(item =>
+        new Date(item.timestamp).toLocaleTimeString('en-GB')
     ),
     datasets: [{
         label: 'Response Time',
-        data: filteredHistory.value.map(item => item.responseTime),
+        data: points.value.map(item => item.responseTime),
         borderColor: '#22c55e',
         backgroundColor: 'rgba(34, 197, 94, 0.08)',
         borderWidth: 2,

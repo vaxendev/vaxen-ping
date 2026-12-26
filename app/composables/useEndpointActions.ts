@@ -10,6 +10,11 @@ export const useEndpointActions = () => {
         `logs:${user.value?.id ?? 'guest'}`
     )
 
+    const getLogDataKeys = (endpointId?: string) => [
+        logsKey.value,
+        ...Object.values(getLogKeys(user.value?.id, endpointId))
+    ]
+
     const togglePause = async (id: string, isPaused: boolean) => {
         try {
             await $fetch(`/api/endpoints/${id}`, {
@@ -43,7 +48,7 @@ export const useEndpointActions = () => {
 
             await refreshNuxtData([
                 endpointsKey.value,
-                logsKey.value
+                ...getLogDataKeys(id)
             ])
 
             toast.add({
@@ -66,7 +71,7 @@ export const useEndpointActions = () => {
 
             await refreshNuxtData([
                 endpointsKey.value,
-                logsKey.value
+                ...getLogDataKeys()
             ])
 
             toast.add({
@@ -134,7 +139,7 @@ export const useEndpointActions = () => {
 
             await refreshNuxtData([
                 endpointsKey.value,
-                logsKey.value
+                ...getLogDataKeys()
             ])
 
             toast.add({
@@ -164,7 +169,7 @@ export const useEndpointActions = () => {
 
             await refreshNuxtData([
                 endpointsKey.value,
-                logsKey.value
+                ...getLogDataKeys()
             ])
 
             toast.add({
@@ -202,7 +207,7 @@ export const useEndpointActions = () => {
 
             await refreshNuxtData([
                 endpointsKey.value,
-                logsKey.value
+                ...getLogDataKeys(id)
             ])
 
             toast.add({

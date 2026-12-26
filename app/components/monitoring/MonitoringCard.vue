@@ -66,7 +66,10 @@
 
         <USeparator />
 
-        <UptimeHistory :logs="logs" />
+        <UptimeHistory
+            :uptime="uptime"
+            :blocks="blocks"
+        />
 
         <USeparator />
 
@@ -103,10 +106,8 @@ const props = defineProps<{
     history: number[]
     nextCheckIn: number
     isPaused: boolean
-    logs: {
-        status: 'ONLINE' | 'OFFLINE' | 'PENDING'
-        checkedAt: string
-    }[]
+    uptime: { online: number, total: number }
+    blocks: ('online' | 'offline' | 'unknown')[]
 }>()
 
 const hostname = computed(() => {

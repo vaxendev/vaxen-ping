@@ -6,7 +6,7 @@
             </span>
 
             <span class="text-sm font-semibold">
-                {{ uptime }}
+                {{ uptimeLabel }}
             </span>
         </div>
 
@@ -31,63 +31,16 @@
 </template>
 
 <script setup lang="ts">
-type CheckLog = {
-    status: 'ONLINE' | 'OFFLINE' | 'PENDING'
-    checkedAt: string
-}
-
 const props = defineProps<{
-    logs: CheckLog[]
+    uptime: { online: number, total: number }
+    blocks: ('online' | 'offline' | 'unknown')[]
 }>()
 
-const { now } = useCountdown()
+const uptimeLabel = computed(() => {
+    const { online, total } = props.uptime
 
-const hour = 60 * 60 * 1000
+    if (!total) return '—'
 
-const recentLogs = computed(() => {
-    const cutoff = now.value - 24 * hour
-
-    return props.logs.filter(log => {
-        const timestamp = new Date(log.checkedAt).getTime()
-
-        return timestamp >= cutoff
-            && timestamp <= now.value
-            && log.status !== 'PENDING'
-    })
-})
-
-const uptime = computed(() => {
-    if (!recentLogs.value.length) return '—'
-
-    const successful = recentLogs.value.filter(
-        log => log.status === 'ONLINE'
-    ).length
-
-    const percentage = successful / recentLogs.value.length * 100
-
-    return `${percentage.toFixed(2)}%`
-})
-
-const blocks = computed(() => {
-    const start = now.value - 24 * hour
-
-    return Array.from({ length: 24 }, (_, index) => {
-        const from = start + index * hour
-        const to = from + hour
-
-        const checks = recentLogs.value.filter(log => {
-            const timestamp = new Date(log.checkedAt).getTime()
-
-            return timestamp >= from && timestamp < to
-        })
-
-        if (!checks.length) return 'unknown'
-
-        if (checks.some(log => log.status === 'OFFLINE')) {
-            return 'offline'
-        }
-
-        return 'online'
-    })
+    return `${(online / total * 100).toFixed(2)}%`
 })
 </script>

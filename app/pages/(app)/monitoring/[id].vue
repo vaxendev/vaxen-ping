@@ -49,12 +49,12 @@
 
         <EndpointResponseChart
             v-if="endpoint"
-            :history="endpointHistory"
+            :endpoint-id="id"
         />
 
         <EndpointUptimeHistory
             v-if="endpoint"
-            :checks="endpointChecks"
+            :history="stats?.uptimeHistory ?? []"
         />
 
         <EndpointChecksTable
@@ -75,11 +75,19 @@ const id = computed(() => String(route.params.id))
 
 const { data, refresh } = useEndpoints()
 
-const { now } = useCountdown()
+const { user } = useAuth()
 
 const endpoint = computed(() => {
     return data.value?.find(item => item.id === id.value)
 })
+
+const { data: stats, refresh: refreshStats } = useFetch(
+    () => `/api/endpoints/${id.value}/stats`,
+    {
+        key: computed(() => getLogKeys(user.value?.id, id.value).endpointStats),
+        cache: 'no-store'
+    }
+)
 
 const { data: logs, refresh: refreshLogs } = useFetch(
     () => `/api/endpoints/${id.value}/logs`,
@@ -90,7 +98,7 @@ const { data: logs, refresh: refreshLogs } = useFetch(
 )
 
 const latestCheck = computed(() => {
-    return logs.value?.[0] ?? null
+    return stats.value?.latest ?? null
 })
 
 const lastCheck = computed(() => {
@@ -107,45 +115,21 @@ const endpointChecks = computed(() => {
     }))
 })
 
-const endpointHistory = computed(() => {
-    return [...endpointChecks.value].reverse().flatMap(check =>
-        check.responseTime === null ? [] : [{
-            responseTime: check.responseTime,
-            lastCheck: check.lastCheck
-        }]
-    )
-})
-
 const avgResponse = computed(() => {
-    const times = endpointHistory.value.map(item => item.responseTime)
+    const average = stats.value?.averageResponseTime
 
-    if (!times.length) return '—'
-
-    const avg = Math.round(
-        times.reduce((sum, time) => sum + time, 0) / times.length
-    )
-
-    return `${avg} ms`
+    return average != null ? `${average} ms` : '—'
 })
 
 const uptime = computed(() => {
-    const cutoff = now.value - 24 * 60 * 60 * 1000
+    const { online, total } = stats.value?.uptime24h ?? { online: 0, total: 0 }
 
-    const checks = endpointChecks.value.filter(check =>
-        check.lastCheck >= cutoff &&
-        check.status !== 'PENDING'
-    )
+    if (!total) return '—'
 
-    if (!checks.length) return '—'
-
-    const successful = checks.filter(check =>
-        check.status === 'ONLINE'
-    ).length
-
-    return `${((successful / checks.length) * 100).toFixed(2)}%`
+    return `${((online / total) * 100).toFixed(2)}%`
 })
 
 usePolling(async () => {
-    await Promise.all([refresh(), refreshLogs()])
+    await Promise.all([refresh(), refreshStats(), refreshLogs()])
 }, 5000)
 </script>

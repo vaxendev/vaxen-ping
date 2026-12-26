@@ -91,48 +91,31 @@ definePageMeta({
 
 const { data, refresh, totalEndpoints, pausedEndpoints } = useEndpoints()
 
-const { data: logs, refresh: refreshLogs } = useLogs()
-
-const { now } = useCountdown()
+const { data: summary, refresh: refreshSummary, byEndpoint } = useLogSummary()
 
 const activeEndpoints = computed(() => {
     return data.value?.filter(endpoint => !endpoint.isPaused).length ?? 0
 })
 
 const averageUptime = computed(() => {
-    const cutoff = now.value - 24 * 60 * 60 * 1000
+    let online = 0
+    let total = 0
 
-    const recentLogs = (logs.value ?? []).filter(log => {
-        return new Date(log.checkedAt).getTime() >= cutoff
-            && log.status !== 'PENDING'
-    })
-
-    if (!recentLogs.length) return '—'
-
-    const successful = recentLogs.filter(
-        log => log.status === 'ONLINE'
-    ).length
-
-    return `${(successful / recentLogs.length * 100).toFixed(2)}%`  
-})
-
-const latestLogs = computed(() => {
-    const result: Record<string, NonNullable<typeof logs.value>[number]> = {}
-
-    for (const log of logs.value ?? []) {
-        if (!(log.endpointId in result)) {
-            result[log.endpointId] = log
-        }
+    for (const { uptime24h } of summary.value?.endpoints ?? []) {
+        online += uptime24h.online
+        total += uptime24h.total
     }
 
-    return result
+    if (!total) return '—'
+
+    return `${(online / total * 100).toFixed(2)}%`
 })
 
 const endpoints = computed(() => {
     return (data.value ?? []).map(endpoint => ({
         ...endpoint,
-        statusCode: latestLogs.value[endpoint.id]?.statusCode ?? null,
-        responseTime: latestLogs.value[endpoint.id]?.responseTime ?? null,
+        statusCode: byEndpoint.value[endpoint.id]?.latest?.statusCode ?? null,
+        responseTime: byEndpoint.value[endpoint.id]?.latest?.responseTime ?? null,
         lastCheck: endpoint.lastCheckAt
             ? new Date(endpoint.lastCheckAt).getTime()
             : null
@@ -157,7 +140,7 @@ watch([search, selectedStatus, pageSize], () => {
 usePolling(async () => {
     await Promise.all([
         refresh(),
-        refreshLogs(    )
+        refreshSummary()
     ])
 }, 5000)
 </script>

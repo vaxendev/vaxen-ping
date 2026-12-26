@@ -148,6 +148,15 @@ const logsKey = computed(() =>
     `logs:${user.value?.id ?? 'guest'}`
 )
 
+const logKeys = computed(() => {
+    const endpointId = route.params.id
+
+    return Object.values(getLogKeys(
+        user.value?.id,
+        endpointId ? String(endpointId) : undefined
+    ))
+})
+
 const refreshData = async () => {
     if (pending.value) return
 
@@ -157,6 +166,7 @@ const refreshData = async () => {
         await refreshNuxtData([
             endpointsKey.value,
             logsKey.value,
+            ...logKeys.value,
             'endpoint-details-logs'
         ])
     } finally {
@@ -185,6 +195,7 @@ const checkNow = async () => {
         await refreshNuxtData([
             endpointsKey.value,
             logsKey.value,
+            ...logKeys.value,
             'endpoint-details-logs'
         ])
     } catch {
