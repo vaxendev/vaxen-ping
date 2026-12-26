@@ -30,3 +30,13 @@ test('Survives a database error and runs again', async () => {
     await run()
     assert.equal(calls, 2)
 })
+
+test('Passes the retention cutoff to the delete function', async () => {
+    let cutoff
+    const run = createCleanupRun(async (value) => { cutoff = value; return 0 })
+    const before = new Date()
+    await run()
+    const after = new Date()
+    assert.ok(cutoff >= getRetentionCutoff(before))
+    assert.ok(cutoff <= getRetentionCutoff(after))
+})
