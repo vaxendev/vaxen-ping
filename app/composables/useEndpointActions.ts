@@ -6,14 +6,8 @@ export const useEndpointActions = () => {
         `endpoints:${user.value?.id ?? 'guest'}`
     )
 
-    const logsKey = computed(() =>
-        `logs:${user.value?.id ?? 'guest'}`
-    )
-
-    const getLogDataKeys = (endpointId?: string) => [
-        logsKey.value,
-        ...Object.values(getLogKeys(user.value?.id, endpointId))
-    ]
+    const getLogDataKeys = (endpointId?: string) =>
+        Object.values(getLogKeys(user.value?.id, endpointId))
 
     const togglePause = async (id: string, isPaused: boolean) => {
         try {

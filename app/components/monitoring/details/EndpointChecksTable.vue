@@ -47,12 +47,12 @@
 
                 <tbody class="divide-y divide-default">
                     <tr
-                        v-for="(check, index) in paginatedChecks"
-                        :key="`${check.lastCheck}-${index}`"
+                        v-for="check in checks"
+                        :key="check.id"
                         class="transition-colors hover:bg-elevated/50"
                     >
                         <td class="px-5 py-3 text-muted">
-                            {{ formatDate(check.lastCheck) }}
+                            {{ formatDate(check.checkedAt) }}
                         </td>
 
                         <td class="px-5 py-3">
@@ -84,7 +84,7 @@
                         </td>
                     </tr>
 
-                    <tr v-if="!paginatedChecks.length">
+                    <tr v-if="!checks.length">
                         <td colspan="4" class="py-12 text-center">
                             <div class="flex flex-col items-center gap-2">
                                 <UIcon
@@ -109,54 +109,62 @@
         <AppPagination
             v-model:page="page"
             v-model:page-size="pageSize"
-            :total="filteredChecks.length"
+            :total="total"
             label="checks"
         />
     </section>
 </template>
 
 <script setup lang="ts">
+import type { FetchResult } from '#app'
 import AppPagination from '~/components/shared/TablePagination.vue'
 
-type EndpointCheck = {
-    status: 'ONLINE' | 'OFFLINE' | 'PENDING'
-    responseTime: number | null
-    lastCheck: number
-    statusCode?: number | null
-}
-
 const props = defineProps<{
-    checks: EndpointCheck[]
+    endpointId: string
 }>()
+
+const { user } = useAuth()
 
 const statusFilter = ref<'all' | 'ONLINE' | 'OFFLINE' | 'PENDING'>('all')
 const page = ref(1)
 const pageSize = ref(10)
 
-const filteredChecks = computed(() => {
-    return props.checks
-        .filter(check =>
-            statusFilter.value === 'all' ||
-            check.status === statusFilter.value
-        )
-        .sort((a, b) => b.lastCheck - a.lastCheck)
-})
-
-const paginatedChecks = computed(() => {
-    const start = (page.value - 1) * pageSize.value
-
-    return filteredChecks.value.slice(
-        start,
-        start + pageSize.value
-    )
-})
-
-watch(statusFilter, () => {
+// Must stay above useFetch, so that a filter change sends one request with page 1
+watch([statusFilter, pageSize], () => {
     page.value = 1
 })
 
-const formatDate = (timestamp: number) =>
-    new Date(timestamp).toLocaleString('en-GB', {
+// useFetch falls back to default() on an error, so this keeps the rows and the page
+const lastResponse = shallowRef<FetchResult<'/api/endpoints/:id/logs', 'get'>>()
+
+const { data, refresh } = useFetch(() => `/api/endpoints/${props.endpointId}/logs`, {
+    key: computed(() => getLogKeys(user.value?.id, props.endpointId).endpointChecks),
+    query: {
+        page,
+        pageSize,
+        status: statusFilter
+    },
+    cache: 'no-store',
+    transform: (response) => {
+        lastResponse.value = response
+
+        return response
+    },
+    default: () => lastResponse.value
+})
+
+// Server-rendered data arrives without a transform call in the browser
+lastResponse.value ??= data.value
+
+const checks = computed(() => data.value?.items ?? [])
+const total = computed(() => data.value?.total ?? 0)
+
+usePolling(async () => {
+    await refresh()
+}, 5000)
+
+const formatDate = (checkedAt: string) =>
+    new Date(checkedAt).toLocaleString('en-GB', {
         day: '2-digit',
         month: 'short',
         hour: '2-digit',

@@ -5,28 +5,18 @@ type FilterItem = {
     name?: string
     status: string
     responseTime?: number | null
-    checkedAt?: string
 }
 
-export function useFilters<T extends FilterItem>(
-    data: Ref<T[] | null | undefined>,
-    mode: 'endpoints' | 'logs' = 'endpoints'
-) {
+export function useFilters<T extends FilterItem>(data: Ref<T[] | null | undefined>) {
     const search = ref('')
     const selectedStatus = ref('all')
     const selectedSort = ref('default')
-    const selectedRange = ref(mode === 'logs' ? 1440 : 0)
 
     const statuses = [
-        {
-            label: mode === 'logs' ? 'All statuses' : 'All endpoints',
-            value: 'all'
-        },
+        { label: 'All endpoints', value: 'all' },
         { label: 'Online', value: 'ONLINE' },
         { label: 'Offline', value: 'OFFLINE' },
-        ...(mode === 'endpoints'
-            ? [{ label: 'Pending', value: 'PENDING' }]
-            : [])
+        { label: 'Pending', value: 'PENDING' }
     ]
 
     const sortOptions = [
@@ -36,17 +26,8 @@ export function useFilters<T extends FilterItem>(
         { label: 'Slowest first', value: 'slowest' }
     ]
 
-    const ranges = [
-        { label: 'Last 30 minutes', value: 30 },
-        { label: 'Last hour', value: 60 },
-        { label: 'Last 24 hours', value: 1440 },
-        { label: 'Last 7 days', value: 10080 },
-        { label: 'All time', value: 0 }
-    ]
-
     const filteredData = computed(() => {
         const query = search.value.trim().toLowerCase()
-        const cutoff = Date.now() - selectedRange.value * 60_000
 
         const filtered = (data.value ?? []).filter(item => {
             const matchesSearch =
@@ -57,15 +38,7 @@ export function useFilters<T extends FilterItem>(
                 selectedStatus.value === 'all' ||
                 item.status === selectedStatus.value
 
-            const matchesRange =
-                mode !== 'logs' ||
-                selectedRange.value === 0 ||
-                (
-                    item.checkedAt !== undefined &&
-                    new Date(item.checkedAt).getTime() >= cutoff
-    )
-
-            return matchesSearch && matchesStatus && matchesRange
+            return matchesSearch && matchesStatus
         })
 
         if (selectedSort.value === 'url') {
@@ -95,10 +68,8 @@ export function useFilters<T extends FilterItem>(
         search,
         selectedStatus,
         selectedSort,
-        selectedRange,
         statuses,
         sortOptions,
-        ranges,
         filteredData
     }
 }

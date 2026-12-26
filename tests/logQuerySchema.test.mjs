@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { seriesQuerySchema } from '../server/utils/logQuerySchema.ts'
+import { endpointLogsQuerySchema, escapeLike, logsQuerySchema, seriesQuerySchema } from '../server/utils/logQuerySchema.ts'
 
 test('Range defaults to 30 minutes', () => {
     assert.deepEqual(seriesQuerySchema.parse({}), { range: 30 })
@@ -22,4 +22,34 @@ test('Endpoint id must be a uuid when it is given', () => {
 
     assert.deepEqual(seriesQuerySchema.parse({ endpointId }), { range: 30, endpointId })
     assert.equal(seriesQuerySchema.safeParse({ endpointId: 'x' }).success, false)
+})
+
+test('Applies list defaults', () => {
+    assert.deepEqual(logsQuerySchema.parse({}), { page: 1, pageSize: 25, status: 'all', range: 1440, search: '' })
+    assert.deepEqual(endpointLogsQuerySchema.parse({}), { page: 1, pageSize: 25, status: 'all' })
+})
+
+test('Converts query strings', () => {
+    assert.deepEqual(
+        logsQuerySchema.parse({ page: '3', pageSize: '200', status: 'OFFLINE', range: '0', search: '  Api ' }),
+        { page: 3, pageSize: 200, status: 'OFFLINE', range: 0, search: 'Api' }
+    )
+})
+
+for (const query of [
+    { page: '0' }, { page: '1.5' }, { page: 'x' }, { page: '1000001' }, { page: ['1', '2'] },
+    { pageSize: '0' }, { pageSize: '201' }, { status: 'online' }, { status: 'PENDING' },
+    { range: '45' }, { search: 'a'.repeat(201) }, { search: 'a\0b' }
+]) {
+    test(`Rejects ${JSON.stringify(query).slice(0, 40)}`, () => {
+        assert.equal(logsQuerySchema.safeParse(query).success, false)
+    })
+}
+
+test('The checks table can filter pending checks', () => {
+    assert.equal(endpointLogsQuerySchema.parse({ status: 'PENDING' }).status, 'PENDING')
+})
+
+test('escapeLike escapes wildcards', () => {
+    assert.equal(escapeLike('a%b_c\\d'), 'a\\%b\\_c\\\\d')
 })

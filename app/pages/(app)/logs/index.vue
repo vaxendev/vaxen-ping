@@ -3,20 +3,20 @@
         <div class="grid shrink-0 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
             <StatsCard
                 title="Total Checks"
-                :value="totalChecks"
+                :value="counts.total"
                 icon="i-lucide-activity"
             />
 
             <StatsCard
                 title="Successful"
-                :value="successfulChecks"
+                :value="counts.online"
                 icon="i-lucide-circle-check"
                 icon-color="text-green-500"
             />
 
             <StatsCard
                 title="Failed"
-                :value="failedChecks"
+                :value="counts.offline"
                 icon="i-lucide-circle-x"
                 icon-color="text-red-500"
             />
@@ -66,6 +66,7 @@
                         v-model="search"
                         icon="i-lucide-search"
                         placeholder="Search endpoints..."
+                        maxlength="200"
                         color="primary"
                         variant="outline"
                         class="w-64"
@@ -85,7 +86,7 @@
 
             <div class="min-h-0 min-w-0 flex-1 overflow-hidden">
                 <DataTable
-                    :data="paginatedLogs"
+                    :data="logs"
                     mode="logs"
                 />
             </div>
@@ -94,7 +95,7 @@
                 <TablePagination
                     v-model:page="page"
                     v-model:page-size="pageSize"
-                    :total="filteredLogs.length"
+                    :total="total"
                     label="checks"
                 />
             </template>
@@ -103,35 +104,23 @@
 </template>
 
 <script setup lang="ts">
-import { useFilters } from '~/composables/useFilters'
-
 definePageMeta({
     middleware: 'auth'
 })
 
-const { data, refresh, totalChecks, successfulChecks, failedChecks, successRate } = useLogs()
+const { items, total, counts, refresh, search, selectedStatus, selectedRange, statuses, ranges, page, pageSize } = useLogList()
 
 const logs = computed(() => {
-    return (data.value ?? []).map(log => ({
+    return items.value.map(log => ({
         ...log,
-        url: log.endpoint.url,
         lastCheck: new Date(log.checkedAt).getTime()
     }))
 })
 
-const { search, selectedStatus, selectedRange, statuses, ranges, filteredData: filteredLogs } = useFilters(logs, 'logs')
+const successRate = computed(() => {
+    if (!counts.value.total) return 0
 
-const page = ref(1)
-const pageSize = ref(25)
-
-const paginatedLogs = computed(() => {
-    const start = (page.value - 1) * pageSize.value
-
-    return filteredLogs.value.slice(start, start + pageSize.value)
-})
-
-watch([search, selectedStatus, selectedRange, pageSize], () => {
-    page.value = 1
+    return Number(((counts.value.online / counts.value.total) * 100).toFixed(1))
 })
 
 usePolling(async () => {

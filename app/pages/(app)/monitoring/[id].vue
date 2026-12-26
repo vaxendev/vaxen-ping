@@ -59,7 +59,7 @@
 
         <EndpointChecksTable
             v-if="endpoint"
-            :checks="endpointChecks"
+            :endpoint-id="id"
         />
     </div>
 </template>
@@ -89,14 +89,6 @@ const { data: stats, refresh: refreshStats } = useFetch(
     }
 )
 
-const { data: logs, refresh: refreshLogs } = useFetch(
-    () => `/api/endpoints/${id.value}/logs`,
-    {
-        key: 'endpoint-details-logs',
-        cache: 'no-store'
-    }
-)
-
 const latestCheck = computed(() => {
     return stats.value?.latest ?? null
 })
@@ -105,14 +97,6 @@ const lastCheck = computed(() => {
     if (!endpoint.value?.lastCheckAt) return null
 
     return new Date(endpoint.value.lastCheckAt).getTime()
-})
-
-const endpointChecks = computed(() => {
-    return (logs.value ?? []).map(log => ({
-        ...log,
-        url: endpoint.value?.url ?? '',
-        lastCheck: new Date(log.checkedAt).getTime()
-    }))
 })
 
 const avgResponse = computed(() => {
@@ -130,6 +114,6 @@ const uptime = computed(() => {
 })
 
 usePolling(async () => {
-    await Promise.all([refresh(), refreshStats(), refreshLogs()])
+    await Promise.all([refresh(), refreshStats()])
 }, 5000)
 </script>

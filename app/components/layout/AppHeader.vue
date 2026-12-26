@@ -144,10 +144,6 @@ const endpointsKey = computed(() =>
     `endpoints:${user.value?.id ?? 'guest'}`
 )
 
-const logsKey = computed(() =>
-    `logs:${user.value?.id ?? 'guest'}`
-)
-
 const logKeys = computed(() => {
     const endpointId = route.params.id
 
@@ -165,9 +161,7 @@ const refreshData = async () => {
     try {
         await refreshNuxtData([
             endpointsKey.value,
-            logsKey.value,
-            ...logKeys.value,
-            'endpoint-details-logs'
+            ...logKeys.value
         ])
     } finally {
         pending.value = false
@@ -194,9 +188,7 @@ const checkNow = async () => {
 
         await refreshNuxtData([
             endpointsKey.value,
-            logsKey.value,
-            ...logKeys.value,
-            'endpoint-details-logs'
+            ...logKeys.value
         ])
     } catch {
         toast.add({

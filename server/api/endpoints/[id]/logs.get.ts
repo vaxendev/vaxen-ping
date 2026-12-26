@@ -1,41 +1,73 @@
+import { endpointLogsQuerySchema } from '../../../utils/logQuerySchema'
 import { prisma } from '../../../utils/prisma'
 import { requireSession } from '../../../utils/session'
 
 export default defineEventHandler(async (event) => {
-    const session = await requireSession(event)
+    try {
+        const session = await requireSession(event)
 
-    const id = getRouterParam(event, 'id')
+        const id = getRouterParam(event, 'id')
 
-    if (!id) {
-        throw createError({
-            statusCode: 400,
-            statusMessage: 'Endpoint ID is required'
-        })
-    }
-
-    const endpoint = await prisma.endpoint.findUnique({
-        where: {
-            id,
-            userId: session.userId
+        if (!id) {
+            throw createError({
+                statusCode: 400,
+                statusMessage: 'Endpoint ID is required'
+            })
         }
-    })
 
-    if (!endpoint) {
-        throw createError({
-            statusCode: 404,
-            statusMessage: 'Endpoint not found'
+        const { page, pageSize, status } = await getValidatedQuery(event, endpointLogsQuerySchema.parse)
+
+        const endpoint = await prisma.endpoint.findUnique({
+            where: {
+                id,
+                userId: session.userId
+            }
         })
-    }
 
-    return await prisma.checkLog.findMany({
-        where: {
+        if (!endpoint) {
+            throw createError({
+                statusCode: 404,
+                statusMessage: 'Endpoint not found'
+            })
+        }
+
+        const where = {
             endpointId: id,
             endpoint: {
                 userId: session.userId
-            }
-        },
-        orderBy: {
-            checkedAt: 'desc'
+            },
+            ...(status !== 'all' && { status })
         }
-    })
+
+        const [items, total] = await Promise.all([
+            prisma.checkLog.findMany({
+                where,
+                orderBy: [
+                    { checkedAt: 'desc' },
+                    { id: 'desc' }
+                ],
+                skip: (page - 1) * pageSize,
+                take: pageSize,
+                select: {
+                    id: true,
+                    status: true,
+                    statusCode: true,
+                    responseTime: true,
+                    checkedAt: true
+                }
+            }),
+            prisma.checkLog.count({ where })
+        ])
+
+        return { items, total, page, pageSize }
+    } catch (error: unknown) {
+        if (isError(error)) {
+            throw error
+        }
+
+        throw createError({
+            statusCode: 500,
+            statusMessage: 'Internal Server Error'
+        })
+    }
 })
