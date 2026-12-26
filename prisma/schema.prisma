@@ -97,4 +97,5 @@ model CheckLog {
   endpoint Endpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
 
   @@index([endpointId, checkedAt])
+  @@index([checkedAt])
 }
