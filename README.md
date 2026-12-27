@@ -48,7 +48,7 @@ API Monitor is a self-hosted web app that checks whether your HTTP and HTTPS end
 | Editing an endpoint | In progress | The API route and a form exist, but the action is disabled in the UI |
 | "Expected status" when adding an endpoint | In progress | The field is shown, but its value is not sent or used |
 | Settings page | In progress | Interface only: general settings, webhook notifications, log retention, CSV export and clearing logs do nothing yet |
-| Endpoint details header, dashboard search and monitoring card menu | In progress | The header shows fixed method, interval and timeout values; the search box and card menu do nothing yet |
+| Dashboard search and monitoring card menu | In progress | The search box and card menu do nothing yet |
 | Password reset | In progress | The form exists, but no email is sent |
 | "My account" and "Security & sessions" | In progress | Menu items are disabled |
 | Email verification and admin role | In progress | Present in the database schema only |
@@ -242,7 +242,7 @@ Check logs are kept for 30 days. The server deletes older ones when it starts an
 - [ ] Enable endpoint editing in the UI
 - [ ] Apply the "Expected status" setting to checks
 - [ ] Connect the Settings page: general settings, webhook notifications, log retention, CSV export and clearing logs
-- [ ] Show real endpoint settings on the details page, and connect the dashboard search and monitoring card menu
+- [ ] Connect the dashboard search and monitoring card menu
 - [ ] Send password reset emails
 - [ ] Add account and session management pages
 - [ ] Add email verification and admin features

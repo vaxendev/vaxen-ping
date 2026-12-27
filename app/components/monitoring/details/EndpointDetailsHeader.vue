@@ -42,17 +42,17 @@
         <USeparator class="my-4" />
 
         <div class="flex flex-wrap items-center justify-between gap-3 text-sm">
-            <div class="flex items-center gap-6">
+            <div class="flex flex-wrap items-center gap-x-6 gap-y-1">
                 <span class="text-muted">
-                    Method: <span class="text-default font-medium">GET</span>
+                    Method: <span class="text-default font-medium">{{ method }}</span>
                 </span>
 
                 <span class="text-muted">
-                    Interval: <span class="text-default font-medium">60s</span>
+                    Interval: <span class="text-default font-medium">{{ interval }}s</span>
                 </span>
 
                 <span class="text-muted">
-                    Timeout: <span class="text-default font-medium">5s</span>
+                    Timeout: <span class="text-default font-medium">{{ timeout / 1000 }}s</span>
                 </span>
             </div>
 
@@ -67,6 +67,9 @@
 const props = defineProps<{
     url: string
     status: 'ONLINE' | 'OFFLINE' | 'PENDING'
+    method: string
+    interval: number
+    timeout: number
     lastCheck: number | null
 }>()
 

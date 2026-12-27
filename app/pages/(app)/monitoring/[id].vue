@@ -13,6 +13,9 @@
             v-if="endpoint"
             :url="endpoint.url"
             :status="endpoint.status"
+            :method="endpoint.method"
+            :interval="endpoint.interval"
+            :timeout="endpoint.timeout"
             :last-check="lastCheck"
         />
 
