@@ -1,9 +1,16 @@
+import type { FetchResult } from '#app'
+
 export const useEndpoints = () => {
     const { user } = useAuth()
+    const { payload } = useNuxtApp()
+
+    const key = computed(() => `endpoints:${user.value?.id ?? 'guest'}`)
 
     const { data, status, error, refresh } = useFetch('/api/endpoints', {
-        key: computed(() => `endpoints:${user.value?.id ?? 'guest'}`),
-        cache: 'no-store'
+        key,
+        cache: 'no-store',
+        // useFetch falls back to default() on an error, so this keeps the last loaded endpoints
+        default: () => payload.data[key.value] as FetchResult<'/api/endpoints', 'get'> | undefined
     })
 
     const totalEndpoints = computed(() => {
@@ -17,8 +24,11 @@ export const useEndpoints = () => {
     )
 
     const isLimitReached = computed(() =>
-        status.value === 'success' &&
-        totalEndpoints.value >= endpointLimit.value
+        isEndpointLimitReached(data.value, endpointLimit.value)
+    )
+
+    const canAdd = computed(() =>
+        canAddEndpoint(data.value, endpointLimit.value)
     )
 
     const usagePercentage = computed(() => {
@@ -65,6 +75,7 @@ export const useEndpoints = () => {
         endpointLimit,
         remainingEndpoints,
         isLimitReached,
+        canAdd,
         usagePercentage,
         onlineEndpoints,
         offlineEndpoints,

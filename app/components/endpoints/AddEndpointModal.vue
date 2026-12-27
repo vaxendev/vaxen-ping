@@ -19,7 +19,7 @@
             :label="isLimitReached ? 'Limit reached' : 'Add Endpoint'"
             size="lg"
             class="bg-red-500 hover:bg-red-600 text-white cursor-pointer gap-1.5"
-            :disabled="!canAddEndpoint"
+            :disabled="!canAdd"
         />
 
         <template #title>
@@ -146,7 +146,7 @@
                     size="lg"
                     class="bg-red-500 hover:bg-red-600 text-white cursor-pointer gap-1.5"
                     :loading="loading"
-                    :disabled="!form.name.trim() || !form.url.trim() || !canAddEndpoint"
+                    :disabled="!form.name.trim() || !form.url.trim() || !canAdd"
                     @click="handleAdd"
                 />
             </div>
@@ -162,11 +162,7 @@ const urlError = ref<string>()
 
 const { addEndpoint } = useEndpointActions()
 
-const { status, isLimitReached } = useEndpoints()
-
-const canAddEndpoint = computed(() =>
-    status.value === 'success' && !isLimitReached.value
-)
+const { isLimitReached, canAdd } = useEndpoints()
 
 const form = reactive({
     name: '',
@@ -195,7 +191,7 @@ const timeouts = [
 ]
 
 const handleAdd = async () => {
-    if (!form.name.trim() || !form.url.trim() || loading.value || !canAddEndpoint.value) return
+    if (!form.name.trim() || !form.url.trim() || loading.value || !canAdd.value) return
 
     loading.value = true
 
