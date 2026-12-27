@@ -1,16 +1,9 @@
-import type { FetchResult } from '#app'
-
 export const useEndpoints = () => {
     const { user } = useAuth()
-    const { payload } = useNuxtApp()
-
-    const key = computed(() => `endpoints:${user.value?.id ?? 'guest'}`)
 
     const { data, status, error, refresh } = useFetch('/api/endpoints', {
-        key,
-        cache: 'no-store',
-        // useFetch falls back to default() on an error, so this keeps the last loaded endpoints
-        default: () => payload.data[key.value] as FetchResult<'/api/endpoints', 'get'> | undefined
+        key: computed(() => `endpoints:${user.value?.id ?? 'guest'}`),
+        cache: 'no-store'
     })
 
     const totalEndpoints = computed(() => {
