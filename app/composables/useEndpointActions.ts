@@ -105,10 +105,14 @@ export const useEndpointActions = () => {
                 color: 'success'
             })
 
-            return true
+            return { success: true }
         } catch (error) {
             const err = error as {
-                data?: { statusMessage?: string }
+                data?: { statusMessage?: string, data?: { field?: string } }
+            }
+
+            if (err.data?.data?.field === 'url') {
+                return { success: false, urlError: err.data.statusMessage }
             }
 
             toast.add({
@@ -117,7 +121,7 @@ export const useEndpointActions = () => {
                 color: 'error'
             })
 
-            return false
+            return { success: false }
         }
     }
 

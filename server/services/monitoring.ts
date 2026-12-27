@@ -1,5 +1,6 @@
 import { prisma } from '../utils/prisma'
 import { checkEndpointV2 } from '../utils/checkEndpointV2'
+import { getCheckErrorMessage } from '../utils/checkErrorMessage'
 
 const activeChecks = new Set<string>()
 
@@ -61,7 +62,10 @@ export async function monitorEndpoint(id: string, userId?: string) {
             })
         ])
 
-        return result
+        return {
+            ...result,
+            errorMessage: getCheckErrorMessage(result.errorMessage)
+        }
     } finally {
         activeChecks.delete(id)
     }

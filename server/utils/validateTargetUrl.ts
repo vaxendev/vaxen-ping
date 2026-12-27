@@ -1,27 +1,49 @@
 import { lookup } from 'node:dns/promises'
 import ipaddr from 'ipaddr.js'
 
-export async function validateTargetUrl(url: string) {
-    const target = new URL(url)
+const isPublicAddress = (address: string) =>
+    ipaddr.process(address).range() === 'unicast'
 
+const getHostname = (target: URL) => target.hostname.replace(/^\[|\]$/g, '')
+
+// Everything that can be decided without a DNS lookup, so it can also run on save
+export function getTargetUrlProblem(target: URL): string | null {
     if (!['http:', 'https:'].includes(target.protocol)) {
-        throw new Error('Invalid URL protocol')
+        return 'Invalid URL protocol'
     }
 
     if (
         target.port &&
         !['80', '443'].includes(target.port)
     ) {
-        throw new Error('URL port is not allowed')
+        return 'URL port is not allowed'
     }
 
     if (target.username || target.password) {
-        throw new Error('URL credentials are not allowed')
+        return 'URL credentials are not allowed'
     }
 
-    const hostname = target.hostname.replace(/^\[|\]$/g, '')
+    const hostname = getHostname(target)
 
-    const addresses = await lookup(hostname, {
+    if (
+        /(^|\.)localhost\.?$/.test(hostname) ||
+        (ipaddr.isValid(hostname) && !isPublicAddress(hostname))
+    ) {
+        return 'IP address is not allowed'
+    }
+
+    return null
+}
+
+export async function validateTargetUrl(url: string) {
+    const target = new URL(url)
+    const problem = getTargetUrlProblem(target)
+
+    if (problem) {
+        throw new Error(problem)
+    }
+
+    const addresses = await lookup(getHostname(target), {
         all: true
     })
 
@@ -30,9 +52,7 @@ export async function validateTargetUrl(url: string) {
     }
 
     for (const { address } of addresses) {
-        const ip = ipaddr.process(address)
-
-        if (ip.range() !== 'unicast') {
+        if (!isPublicAddress(address)) {
             throw new Error('IP address is not allowed')
         }
     }

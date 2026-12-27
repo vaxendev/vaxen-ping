@@ -1,4 +1,6 @@
 import { z } from "zod"
+import { getCheckErrorMessage } from './checkErrorMessage'
+import { getTargetUrlProblem } from './validateTargetUrl'
 
 export const endpointSchema = z.object({
     name: z.string().trim().min(1).max(100),
@@ -21,3 +23,15 @@ export const bulkDeleteEndpointSchema = z.object({
 })
 
 export const updateEndpointSchema = endpointSchema.partial()
+
+export const assertCheckableUrl = (url: string) => {
+    const problem = getTargetUrlProblem(new URL(url))
+
+    if (problem) {
+        throw createError({
+            statusCode: 400,
+            statusMessage: getCheckErrorMessage(problem) ?? undefined,
+            data: { field: 'url' }
+        })
+    }
+}

@@ -71,6 +71,13 @@
 
                                 {{ check.status === 'ONLINE' ? 'Online' : check.status === 'OFFLINE' ? 'Offline' : 'Pending' }}
                             </UBadge>
+
+                            <p
+                                v-if="check.errorMessage"
+                                class="mt-1 w-40 whitespace-normal text-xs text-muted sm:w-64"
+                            >
+                                {{ check.errorMessage }}
+                            </p>
                         </td>
 
                         <td class="px-5 py-3 font-mono">

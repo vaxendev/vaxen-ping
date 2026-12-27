@@ -51,6 +51,7 @@
                 <UFormField
                     label="Endpoint URL"
                     name="url"
+                    :error="urlError"
                     required
                 >
                     <UInput
@@ -157,6 +158,7 @@
 const open = ref(false)
 const enabled = ref(true)
 const loading = ref(false)
+const urlError = ref<string>()
 
 const { addEndpoint } = useEndpointActions()
 
@@ -172,6 +174,10 @@ const form = reactive({
     method: 'GET' as 'GET' | 'HEAD',
     interval: 60,
     timeout: 5000
+})
+
+watch(() => form.url, () => {
+    urlError.value = undefined
 })
 
 const intervals = [
@@ -194,14 +200,16 @@ const handleAdd = async () => {
     loading.value = true
 
     try {
-        const success = await addEndpoint({
+        const result = await addEndpoint({
             ...form,
             name: form.name.trim(),
             url: normalizeUrl(form.url),
             isPaused: !enabled.value
         })
 
-        if (success) {
+        urlError.value = result.urlError
+
+        if (result.success) {
             open.value = false
 
             Object.assign(form, {

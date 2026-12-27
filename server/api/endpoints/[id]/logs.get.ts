@@ -1,3 +1,4 @@
+import { getCheckErrorMessage } from '../../../utils/checkErrorMessage'
 import { endpointLogsQuerySchema } from '../../../utils/logQuerySchema'
 import { prisma } from '../../../utils/prisma'
 import { requireSession } from '../../../utils/session'
@@ -39,7 +40,7 @@ export default defineEventHandler(async (event) => {
             ...(status !== 'all' && { status })
         }
 
-        const [items, total] = await Promise.all([
+        const [logs, total] = await Promise.all([
             prisma.checkLog.findMany({
                 where,
                 orderBy: [
@@ -53,11 +54,17 @@ export default defineEventHandler(async (event) => {
                     status: true,
                     statusCode: true,
                     responseTime: true,
+                    errorMessage: true,
                     checkedAt: true
                 }
             }),
             prisma.checkLog.count({ where })
         ])
+
+        const items = logs.map(log => ({
+            ...log,
+            errorMessage: getCheckErrorMessage(log.errorMessage)
+        }))
 
         return { items, total, page, pageSize }
     } catch (error: unknown) {

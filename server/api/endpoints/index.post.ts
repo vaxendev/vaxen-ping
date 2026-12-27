@@ -1,7 +1,7 @@
 import { prisma } from "../../utils/prisma"
 import { Prisma } from '../../generated/prisma/client'
 import { requireSession } from '../../utils/session'
-import { endpointSchema } from '../../utils/endpointSchema'
+import { assertCheckableUrl, endpointSchema } from '../../utils/endpointSchema'
 
 export default defineEventHandler(async (event) => {
     const session = await requireSession(event)
@@ -10,6 +10,8 @@ export default defineEventHandler(async (event) => {
         event,
         endpointSchema.parse
     )
+
+    assertCheckableUrl(body.url)
 
     try {
         const endpoint = await prisma.$transaction(async (tx) => {

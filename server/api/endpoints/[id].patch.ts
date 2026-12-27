@@ -1,5 +1,5 @@
 import { prisma } from "../../utils/prisma"
-import { updateEndpointSchema } from "../../utils/endpointSchema"
+import { assertCheckableUrl, updateEndpointSchema } from "../../utils/endpointSchema"
 import { Prisma } from "../../generated/prisma/client"
 import { requireSession } from '../../utils/session'
 
@@ -20,6 +20,10 @@ export default defineEventHandler(async (event) => {
             event,
             updateEndpointSchema.parse
         )
+
+        if (body.url !== undefined) {
+            assertCheckableUrl(body.url)
+        }
     
         const endpoint = await prisma.endpoint.update({
             where: {
