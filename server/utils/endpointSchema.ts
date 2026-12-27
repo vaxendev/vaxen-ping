@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { getCheckErrorMessage } from './checkErrorMessage'
-import { getTargetUrlProblem } from './validateTargetUrl'
+import { getChangedUrlProblem } from './validateTargetUrl'
 
 export const endpointSchema = z.object({
     name: z.string().trim().min(1).max(100),
@@ -24,8 +24,8 @@ export const bulkDeleteEndpointSchema = z.object({
 
 export const updateEndpointSchema = endpointSchema.partial()
 
-export const assertCheckableUrl = (url: string) => {
-    const problem = getTargetUrlProblem(new URL(url))
+export const assertCheckableUrl = (url: string, storedUrl?: string) => {
+    const problem = getChangedUrlProblem(url, storedUrl)
 
     if (problem) {
         throw createError({

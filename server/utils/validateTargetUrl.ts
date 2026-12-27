@@ -35,6 +35,10 @@ export function getTargetUrlProblem(target: URL): string | null {
     return null
 }
 
+// An endpoint saved before these rules existed must stay editable, so an unchanged URL passes
+export const getChangedUrlProblem = (url: string, storedUrl: string | undefined) =>
+    url === storedUrl ? null : getTargetUrlProblem(new URL(url))
+
 export async function validateTargetUrl(url: string) {
     const target = new URL(url)
     const problem = getTargetUrlProblem(target)

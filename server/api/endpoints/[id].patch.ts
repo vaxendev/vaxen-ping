@@ -22,7 +22,15 @@ export default defineEventHandler(async (event) => {
         )
 
         if (body.url !== undefined) {
-            assertCheckableUrl(body.url)
+            const stored = await prisma.endpoint.findUnique({
+                where: {
+                    id,
+                    userId: session.userId
+                },
+                select: { url: true }
+            })
+
+            assertCheckableUrl(body.url, stored?.url)
         }
     
         const endpoint = await prisma.endpoint.update({

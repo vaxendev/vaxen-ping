@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { getTargetUrlProblem, validateTargetUrl } from '../server/utils/validateTargetUrl.ts'
+import { getChangedUrlProblem, getTargetUrlProblem, validateTargetUrl } from '../server/utils/validateTargetUrl.ts'
 
 const problem = (url) => getTargetUrlProblem(new URL(url))
 
@@ -53,4 +53,17 @@ test('validateTargetUrl returns the resolved addresses of a public target', asyn
 
     assert.equal(target.href, 'https://8.8.8.8/dns')
     assert.deepEqual(addresses, [{ address: '8.8.8.8', family: 4 }])
+})
+
+test('A stored URL is not checked again when it is saved unchanged', () => {
+    const stored = 'https://example.com:8443/health'
+
+    assert.equal(getChangedUrlProblem(stored, stored), null)
+    assert.equal(getChangedUrlProblem('https://example.com/health', stored), null)
+    assert.equal(getChangedUrlProblem('https://example.com:9000/health', stored), 'URL port is not allowed')
+})
+
+test('A URL without a stored one is always checked', () => {
+    assert.equal(getChangedUrlProblem('https://example.com:8443/health', undefined), 'URL port is not allowed')
+    assert.equal(getChangedUrlProblem('https://example.com/health', undefined), null)
 })
