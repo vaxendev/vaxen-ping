@@ -250,4 +250,4 @@ Check logs are kept for 30 days. The server deletes older ones when it starts an
 
 ## License
 
-No license has been chosen for this project yet.
+Released under the [MIT License](LICENSE).
