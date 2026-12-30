@@ -5,6 +5,8 @@
     >
         <AppSidebar />
 
+        <AppSearch />
+
         <UDashboardPanel
             class="flex-1 min-w-0 min-h-0"
             :ui="{
@@ -14,7 +16,7 @@
             }"
         >
             <template #body>
-                <AppHeader />
+                <AppHeader ref="header" />
 
                 <slot />
             </template>
@@ -23,7 +25,16 @@
 </template>
 
 <script setup lang="ts">
+import type { ComponentPublicInstance } from 'vue'
+
 const route = useRoute()
+
+const header = useTemplateRef<ComponentPublicInstance>('header')
+
+// The panel scrolls instead of the window, so the router does not reset it
+watch(() => route.path, () => {
+    header.value?.$el.parentElement?.scrollTo(0, 0)
+}, { flush: 'post' })
 
 useMonitoringEngine()
 </script>
