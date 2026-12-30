@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { Prisma } from '../../../generated/prisma/client'
-import { adminUserSelect, requireAdmin, toAdminUser } from '../../../utils/admin'
+import { adminRequired, adminUserSelect, requireAdmin, toAdminUser } from '../../../utils/admin'
 import { adminUserPatchSchema } from '../../../utils/adminSchema'
 import { prisma } from '../../../utils/prisma'
 
@@ -18,6 +18,15 @@ export default defineEventHandler(async (event) => {
         }
 
         const user = await prisma.$transaction(async (tx) => {
+            if (isActive === false) {
+                // Two admins who disable each other wait here, and the second one is no longer an admin
+                const admins = await tx.$queryRaw<{ id: string }[]>`
+                    SELECT "id" FROM "User" WHERE "role" = 'ADMIN' AND "isActive" ORDER BY "id" FOR NO KEY UPDATE
+                `
+
+                if (!admins.some(admin => admin.id === userId)) throw adminRequired()
+            }
+
             // The update comes first: a login that is running locks the same row, so its
             // session is either saved before the deletion below or not created at all
             const updated = await tx.user.update({

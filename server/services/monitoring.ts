@@ -20,6 +20,9 @@ async function getEndpoint(id: string, userId?: string) {
         where: {
             id,
             ...(userId !== undefined ? { userId } : {})
+        },
+        include: {
+            user: { select: { isActive: true } }
         }
     })
 
@@ -92,6 +95,13 @@ export async function monitorEndpoint(id: string, userId?: string) {
             throw createError({
                 statusCode: 409,
                 statusMessage: 'Endpoint is paused'
+            })
+        }
+
+        if (!endpoint.user.isActive) {
+            throw createError({
+                statusCode: 409,
+                statusMessage: 'Account is disabled'
             })
         }
 

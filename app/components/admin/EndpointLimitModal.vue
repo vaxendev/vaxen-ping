@@ -9,7 +9,7 @@
                 <UFormField
                     label="Endpoint limit"
                     :help="isBelowUsage
-                        ? `${user?.username} already has ${user?.endpointCount} endpoints. They stay, but new ones cannot be added.`
+                        ? `${user?.username} already has ${user?.endpointCount === 1 ? '1 endpoint. It stays' : `${user?.endpointCount} endpoints. They stay`}, but new ones cannot be added.`
                         : `From 0 to ${maxLimit}`"
                 >
                     <UInput

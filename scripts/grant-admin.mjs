@@ -18,10 +18,13 @@ const client = new pg.Client({ connectionString: process.env.DATABASE_URL })
 try {
     await client.connect()
 
-    const { rowCount } = await client.query(`UPDATE "User" SET role = 'ADMIN' WHERE username = $1`, [username])
+    const { rowCount } = await client.query(
+        `UPDATE "User" SET role = 'ADMIN', "isActive" = true WHERE username = $1`,
+        [username]
+    )
 
     if (rowCount) {
-        console.log(`${username} is an admin`)
+        console.log(`${username} is an admin and the account is active`)
     } else {
         console.error('User not found')
         process.exitCode = 1

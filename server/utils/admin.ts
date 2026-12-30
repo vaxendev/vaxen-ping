@@ -2,14 +2,16 @@ import type { H3Event } from 'h3'
 import type { Prisma } from '../generated/prisma/client'
 import { requireSession } from './session'
 
+export const adminRequired = () => createError({
+    statusCode: 403,
+    statusMessage: 'Admin access required'
+})
+
 export async function requireAdmin(event: H3Event): ReturnType<typeof requireSession> {
     const session = await requireSession(event)
 
     if (session.user.role !== 'ADMIN') {
-        throw createError({
-            statusCode: 403,
-            statusMessage: 'Admin access required'
-        })
+        throw adminRequired()
     }
 
     return session
