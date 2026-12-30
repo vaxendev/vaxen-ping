@@ -3,7 +3,12 @@ import { rateLimit } from './rateLimit'
 import { isIP } from 'node:net'
 import ipaddr from 'ipaddr.js'
 
-async function enforceRateLimit(event: H3Event, key: string, limit: number, windowSeconds: number) {
+export async function enforceRateLimit(
+    event: H3Event,
+    key: string,
+    limit: number,
+    windowSeconds: number
+): Promise<void> {
     const result = await rateLimit({
         key, limit, windowSeconds
     }).catch(() => {
@@ -31,7 +36,7 @@ function normalizeIP(value?: string): string | null {
     return ipaddr.process(value).toString()
 }
  
-function getClientIP(event: H3Event): string {
+export function getClientIP(event: H3Event): string {
     const remoteIP = normalizeIP(
         event.node.req.socket?.remoteAddress
     )

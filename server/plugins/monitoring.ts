@@ -1,47 +1,49 @@
-import { prisma } from "../utils/prisma"
-import { monitorEndpoint } from "../services/monitoring"
+import { closeMonitoringQueue, startSchedulers } from '../queues/monitoringQueue'
+import { closeNotificationsQueue } from '../queues/notificationsQueue'
+import { getMonitoringRole } from '../utils/monitoringRole'
+import { startMonitoringWorker } from '../workers/monitoringWorker'
+import { startNotificationsWorker } from '../workers/notificationsWorker'
+import type { RunningWorker } from '../workers/startWorker'
+
+const SCHEDULER_RETRY_MS = 5000
 
 export default defineNitroPlugin((nitroApp) => {
-    console.log('Monitoring scheduler started')
-    let isRunning = false
+    const role = getMonitoringRole(process.env.MONITORING_ROLE)
+    const workers: RunningWorker[] = []
+    let retryTimer: NodeJS.Timeout | undefined
+    let isClosing = false
 
-    const timer = setInterval(async () => {
-        if (isRunning) return
-
-        isRunning = true
-        
+    const schedule = async () => {
         try {
-            const endpoints = await prisma.endpoint.findMany({
-                where: {
-                    isPaused: false
-                }
-            })
-            console.log('Active endpoints:', endpoints.length)
-
-            for (const endpoint of endpoints) {
-                const now = Date.now()
-                const lastCheck = endpoint.lastCheckAt?.getTime() ?? 0
-                const interval = endpoint.interval * 1000
-
-                if (now - lastCheck >= interval) {
-                    try {
-                        await monitorEndpoint(endpoint.id)
-                    } catch (error: unknown) {
-                        console.error(
-                            `Monitoring failed: ${endpoint.name}`,
-                            error
-                        );
-                    }
-                }
-            }
-        } catch (error: unknown) {
-            console.error('Monitoring scheduler failed: ', error)
-        } finally {
-            isRunning = false
+            await startSchedulers()
+        } catch {
+            if (!isClosing) retryTimer = setTimeout(schedule, SCHEDULER_RETRY_MS)
         }
-    }, 5000)
+    }
 
-    nitroApp.hooks.hook('close', () => {
-        clearInterval(timer)
+    if (role !== 'web') {
+        workers.push(startMonitoringWorker(), startNotificationsWorker())
+        void schedule()
+    }
+
+    if (role === 'worker') {
+        // A middleware would run after the static files, and errors in the request hook are swallowed
+        nitroApp.h3App.stack.unshift({
+            route: '/',
+            handler: defineEventHandler((event) => {
+                if (event.path.split('?')[0] === '/api/health') return
+
+                setResponseStatus(event, 404)
+
+                return 'Not Found'
+            })
+        })
+    }
+
+    nitroApp.hooks.hook('close', async () => {
+        isClosing = true
+        clearTimeout(retryTimer)
+        await Promise.all(workers.map(worker => worker.close()))
+        await Promise.all([closeMonitoringQueue(), closeNotificationsQueue()])
     })
 })

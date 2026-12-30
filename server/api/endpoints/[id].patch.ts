@@ -1,5 +1,6 @@
 import { prisma } from "../../utils/prisma"
 import { assertCheckableUrl, updateEndpointSchema } from "../../utils/endpointSchema"
+import { shouldResetCheck } from "../../utils/checkGuard"
 import { Prisma } from "../../generated/prisma/client"
 import { requireSession } from '../../utils/session'
 
@@ -21,24 +22,47 @@ export default defineEventHandler(async (event) => {
             updateEndpointSchema.parse
         )
 
-        if (body.url !== undefined) {
-            const stored = await prisma.endpoint.findUnique({
-                where: {
-                    id,
-                    userId: session.userId
-                },
-                select: { url: true }
-            })
+        const stored = await prisma.endpoint.findUnique({
+            where: {
+                id,
+                userId: session.userId
+            },
+            select: {
+                url: true,
+                method: true,
+                expectedStatus: true
+            }
+        })
 
-            assertCheckableUrl(body.url, stored?.url)
+        if (!stored) {
+            throw createError({
+                statusCode: 404,
+                statusMessage: 'Endpoint not found'
+            })
         }
+
+        if (body.url !== undefined) {
+            assertCheckableUrl(body.url, stored.url)
+        }
+
+        const reset = shouldResetCheck(stored, body)
+            ? {
+                status: 'PENDING' as const,
+                lastCheckAt: null,
+                isSlow: false,
+                statusChangedAt: null
+            }
+            : {}
     
         const endpoint = await prisma.endpoint.update({
             where: {
                 id,
                 userId: session.userId
             },
-            data: body
+            data: {
+                ...body,
+                ...reset
+            }
         })
 
         return endpoint

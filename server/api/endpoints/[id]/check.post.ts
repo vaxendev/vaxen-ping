@@ -1,5 +1,6 @@
 import { monitorEndpoint } from '../../../services/monitoring'
-import { prisma } from '../../../utils/prisma'
+import { enforceRateLimit } from '../../../utils/authRateLimit'
+import { SINGLE_CHECK_LIMIT } from '../../../utils/monitoringLimits'
 import { requireSession } from '../../../utils/session'
 
 export default defineEventHandler(async (event) => {
@@ -15,21 +16,14 @@ export default defineEventHandler(async (event) => {
             })
         }
 
-        const endpoint = await prisma.endpoint.findUnique({
-            where: {
-                id,
-                userId: session.userId
-            }
-        })
+        await enforceRateLimit(
+            event,
+            `check:one:${session.userId}`,
+            SINGLE_CHECK_LIMIT.limit,
+            SINGLE_CHECK_LIMIT.windowSeconds
+        )
 
-        if (!endpoint) {
-            throw createError({
-                statusCode: 404,
-                statusMessage: 'Endpoint not found'
-            })
-        }
-
-        return await monitorEndpoint(id)
+        return await monitorEndpoint(id, session.userId)
     } catch (error: unknown) {
         if (isError(error)) {
             throw error

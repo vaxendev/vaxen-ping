@@ -1,38 +1,51 @@
+import { monitorEndpoint } from '../services/monitoring'
+import { enforceRateLimit } from '../utils/authRateLimit'
+import { mapWithConcurrency } from '../utils/mapWithConcurrency'
+import { CHECK_ALL_LIMIT, MANUAL_CHECK_CONCURRENCY } from '../utils/monitoringLimits'
 import { prisma } from '../utils/prisma'
 import { requireSession } from '../utils/session'
-import { monitorEndpoint } from '../services/monitoring'
 
 export default defineEventHandler(async (event) => {
-    const session = await requireSession(event)
+    try {
+        const session = await requireSession(event)
 
-    const endpoints = await prisma.endpoint.findMany({
-        where: {
-            userId: session.userId,
-            isPaused: false
-        },
-        select: {
-            id: true
-        }
-    })
+        await enforceRateLimit(
+            event,
+            `check:all:${session.userId}`,
+            CHECK_ALL_LIMIT.limit,
+            CHECK_ALL_LIMIT.windowSeconds
+        )
 
-    const results = []
-
-    for (const endpoint of endpoints) {
-        try {
-            const result = await monitorEndpoint(
-                endpoint.id,
-                session.userId
-            )
-
-            results.push(result)
-        } catch (error: unknown) {
-            if (isError(error) && error.statusCode === 409) {
-                continue
+        const endpoints = await prisma.endpoint.findMany({
+            where: {
+                userId: session.userId,
+                isPaused: false
+            },
+            select: {
+                id: true
             }
+        })
 
+        const results = await mapWithConcurrency(endpoints, MANUAL_CHECK_CONCURRENCY, async ({ id }) => {
+            try {
+                return await monitorEndpoint(id, session.userId)
+            } catch (error: unknown) {
+                // 404 means that the endpoint was deleted while others were being checked
+                if (isError(error) && [404, 409].includes(error.statusCode)) return null
+
+                throw error
+            }
+        })
+
+        return results.filter(result => result !== null)
+    } catch (error: unknown) {
+        if (isError(error)) {
             throw error
         }
-    }
 
-    return results
+        throw createError({
+            statusCode: 500,
+            statusMessage: 'Internal Server Error'
+        })
+    }
 })
