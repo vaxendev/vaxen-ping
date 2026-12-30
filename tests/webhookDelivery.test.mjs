@@ -229,3 +229,19 @@ test('The same delivery processed twice at the same time is sent once', async ()
     assert.equal(state.sent, 1)
     assert.equal(state.row.status, 'DELIVERED')
 })
+
+test('A delivery that no try could read or save is really sent once the database is back', async () => {
+    const { state, run } = setup()
+
+    state.failingFinds = 5
+    state.failingSaves = 1
+    for (let number = 1; number <= 5; number++) {
+        await assert.rejects(run(attempt(number)))
+    }
+    assert.equal(state.sent, 0)
+    assert.equal(state.row.status, 'PENDING')
+
+    await run(attempt(1))
+    assert.equal(state.sent, 1)
+    assert.equal(state.row.status, 'DELIVERED')
+})

@@ -17,3 +17,11 @@ test('Cells that a spreadsheet could run as a formula start with an apostrophe',
 
     assert.equal(toCsvRow(['=HYPERLINK("https://evil.example","x")']), '"\'=HYPERLINK(""https://evil.example"",""x"")"\r\n')
 })
+
+test('A formula after a semicolon is neutralised, because some Excel locales split there', () => {
+    assert.equal(toCsvRow(['x;=1+1;b']), 'x;\'=1+1;b\r\n')
+    assert.equal(toCsvRow(['a, x;@SUM(1)']), '"a, x;\'@SUM(1)"\r\n')
+    assert.equal(toCsvRow(['x; "=1+1"']), '"x;\' ""=1+1"""\r\n')
+    assert.equal(toCsvRow(['x\n=1+1']), '"x\n\'=1+1"\r\n')
+    assert.equal(toCsvRow(['a;b', -5]), 'a;b,-5\r\n')
+})

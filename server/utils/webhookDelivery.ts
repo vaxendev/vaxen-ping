@@ -74,7 +74,7 @@ const failed = (errorMessage: string, responseStatus: number | null = null): Del
     ({ status: 'FAILED', responseStatus, errorMessage, deliveredAt: null })
 
 export function createDeliveryProcessor({ store, send }: DeliveryProcessorOptions) {
-    // Final results the database did not accept yet. The next try saves them instead of sending again.
+    // Final results of real requests that the database did not accept yet. The next try saves them instead of sending again.
     const unsaved = new Map<string, DeliveryUpdate>()
 
     async function finish(id: string, update: DeliveryUpdate) {
@@ -90,8 +90,8 @@ export function createDeliveryProcessor({ store, send }: DeliveryProcessorOption
 
         const { attempts, event, payload, webhookUrl } = delivery
 
-        if (!webhookUrl) return finish(id, failed('Webhook is turned off'))
-        if (attempts >= MAX_ATTEMPTS) return finish(id, failed(UNREACHABLE))
+        if (!webhookUrl) return store.save(id, failed('Webhook is turned off'))
+        if (attempts >= MAX_ATTEMPTS) return store.save(id, failed(UNREACHABLE))
         if (!await store.claim(id, attempts)) return
 
         const { outcome, statusCode, error } = await send(webhookUrl, event, payload)
@@ -125,7 +125,7 @@ export function createDeliveryProcessor({ store, send }: DeliveryProcessorOption
             // Left pending, the scan would queue the delivery again
             if (!isLast || unsaved.has(id)) throw error
 
-            await finish(id, failed(UNREACHABLE))
+            await store.save(id, failed(UNREACHABLE))
         }
     }
 }

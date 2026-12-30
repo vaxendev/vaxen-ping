@@ -106,14 +106,13 @@ export function buildWebhookMessage(
     const getTitle = (cut: (value: string, max: number) => string, max: number) => payload
         ? cut(payload.endpoint.name, max - suffix.length) + suffix
         : TEST_TITLE
+    const url = payload && new URL(payload.endpoint.url).href
     const description = payload
-        ? `${payload.endpoint.method} ${payload.endpoint.url}`
+        ? `${payload.endpoint.method} ${url}`
         : TEST_DESCRIPTION
     const fields = payload ? getFields(payload.check) : []
 
     if (provider === 'discord') {
-        const url = payload?.endpoint.url
-
         return {
             embeds: [{
                 title: getTitle(truncate, 256),

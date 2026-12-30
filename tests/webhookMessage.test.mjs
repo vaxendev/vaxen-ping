@@ -132,3 +132,19 @@ test('Markup and very long values stay within the limits of Discord and Slack', 
         }
     }
 })
+
+test('Discord and Slack get the percent-encoded address', () => {
+    const spaced = payload({ url: 'https://example.com/a b?q=ü' })
+    const encoded = 'https://example.com/a%20b?q=%C3%BC'
+    const [embed] = buildWebhookMessage('discord', 'ENDPOINT_OFFLINE', spaced, sentAt).embeds
+
+    assert.equal(embed.url, encoded)
+    assert.equal(embed.description, `GET ${encoded}`)
+    assert.ok(slackTexts(buildWebhookMessage('slack', 'ENDPOINT_OFFLINE', spaced, sentAt)).includes(`GET ${encoded}`))
+})
+
+test('The Discord address limit counts the encoded characters', () => {
+    const long = payload({ url: `https://example.com/${' '.repeat(1000)}x` })
+
+    assert.equal(buildWebhookMessage('discord', 'ENDPOINT_OFFLINE', long, sentAt).embeds[0].url, undefined)
+})

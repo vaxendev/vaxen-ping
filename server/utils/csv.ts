@@ -2,8 +2,10 @@ export function toCsvRow(cells: (string | number | null)[]): string {
     const row = cells.map((cell) => {
         if (cell === null) return ''
 
-        // Spreadsheets run cells that start like this as a formula
-        const text = typeof cell === 'string' && /^[=+\-@\t\r]/.test(cell) ? `'${cell}` : String(cell)
+        // Spreadsheets run text that starts like this as a formula. Excel in some locales also starts a new cell at a semicolon.
+        const text = typeof cell === 'string'
+            ? cell.replace(/(^|[;\r\n])(?=[\s"]*[=+\-@\t\r])/g, "$1'")
+            : String(cell)
 
         return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
     })
