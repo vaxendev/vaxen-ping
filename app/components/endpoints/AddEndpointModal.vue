@@ -86,13 +86,19 @@ const handleAdd = async () => {
 
     if (!values.name.trim() || !values.url.trim() || loading.value || !canAdd.value) return
 
+    const url = normalizeUrl(values.url)
+
+    urlError.value = getUrlProblem(url)
+
+    if (urlError.value) return
+
     loading.value = true
 
     try {
         const result = await addEndpoint({
             ...values,
             name: values.name.trim(),
-            url: normalizeUrl(values.url),
+            url,
             isPaused: !enabled
         })
 

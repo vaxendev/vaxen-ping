@@ -36,7 +36,7 @@ export default defineEventHandler(async (event) => {
             ...(status !== 'all' && { status })
         }
 
-        const [logs, total, statusCounts] = await Promise.all([
+        const [logs, statusCounts] = await Promise.all([
             prisma.checkLog.findMany({
                 where,
                 orderBy: [
@@ -60,7 +60,6 @@ export default defineEventHandler(async (event) => {
                     }
                 }
             }),
-            prisma.checkLog.count({ where }),
             prisma.checkLog.groupBy({
                 by: ['status'],
                 where: scope,
@@ -77,13 +76,15 @@ export default defineEventHandler(async (event) => {
             if (item.status === 'OFFLINE') counts.offline = item._count
         }
 
+        const totals = { all: counts.total, ONLINE: counts.online, OFFLINE: counts.offline }
+
         return {
             items: logs.map(({ endpoint, ...log }) => ({
                 ...log,
                 ...endpoint,
                 errorMessage: getCheckErrorMessage(log.errorMessage)
             })),
-            total,
+            total: totals[status],
             page,
             pageSize,
             counts

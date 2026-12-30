@@ -56,21 +56,7 @@
                         </td>
 
                         <td class="px-5 py-3">
-                            <UBadge
-                                :color="check.status === 'ONLINE' ? 'success' : check.status === 'OFFLINE' ? 'error' : 'warning'"
-                                variant="soft"
-                            >
-                                <span
-                                    class="size-1.5 rounded-full"
-                                    :class="{
-                                        'bg-green-500': check.status === 'ONLINE',
-                                        'bg-red-500': check.status === 'OFFLINE',
-                                        'bg-yellow-500': check.status === 'PENDING'
-                                    }"
-                                />
-
-                                {{ check.status === 'ONLINE' ? 'Online' : check.status === 'OFFLINE' ? 'Offline' : 'Pending' }}
-                            </UBadge>
+                            <EndpointStatusBadge :status="check.status" />
 
                             <p
                                 v-if="check.errorMessage"

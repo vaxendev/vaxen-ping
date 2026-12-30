@@ -49,7 +49,7 @@
                 title="HTTP Status"
                 :value="latestCheck?.statusCode ?? '—'"
                 icon="i-lucide-circle-check"
-                :icon-color="endpoint.status === 'ONLINE' ? 'text-green-500' : endpoint.status === 'OFFLINE' ? 'text-red-500' : 'text-muted'"
+                :icon-color="statusColor"
             />
         </div>
 
@@ -92,6 +92,15 @@ const { user } = useAuth()
 
 const endpoint = computed(() => {
     return data.value?.find(item => item.id === id.value)
+})
+
+const statusColor = computed(() => {
+    const status = endpoint.value && getDisplayStatus(endpoint.value)
+
+    if (status === 'ONLINE') return 'text-green-500'
+    if (status === 'OFFLINE') return 'text-red-500'
+
+    return 'text-muted'
 })
 
 const { data: stats, refresh: refreshStats } = useFetch(

@@ -151,24 +151,34 @@ watch(
 
 const handleUpdate = async () => {
     const { enabled, ...values } = form.value
+    const id = props.endpointId
 
     if (
-        !props.endpointId ||
+        !id ||
         !loaded.value ||
         !values.name.trim() ||
         !values.url.trim() ||
         loading.value
     ) return
 
+    const url = normalizeUrl(values.url)
+
+    urlError.value = getUrlProblem(url)
+
+    if (urlError.value) return
+
     loading.value = true
 
     try {
-        const result = await updateEndpoint(props.endpointId, {
+        const result = await updateEndpoint(id, {
             ...values,
             name: values.name.trim(),
-            url: normalizeUrl(values.url),
+            url,
             isPaused: !enabled
         })
+
+        // Another endpoint may have been opened while this one was being saved
+        if (props.endpointId !== id) return
 
         urlError.value = result.urlError
 
