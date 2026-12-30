@@ -2,6 +2,8 @@
     <UInput
         v-model="password"
         :type="visible ? 'text' : 'password'"
+        spellcheck="false"
+        autocapitalize="off"
     >
         <template #trailing>
             <UButton
