@@ -1,9 +1,12 @@
 export const useEndpoints = () => {
     const { user } = useAuth()
 
+    const key = computed(() => `endpoints:${user.value?.id ?? 'guest'}`)
+
     const { data, status, error, refresh } = useFetch('/api/endpoints', {
-        key: computed(() => `endpoints:${user.value?.id ?? 'guest'}`),
-        cache: 'no-store'
+        key,
+        cache: 'no-store',
+        default: useKeptData(key)
     })
 
     const totalEndpoints = computed(() => {

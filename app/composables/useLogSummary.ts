@@ -1,13 +1,16 @@
 export const useLogSummary = () => {
     const { user } = useAuth()
 
-    const { data, status, refresh } = useFetch('/api/logs/summary', {
-        key: computed(() => getLogKeys(user.value?.id).summary),
-        cache: 'no-store'
+    const key = computed(() => getLogKeys(user.value?.id).summary)
+
+    const { data, status, error, refresh } = useFetch('/api/logs/summary', {
+        key,
+        cache: 'no-store',
+        default: useKeptData(key)
     })
 
     const averageResponseTime = computed(() => {
-        return data.value?.totals.averageResponseTime ?? 0
+        return data.value?.totals.averageResponseTime ?? null
     })
 
     const byEndpoint = computed(() => {
@@ -23,6 +26,7 @@ export const useLogSummary = () => {
     return {
         data,
         status,
+        error,
         refresh,
         averageResponseTime,
         byEndpoint

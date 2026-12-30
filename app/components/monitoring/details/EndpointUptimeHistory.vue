@@ -1,46 +1,40 @@
 <template>
-    <section class="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
-        <div class="flex items-center justify-between gap-4">
+    <section class="rounded-lg bg-default p-4 ring ring-default sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
-                <h2 class="font-semibold text-zinc-100">
+                <h2 class="font-semibold text-highlighted">
                     Uptime History
                 </h2>
 
-                <p class="mt-1 text-sm text-zinc-400">
+                <p class="mt-1 text-sm text-muted">
                     Endpoint availability over time.
                 </p>
             </div>
 
-            <select
+            <USelect
                 v-model="selectedRange"
-                class="rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-zinc-200 outline-none"
-            >
-                <option
-                    v-for="item in ranges"
-                    :key="item.hours"
-                    :value="item.hours"
-                >   
-                    {{ item.label }}
-                </option>
-            </select>
+                :items="ranges"
+                value-key="hours"
+                aria-label="Time range"
+                class="w-40"
+            />
         </div>
 
         <div class="mt-5 flex items-baseline gap-2">
-            <span
-                class="text-2xl font-semibold"
-                :class="uptime === null
-                    ? 'text-zinc-400'
-                    : 'text-green-500'"
-            >
+            <span class="text-2xl font-semibold">
                 {{ uptime === null ? '—' : `${uptime}%` }}
             </span>
 
-            <span class="text-xs text-zinc-400">
+            <span class="text-xs text-muted">
                 Overall uptime
             </span>
         </div>
 
-        <div class="mt-4 flex gap-0.5 sm:gap-1">
+        <div
+            class="mt-4 flex gap-px sm:gap-1"
+            role="img"
+            :aria-label="summary"
+        >
             <UTooltip
                 v-for="(block, index) in blocks"
                 :key="index"
@@ -51,12 +45,9 @@
                 }"
                 arrow
             >
-                <UButton
-                    color="neutral"
-                    variant="ghost"
+                <div
                     :class="getBlockColor(block)"
-                    :aria-label="getBlockStatus(block)"
-                    class="h-7 min-w-0 flex-1 cursor-pointer rounded-sm p-0 transition-opacity hover:opacity-70"
+                    class="h-7 min-w-0 flex-1 rounded-xs transition-opacity hover:opacity-70 sm:rounded-sm"
                 />
 
                 <template #content>
@@ -112,7 +103,7 @@
             </UTooltip>
         </div>
 
-        <div class="mt-2 flex justify-between text-xs text-zinc-500">
+        <div class="mt-2 flex justify-between text-xs text-muted">
             <span>
                 {{ selectedRange === 24
                     ? '24 hours ago'
@@ -122,15 +113,20 @@
             <span>Now</span>
         </div>
 
-        <div class="mt-4 flex flex-wrap gap-4 border-t border-zinc-800 pt-4">
+        <div class="mt-4 flex flex-wrap gap-4 border-t border-default pt-4">
             <div class="flex items-center gap-2">
                 <span class="size-2 rounded-sm bg-green-500" />
-                <span class="text-xs text-zinc-400">Operational</span>
+                <span class="text-xs text-muted">Operational</span>
             </div>
 
             <div class="flex items-center gap-2">
-                <span class="size-2 rounded-sm bg-zinc-700 "/>
-                <span class="text-xs text-zinc-400">No data</span>
+                <span class="size-2 rounded-sm bg-red-500" />
+                <span class="text-xs text-muted">Downtime</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <span class="size-2 rounded-sm bg-accented" />
+                <span class="text-xs text-muted">No data</span>
             </div>
         </div>
     </section>
@@ -177,11 +173,18 @@ const blocks = computed<UptimeBlock[]>(() => {
     }))
 })
 
+const summary = computed(() => {
+    const count = (status: string) =>
+        blocks.value.filter(block => getBlockStatus(block) === status).length
+
+    return `${blocks.value.length} periods: ${count('Operational')} operational, ${count('Downtime')} with downtime, ${count('No data')} without data`
+})
+
 const getBlockColor = (block: UptimeBlock) => {
     if (block.offline > 0) return 'bg-red-500'
     if (block.online > 0) return 'bg-green-500'
 
-    return 'bg-zinc-700'
+    return 'bg-accented'
 }
 
 const formatDate = (timestamp: number) => 

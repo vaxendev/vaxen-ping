@@ -1,10 +1,15 @@
 <template>
-    <div class="flex flex-col 2xl: flex-row items-center gap-6 mt-4">
+    <p v-if="!totalEndpoints" class="py-12 text-center text-sm text-muted">
+        Not enough data yet
+    </p>
+
+    <div v-else class="mt-4 flex flex-col items-center gap-6 2xl:flex-row">
         <div class="relative h-48 w-48 shrink-0">
             <ClientOnly>
                 <Doughnut
                     :data="chartData"
                     :options="chartOptions"
+                    :aria-label="`${props.online} online, ${props.offline} offline`"
                 />
             </ClientOnly>
             <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
@@ -18,7 +23,7 @@
             </div>
         </div>
 
-        <div class="flex-1 space-y-4">
+        <div class="w-full flex-1 space-y-4">
             <div class="flex items-center justify-between gap-4">
                 <div class="flex items-center gap-2">
                     <span class="size-3 rounded-sm bg-green-500"></span>

@@ -73,12 +73,18 @@ export function useFilters<T extends FilterItem>(data: Ref<T[] | null | undefine
         return filtered
     })
 
+    const clearFilters = () => {
+        search.value = ''
+        selectedStatus.value = 'all'
+    }
+
     return {
         search,
         selectedStatus,
         selectedSort,
         statuses,
         sortOptions,
+        clearFilters,
         filteredData
     }
 }

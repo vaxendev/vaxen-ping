@@ -28,13 +28,18 @@ const endpointItems = computed<SearchItem[]>((previous) => {
     return JSON.stringify(items) === JSON.stringify(previous) ? previous! : items
 })
 
-const pages = [
+const { isAdmin } = useAuth()
+
+const pages = computed(() => [
     { label: 'Dashboard', icon: 'i-lucide-layout-dashboard', to: '/dashboard' },
     { label: 'Endpoints', icon: 'i-lucide-layers', to: '/endpoints' },
     { label: 'Monitoring', icon: 'i-lucide-activity', to: '/monitoring' },
     { label: 'Logs', icon: 'i-lucide-logs', to: '/logs' },
-    { label: 'Settings', icon: 'i-lucide-settings', to: '/settings' }
-]
+    { label: 'Settings', icon: 'i-lucide-settings', to: '/settings' },
+    { label: 'My account', icon: 'i-lucide-user-round', to: '/account' },
+    { label: 'Security & sessions', icon: 'i-lucide-shield-check', to: '/account/security' },
+    ...isAdmin.value ? [{ label: 'Users', icon: 'i-lucide-users', to: '/admin/users' }] : []
+])
 
 const groups = computed(() => [
     {
@@ -45,7 +50,7 @@ const groups = computed(() => [
     {
         id: 'pages',
         label: 'Pages',
-        items: pages.map(page => ({ ...page, active: false }))
+        items: pages.value.map(page => ({ ...page, active: false }))
     }
 ])
 </script>

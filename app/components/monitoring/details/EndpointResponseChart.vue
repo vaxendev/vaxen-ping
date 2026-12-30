@@ -1,6 +1,6 @@
 <template>
     <UCard class="shrink-0">
-        <div class="flex items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-x-3">
             <CardHeader
                 title="Response Time History"
                 description="Response time measurements over time."
@@ -10,35 +10,35 @@
             <USelect
                 v-model="selectedPeriod"
                 :items="periods"
+                aria-label="Time range"
                 class="w-40"
             />
         </div>
 
         <div class="h-64 mt-4">
-            <ClientOnly>
+            <LoadError
+                v-if="!series && error"
+                text="Could not load the chart."
+                :loading="status === 'pending'"
+                class="h-full justify-center"
+                @retry="refresh()"
+            />
+
+            <USkeleton v-else-if="!series" class="h-full" aria-busy="true" />
+
+            <p
+                v-else-if="points.length < 2"
+                class="flex h-full items-center justify-center text-sm text-muted"
+            >
+                Not enough data yet
+            </p>
+
+            <ClientOnly v-else>
                 <Line
-                    v-if="points.length >= 2"
                     :data="chartData"
                     :options="chartOptions"
+                    :aria-label="getResponseTimeSummary(points.map(item => item.responseTime))"
                 />
-
-                <div
-                    v-else
-                    class="h-full flex flex-col items-center justify-center gap-3"
-                >
-                    <UIcon
-                        name="i-lucide-loader-circle"
-                        class="size-8 animate-spin text-red-500"
-                    />
-
-                    <p class="text-base font-semibold">
-                        Collecting response time data...
-                    </p>
-
-                    <p class="text-sm text-muted">
-                        The chart will appear once enough data is available.
-                    </p>
-                </div>
             </ClientOnly>
         </div>
 
@@ -87,7 +87,7 @@ const periodMinutes: Record<string, number> = {
 
 const range = computed(() => periodMinutes[selectedPeriod.value] ?? 1440)
 
-const { data: series, refresh } = useLogSeries(range, props.endpointId)
+const { data: series, status, error, refresh } = useLogSeries(range, props.endpointId)
 
 const points = computed(() => series.value?.points ?? [])
 
@@ -120,7 +120,9 @@ const chartData = computed(() => ({
     }]
 }))
 
-const chartOptions: ChartOptions<'line'> = {
+const colors = useChartColors()
+
+const chartOptions = computed<ChartOptions<'line'>>(() => ({
     responsive: true,
     maintainAspectRatio: false,
     animation: false,
@@ -135,20 +137,20 @@ const chartOptions: ChartOptions<'line'> = {
                 display: false
             },
             ticks: {
-                color: '#a1a1aa',
+                color: colors.value.text,
                 maxTicksLimit: 8
             }
         },
         y: {
             beginAtZero: true,
             grid: {
-                color: '#27272a'
+                color: colors.value.grid
             },
             ticks: {
-                color: '#a1a1aa',
+                color: colors.value.text,
                 callback: value => `${value} ms`
             }
         }
     }
-}
+}))
 </script>

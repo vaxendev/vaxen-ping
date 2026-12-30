@@ -1,6 +1,6 @@
 
 <template>
-    <section class="flex flex-col rounded-xl border border-default bg-default">
+    <section class="flex flex-col min-w-0 rounded-lg bg-default ring ring-default">
         <div class="flex flex-wrap items-center justify-between gap-4 p-5">
             <div>
                 <h2 class="font-semibold">
@@ -12,19 +12,24 @@
                 </p>
             </div>
 
-           <select
+            <USelect
                 v-model="statusFilter"
-                class="rounded-md border border-default bg-default px-3 py-2 text-sm outline-none"
-            >
-                <option value="all">All Status</option>
-                <option value="ONLINE">Online</option>
-                <option value="OFFLINE">Offline</option>
-                <option value="PENDING">Pending</option>
-            </select>
+                :items="statuses"
+                aria-label="Filter by status"
+                class="w-40"
+            />
         </div>
 
-        <div class="max-h-144 overflow-auto table-scroll">
-           <table class="w-full whitespace-nowrap text-left text-sm border-separate border-spacing-0">
+        <LoadError
+            v-if="!data && error"
+            text="Could not load the checks."
+            :loading="requestStatus === 'pending'"
+            class="px-5 pb-5"
+            @retry="refresh()"
+        />
+
+        <div v-else class="max-h-144 overflow-auto table-scroll">
+            <table class="w-full whitespace-nowrap text-left text-sm border-separate border-spacing-0">
                 <thead class="sticky top-0 z-20 bg-default text-muted">
                     <tr>
                         <th class="px-5 py-3 font-medium border-b border-default">
@@ -78,21 +83,8 @@
                     </tr>
 
                     <tr v-if="!checks.length">
-                        <td colspan="4" class="py-12 text-center">
-                            <div class="flex flex-col items-center gap-2">
-                                <UIcon
-                                    name="i-lucide-history"
-                                    class="size-8 text-muted"
-                                />
-
-                                <p class="font-medium">
-                                    No checks found
-                                </p>
-
-                                <p class="text-xs text-muted">
-                                    There are no checks matching your filters.
-                                </p>
-                            </div>
+                        <td colspan="4" class="py-12 text-center text-muted">
+                            {{ emptyText }}
                         </td>
                     </tr>
                 </tbody>
@@ -118,9 +110,15 @@ const props = defineProps<{
 
 const { user } = useAuth()
 
-const statusFilter = ref<'all' | 'ONLINE' | 'OFFLINE' | 'PENDING'>('all')
+const statusFilter = ref('all')
 const page = ref(1)
-const pageSize = ref(10)
+const pageSize = ref(25)
+
+const statuses = [
+    { label: 'All statuses', value: 'all' },
+    { label: 'Online', value: 'ONLINE' },
+    { label: 'Offline', value: 'OFFLINE' }
+]
 
 // Must stay above useFetch, so that a filter change sends one request with page 1
 watch([statusFilter, pageSize], () => {
@@ -130,7 +128,7 @@ watch([statusFilter, pageSize], () => {
 // useFetch falls back to default() on an error, so this keeps the rows and the page
 const lastResponse = shallowRef<FetchResult<'/api/endpoints/:id/logs', 'get'>>()
 
-const { data, refresh } = useFetch(() => `/api/endpoints/${props.endpointId}/logs`, {
+const { data, status: requestStatus, error, refresh } = useFetch(() => `/api/endpoints/${props.endpointId}/logs`, {
     key: computed(() => getLogKeys(user.value?.id, props.endpointId).endpointChecks),
     query: {
         page,
@@ -151,6 +149,12 @@ lastResponse.value ??= data.value
 
 const checks = computed(() => data.value?.items ?? [])
 const total = computed(() => data.value?.total ?? 0)
+
+const emptyText = computed(() => {
+    if (!data.value) return 'Loading checks...'
+
+    return statusFilter.value === 'all' ? 'No checks yet' : 'No checks match your filter'
+})
 
 usePolling(async () => {
     await refresh()
@@ -177,12 +181,16 @@ const formatDate = (checkedAt: string) =>
 }
 
 .table-scroll::-webkit-scrollbar-thumb {
-    background: #52525b;
+    background: var(--ui-border-accented);
     border-radius: 10px;
 }
 
 .table-scroll::-webkit-scrollbar-thumb:hover {
-    background: #71717a;
+    background: var(--ui-text-dimmed);
+}
+
+.table-scroll::-webkit-scrollbar-corner {
+    background: transparent;
 }
 
 .table-scroll::-webkit-scrollbar-button {

@@ -40,6 +40,8 @@ definePageMeta({
     scrollToTop: false
 })
 
+useHead({ title: 'Verify email' })
+
 const { user, isAuthenticated, fetchSession } = useAuth()
 
 const status = ref<'checking' | 'verified' | 'invalid' | 'failed'>('checking')

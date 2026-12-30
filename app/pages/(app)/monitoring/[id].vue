@@ -1,6 +1,7 @@
 <template>
     <div class="flex flex-col gap-4">
         <UButton
+            v-if="!data || endpoint"
             label="Back to monitoring"
             icon="i-lucide-arrow-left"
             color="neutral"
@@ -9,69 +10,90 @@
             class="self-start cursor-pointer text-muted"
         />
 
-        <EndpointDetailsHeader
-            v-if="endpoint"
-            :name="endpoint.name"
-            :url="endpoint.url"
-            :status="endpoint.status"
-            :is-paused="endpoint.isPaused"
-            :method="endpoint.method"
-            :interval="endpoint.interval"
-            :timeout="endpoint.timeout"
-            :last-check="lastCheck"
-            @edit="editOpen = true"
+        <LoadError
+            v-if="!data && error"
+            text="Could not load the endpoint."
+            :loading="status === 'pending'"
+            @retry="refreshAll"
         />
 
-        <div
-            v-if="endpoint"
-            class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
-        >
-            <StatsCard
-                title="Uptime (24h)"
-                :value="uptime"
-                icon="i-lucide-activity"
-                icon-color="text-green-500"
-            />
-
-            <StatsCard
-                title="Response Time"
-                :value="latestCheck?.responseTime != null ? `${latestCheck.responseTime} ms` : '—'"
-                icon="i-lucide-clock"
-            />
-
-            <StatsCard
-                title="Avg. Response"
-                :value="avgResponse"
-                icon="i-lucide-chart-no-axes-combined"
-            />
-
-            <StatsCard
-                title="HTTP Status"
-                :value="latestCheck?.statusCode ?? '—'"
-                icon="i-lucide-circle-check"
-                :icon-color="statusColor"
-            />
+        <div v-else-if="!data" class="flex flex-col gap-4" aria-busy="true">
+            <USkeleton class="h-36" />
+            <USkeleton class="h-28" />
+            <USkeleton class="h-96" />
         </div>
 
-        <EndpointResponseChart
-            v-if="endpoint"
-            :endpoint-id="id"
-        />
+        <EmptyState v-else-if="!endpoint" text="Endpoint not found">
+            <UButton
+                label="Back to monitoring"
+                color="neutral"
+                variant="outline"
+                to="/monitoring"
+            />
+        </EmptyState>
 
-        <EndpointUptimeHistory
-            v-if="endpoint"
-            :history="stats?.uptimeHistory ?? []"
-        />
+        <template v-else>
+            <EndpointDetailsHeader
+                :name="endpoint.name"
+                :url="endpoint.url"
+                :status="endpoint.status"
+                :is-paused="endpoint.isPaused"
+                :method="endpoint.method"
+                :interval="endpoint.interval"
+                :timeout="endpoint.timeout"
+                :last-check="lastCheck"
+                @edit="editOpen = true"
+            />
 
-        <EndpointChecksTable
-            v-if="endpoint"
-            :endpoint-id="id"
-        />
+            <LoadError
+                v-if="!stats && statsError"
+                text="Could not load the statistics."
+                :loading="statsStatus === 'pending'"
+                @retry="refreshStats()"
+            />
 
-        <EditEndpointModal
-            v-model:open="editOpen"
-            :endpoint-id="id"
-        />
+            <div v-else class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <StatsCard
+                    title="Uptime (24h)"
+                    :value="uptime"
+                    icon="i-lucide-activity"
+                    icon-color="text-green-500"
+                />
+
+                <StatsCard
+                    title="Response Time"
+                    :value="latestCheck?.responseTime != null ? `${latestCheck.responseTime} ms` : '—'"
+                    icon="i-lucide-clock"
+                />
+
+                <StatsCard
+                    title="Avg. Response"
+                    :value="avgResponse"
+                    icon="i-lucide-chart-no-axes-combined"
+                />
+
+                <StatsCard
+                    title="HTTP Status"
+                    :value="latestCheck?.statusCode ?? '—'"
+                    icon="i-lucide-circle-check"
+                    :icon-color="statusColor"
+                />
+            </div>
+
+            <EndpointResponseChart :endpoint-id="id" />
+
+            <EndpointUptimeHistory
+                v-if="stats"
+                :history="stats.uptimeHistory"
+            />
+
+            <EndpointChecksTable :endpoint-id="id" />
+
+            <EditEndpointModal
+                v-model:open="editOpen"
+                :endpoint-id="id"
+            />
+        </template>
     </div>
 </template>
 
@@ -86,7 +108,7 @@ const id = computed(() => String(route.params.id))
 
 const editOpen = ref(false)
 
-const { data, refresh } = useEndpoints()
+const { data, status, error, refresh } = useEndpoints()
 
 const { user } = useAuth()
 
@@ -103,11 +125,14 @@ const statusColor = computed(() => {
     return 'text-muted'
 })
 
-const { data: stats, refresh: refreshStats } = useFetch(
+const statsKey = computed(() => getLogKeys(user.value?.id, id.value).endpointStats)
+
+const { data: stats, status: statsStatus, error: statsError, refresh: refreshStats } = useFetch(
     () => `/api/endpoints/${id.value}/stats`,
     {
-        key: computed(() => getLogKeys(user.value?.id, id.value).endpointStats),
-        cache: 'no-store'
+        key: statsKey,
+        cache: 'no-store',
+        default: useKeptData(statsKey)
     }
 )
 
@@ -135,7 +160,10 @@ const uptime = computed(() => {
     return `${((online / total) * 100).toFixed(2)}%`
 })
 
-usePolling(async () => {
-    await Promise.all([refresh(), refreshStats()])
-}, 5000)
+const refreshAll = () => Promise.all([
+    refresh(),
+    ...endpoint.value || !data.value ? [refreshStats()] : []
+])
+
+usePolling(refreshAll, 5000)
 </script>

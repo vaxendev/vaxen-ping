@@ -61,6 +61,8 @@ definePageMeta({
     middleware: 'guest'
 })
 
+useHead({ title: 'Forgot password' })
+
 const toast = useToast()
 
 const state = reactive({

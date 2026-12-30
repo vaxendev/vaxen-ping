@@ -116,6 +116,8 @@ definePageMeta({
     middleware: 'guest'
 })
 
+useHead({ title: 'Create account' })
+
 const { register, pending } = useAuth()
 
 const toast = useToast()

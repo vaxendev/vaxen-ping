@@ -6,7 +6,7 @@ export const usePolling = (
     let isRunning = false
 
     const run = async () => {
-        if (isRunning) return
+        if (isRunning || document.hidden) return
 
         isRunning = true
 
@@ -17,13 +17,17 @@ export const usePolling = (
         }
     }
 
+    const poll = () => {
+        run().catch(console.error)
+    }
+
     onMounted(() => {
-        timer = setInterval(() => {
-            run().catch(console.error)
-        }, interval)
+        timer = setInterval(poll, interval)
+        document.addEventListener('visibilitychange', poll)
     })
 
     onUnmounted(() => {
         clearInterval(timer)
+        document.removeEventListener('visibilitychange', poll)
     })
 }

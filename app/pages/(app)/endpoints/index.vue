@@ -1,6 +1,25 @@
 <template>
-    <div class="flex w-full min-w-0 shrink-0 flex-col gap-6 lg:h-full lg:min-h-0 lg:shrink">
-        <div class="grid shrink-0 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    <LoadError
+        v-if="loadError"
+        text="Could not load your endpoints."
+        :loading="loading"
+        @retry="refreshAll"
+    />
+
+    <div v-else-if="!data || !summary" class="flex flex-col gap-6" aria-busy="true">
+        <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <USkeleton v-for="index in 4" :key="index" class="h-28" />
+        </div>
+
+        <USkeleton class="h-96" />
+    </div>
+
+    <EmptyState v-else-if="!data.length" text="No endpoints yet.">
+        <AddEndpointModal />
+    </EmptyState>
+
+    <div v-else class="flex w-full min-w-0 shrink-0 flex-col gap-6 lg:h-full lg:min-h-0 lg:shrink">
+        <div class="grid shrink-0 grid-cols-2 lg:grid-cols-4 gap-4">
             <StatsCard
                 title="Total Endpoints"
                 :value="totalEndpoints"
@@ -47,6 +66,7 @@
                                 v-model="search"
                                 icon="i-lucide-search"
                                 placeholder="Search endpoints..."
+                                aria-label="Search endpoints"
                                 class="w-full sm:w-64"
                                 size="lg"
                             />
@@ -54,8 +74,9 @@
                             <USelect
                                 v-model="selectedStatus"
                                 :items="statuses"
+                                aria-label="Filter by status"
                                 :content="{ bodyLock: false }"
-                                class="w-36 cursor-pointer"
+                                class="w-40 cursor-pointer"
                                 size="lg"
                             />
                         </div>
@@ -67,7 +88,19 @@
                 <DataTable
                     :data="paginatedEndpoints"
                     selectable
-                />
+                >
+                    <template #empty>
+                        <EmptyState text="No endpoints match your filters.">
+                            <UButton
+                                label="Clear filters"
+                                color="neutral"
+                                variant="outline"
+                                class="cursor-pointer"
+                                @click="clearFilters"
+                            />
+                        </EmptyState>
+                    </template>
+                </DataTable>
             </div>
 
             <template #footer>
@@ -89,9 +122,23 @@ definePageMeta({
     middleware: 'auth'
 })
 
-const { data, refresh, totalEndpoints, pausedEndpoints } = useEndpoints()
+const { data, status, error, refresh, totalEndpoints, pausedEndpoints } = useEndpoints()
 
-const { data: summary, refresh: refreshSummary, byEndpoint } = useLogSummary()
+const {
+    data: summary,
+    status: summaryStatus,
+    error: summaryError,
+    refresh: refreshSummary,
+    byEndpoint
+} = useLogSummary()
+
+const loadError = computed(() =>
+    (!data.value && error.value) || (!summary.value && summaryError.value)
+)
+
+const loading = computed(() =>
+    status.value === 'pending' || summaryStatus.value === 'pending'
+)
 
 const activeEndpoints = computed(() => {
     return data.value?.filter(endpoint => !endpoint.isPaused).length ?? 0
@@ -122,7 +169,7 @@ const endpoints = computed(() => {
     }))
 })
 
-const { search, selectedStatus, statuses, filteredData: filteredEndpoints } = useFilters(endpoints)
+const { search, selectedStatus, statuses, clearFilters, filteredData: filteredEndpoints } = useFilters(endpoints)
 
 const page = ref(1)
 const pageSize = ref(25)
@@ -137,10 +184,7 @@ watch([search, selectedStatus, pageSize], () => {
     page.value = 1
 })
 
-usePolling(async () => {
-    await Promise.all([
-        refresh(),
-        refreshSummary()
-    ])
-}, 5000)
+const refreshAll = () => Promise.all([refresh(), refreshSummary()])
+
+usePolling(refreshAll, 5000)
 </script>

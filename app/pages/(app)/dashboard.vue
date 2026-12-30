@@ -1,6 +1,30 @@
 <template>
-    <div class="flex shrink-0 grow flex-col gap-4">
-        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 shrink-0">
+    <LoadError
+        v-if="loadError"
+        text="Could not load the dashboard."
+        :loading="loading"
+        @retry="refreshAll"
+    />
+
+    <div
+        v-else-if="!data || !summary"
+        class="flex shrink-0 flex-col gap-4"
+        aria-busy="true"
+    >
+        <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <USkeleton v-for="index in 4" :key="index" class="h-28" />
+        </div>
+
+        <USkeleton class="h-80" />
+        <USkeleton class="h-64" />
+    </div>
+
+    <EmptyState v-else-if="!data.length" text="No endpoints yet.">
+        <AddEndpointModal />
+    </EmptyState>
+
+    <div v-else class="flex shrink-0 grow flex-col gap-4">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 shrink-0">
             <StatsCard
                 title="Total Endpoints"
                 :value="totalEndpoints"
@@ -23,14 +47,14 @@
 
             <StatsCard
                 title="Avg. Response Time"
-                :value="`${averageResponseTime} ms`"
+                :value="averageResponseTime !== null ? `${averageResponseTime} ms` : '—'"
                 icon="i-lucide-clock"
             />
         </div>
 
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 shrink-0">
-            <UCard class="xl:col-span-2">
-                <div class="flex items-center justify-between">
+            <UCard class="min-w-0 xl:col-span-2">
+                <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h2 class="text-lg font-semibold">
                             Response Time
@@ -45,11 +69,17 @@
                         v-model="selectedRange"
                         :items="timeRanges"
                         :content="{ bodyLock: false }"
+                        aria-label="Time range"
                         class="w-40 cursor-pointer"
                     />
                 </div>
 
-                <ResponseTimeChart :history="series?.points ?? []" />
+                <ResponseTimeChart
+                    :history="series?.points"
+                    :failed="!!seriesError"
+                    :loading="seriesStatus === 'pending'"
+                    @retry="refreshSeries()"
+                />
             </UCard>
 
             <UCard>
@@ -93,9 +123,24 @@ definePageMeta({
     middleware: 'auth'
 })
 
-const { data, refresh, totalEndpoints, onlineEndpoints, offlineEndpoints } = useEndpoints()
+const { data, status, error, refresh, totalEndpoints, onlineEndpoints, offlineEndpoints } = useEndpoints()
 
-const { data: summary, refresh: refreshSummary, averageResponseTime, byEndpoint } = useLogSummary()
+const {
+    data: summary,
+    status: summaryStatus,
+    error: summaryError,
+    refresh: refreshSummary,
+    averageResponseTime,
+    byEndpoint
+} = useLogSummary()
+
+const loadError = computed(() =>
+    (!data.value && error.value) || (!summary.value && summaryError.value)
+)
+
+const loading = computed(() =>
+    status.value === 'pending' || summaryStatus.value === 'pending'
+)
 
 const endpoints = computed(() => {
     return (data.value ?? []).map(endpoint => ({
@@ -133,9 +178,9 @@ const rangeMinutes: Record<string, number> = {
 
 const range = computed(() => rangeMinutes[selectedRange.value] ?? 30)
 
-const { data: series, refresh: refreshSeries } = useLogSeries(range)
+const { data: series, status: seriesStatus, error: seriesError, refresh: refreshSeries } = useLogSeries(range)
 
-usePolling(async () => {
-    await Promise.all([refresh(), refreshSummary(), refreshSeries()])
-}, 5000)
+const refreshAll = () => Promise.all([refresh(), refreshSummary(), refreshSeries()])
+
+usePolling(refreshAll, 5000)
 </script>

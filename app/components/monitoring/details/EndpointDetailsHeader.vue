@@ -9,9 +9,9 @@
             </div>
 
             <div class="min-w-0 grow basis-full sm:basis-0">
-                <h1 class="text-xl font-semibold truncate" :title="name">
+                <h2 class="text-xl font-semibold truncate" :title="name">
                     {{ name }}
-                </h1>
+                </h2>
 
                 <a
                     :href="url"

@@ -4,23 +4,13 @@
             Recent Deliveries
         </h3>
 
-        <div
+        <LoadError
             v-if="error && !data"
-            class="mt-2 flex flex-wrap items-center justify-between gap-3 text-sm"
-            role="alert"
-        >
-            Could not load the deliveries.
-
-            <UButton
-                label="Try again"
-                color="neutral"
-                variant="outline"
-                size="sm"
-                class="cursor-pointer"
-                :loading="status === 'pending'"
-                @click="refresh()"
-            />
-        </div>
+            text="Could not load the deliveries."
+            :loading="status === 'pending'"
+            class="mt-2"
+            @retry="refresh()"
+        />
 
         <USkeleton v-else-if="!data" class="mt-3 h-10 w-full" aria-busy="true" />
 

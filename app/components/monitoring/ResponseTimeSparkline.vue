@@ -5,18 +5,12 @@
                 v-if="history.length >= 2"
                 :data="chartData"
                 :options="chartOptions"
+                :aria-label="getResponseTimeSummary(history)"
             />
 
-            <div v-else class="flex flex-col items-center justify-center gap-2 h-full">
-                <UIcon
-                    name="i-lucide-loader-circle"
-                    class="size-5 animate-spin text-primary"
-                />
-
-                <span class="text-xs font-medium text-muted">
-                    Collecting data...
-                </span>
-            </div>
+            <p v-else class="flex h-full items-center justify-center text-xs text-muted">
+                Not enough data yet
+            </p>
         </ClientOnly>
     </div>
 </template>

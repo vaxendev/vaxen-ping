@@ -2,6 +2,11 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
   modules: ['@nuxt/ui'],
+  app: {
+    head: {
+        htmlAttrs: { lang: 'en' }
+    }
+  },
   css: ['~/assets/css/main.css'],
   components: [
     {

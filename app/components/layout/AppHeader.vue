@@ -1,23 +1,30 @@
 <template>
     <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-            <h1 class="text-3xl font-semibold tracking-tight">
-                {{ currentPage.title }}
-            </h1>
+        <div class="flex min-w-0 items-start gap-2">
+            <UDashboardSidebarToggle
+                size="lg"
+                class="-ms-2 cursor-pointer"
+            />
 
-            <p class="mt-1 text-sm text-muted">
-                {{ currentPage.description }}
-            </p>
+            <div class="min-w-0">
+                <h1 class="text-2xl font-semibold tracking-tight sm:text-3xl">
+                    {{ currentPage.title }}
+                </h1>
+
+                <p class="mt-1 text-sm text-muted">
+                    {{ currentPage.description }}
+                </p>
+            </div>
         </div>
 
         <div
             v-if="route.path === '/dashboard'"
-            class="flex flex-wrap items-center gap-3"
+            class="flex w-full items-center gap-3 sm:w-auto"
         >
             <UDashboardSearchButton
                 label="Search"
                 size="lg"
-                class="w-full cursor-pointer sm:w-64"
+                class="min-w-0 flex-1 cursor-pointer sm:w-64 sm:flex-none"
             />
 
             <UButton
@@ -39,6 +46,7 @@
                 class="bg-red-500 hover:bg-red-600 text-white cursor-pointer"
                 @click="checkNow"
                 :loading="checking"
+                :disabled="!canCheck"
             />
         </div>
 
@@ -65,6 +73,7 @@
                 class="bg-red-500 hover:bg-red-600 text-white cursor-pointer"
                 @click="checkNow"
                 :loading="checking"
+                :disabled="!canCheck"
             />
         </div>
 
@@ -143,6 +152,16 @@ const currentPage = computed(() => {
         description: ''
     }
 })
+
+useHead({
+    title: () => currentPage.value.title
+})
+
+const { data: endpoints } = useEndpoints()
+
+const canCheck = computed(() => (endpoints.value ?? []).some(endpoint =>
+    !endpoint.isPaused && (!route.params.id || endpoint.id === route.params.id)
+))
 
 const pending = ref(false)
 const checking = ref(false)

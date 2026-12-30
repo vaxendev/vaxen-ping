@@ -12,6 +12,7 @@
                 color="neutral"
                 variant="outline"
                 size="sm"
+                aria-label="Rows per page"
                 class="w-32"
             />
 

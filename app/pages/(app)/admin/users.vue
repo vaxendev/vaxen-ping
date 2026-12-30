@@ -16,23 +16,13 @@
             class="w-full shrink-0 sm:w-80"
         />
 
-        <div
+        <LoadError
             v-if="error"
-            class="flex shrink-0 flex-wrap items-center justify-between gap-3 text-sm"
-            role="alert"
-        >
-            Could not load the users.
-
-            <UButton
-                label="Try again"
-                color="neutral"
-                variant="outline"
-                size="sm"
-                class="cursor-pointer"
-                :loading="status === 'pending'"
-                @click="refresh()"
-            />
-        </div>
+            text="Could not load the users."
+            :loading="status === 'pending'"
+            class="shrink-0"
+            @retry="refresh()"
+        />
 
         <UTable
             v-if="data || !error"

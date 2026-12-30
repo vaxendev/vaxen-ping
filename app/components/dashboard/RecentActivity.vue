@@ -1,5 +1,9 @@
 <template>
-    <div class="space-y-4">
+    <p v-if="!endpoints.length" class="py-6 text-center text-sm text-muted">
+        No checks yet
+    </p>
+
+    <div v-else class="space-y-4">
         <div
             v-for="item in recentActivity"
             :key="item.id"

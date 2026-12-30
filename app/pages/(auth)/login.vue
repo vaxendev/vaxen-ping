@@ -95,6 +95,8 @@ definePageMeta({
     middleware: 'guest'
 })
 
+useHead({ title: 'Sign in' })
+
 const { login, pending, isAuthenticated } = useAuth()
 
 const toast = useToast()

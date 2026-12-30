@@ -10,8 +10,12 @@
             </span>
         </div>
 
-        <div class="flex items-center gap-1 w-full">
-            <div 
+        <div
+            class="flex items-center gap-1 w-full"
+            role="img"
+            :aria-label="summary"
+        >
+            <div
                 v-for="(block, index) in blocks"
                 :key="index"
                 class="flex-1 min-w-0 h-5 rounded-sm"
@@ -42,5 +46,12 @@ const uptimeLabel = computed(() => {
     if (!total) return '—'
 
     return `${(online / total * 100).toFixed(2)}%`
+})
+
+const summary = computed(() => {
+    const count = (type: typeof props.blocks[number]) =>
+        props.blocks.filter(block => block === type).length
+
+    return `Last ${props.blocks.length} hours: ${count('online')} operational, ${count('offline')} with downtime, ${count('unknown')} without data`
 })
 </script>

@@ -1,19 +1,39 @@
 <template>
-    <div class="flex flex-col flex-1 min-h-0 gap-3">
+    <LoadError
+        v-if="loadError"
+        text="Could not load your endpoints."
+        :loading="loading"
+        @retry="refreshAll"
+    />
 
+    <div v-else-if="!data || !summary" class="flex flex-col gap-3" aria-busy="true">
+        <USkeleton class="h-16" />
+
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+            <USkeleton v-for="index in 3" :key="index" class="h-64" />
+        </div>
+    </div>
+
+    <div v-else class="flex flex-col flex-1 min-h-0 gap-3">
         <MonitoringStatus
+            :state="getMonitoringState(data, now)"
             :total="totalEndpoints"
             :online="onlineEndpoints"
             :offline="offlineEndpoints"
             :last-check="lastCheck"
         />
 
-        <div class="flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <EmptyState v-if="!data.length" text="Add an endpoint to start monitoring.">
+            <AddEndpointModal />
+        </EmptyState>
+
+        <div v-else class="flex flex-wrap items-center justify-between gap-3 shrink-0">
             <div class="flex flex-wrap items-center gap-2">
                 <UButton
                     v-for="status in statuses"
                     :key="status.value"
                     :label="status.label"
+                    :aria-pressed="selectedStatus === status.value"
                     :color="selectedStatus === status.value ? 'primary' : 'neutral'"
                     :variant="selectedStatus === status.value ? 'solid' : 'outline'"
                     :class="selectedStatus === status.value
@@ -29,6 +49,7 @@
                     v-model="search"
                     icon="i-lucide-search"
                     placeholder="Search endpoints..."
+                    aria-label="Search endpoints"
                     class="min-w-0 flex-1 sm:w-64 sm:flex-none"
                 />
 
@@ -36,13 +57,24 @@
                     v-model="selectedSort"
                     icon="i-lucide-arrow-down-up"
                     :items="sortOptions"
+                    aria-label="Sort endpoints"
                     class="w-36 shrink-0 cursor-pointer sm:w-40"
                 />
             </div>
         </div>
 
-        <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-            <div class="grid grid-cols-1 gap-3 p-px md:grid-cols-2 lg:grid-cols-3">
+        <div v-if="data.length" class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+            <EmptyState v-if="!filteredEndpoints.length" text="No endpoints match your filters.">
+                <UButton
+                    label="Clear filters"
+                    color="neutral"
+                    variant="outline"
+                    class="cursor-pointer"
+                    @click="clearFilters"
+                />
+            </EmptyState>
+
+            <div v-else class="grid grid-cols-1 gap-3 p-px md:grid-cols-2 lg:grid-cols-3">
                 <MonitoringCard
                     v-for="endpoint in filteredEndpoints"
                     :key="endpoint.id"
@@ -63,7 +95,10 @@
             </div>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-3 text-sm text-muted shrink-0">
+        <div
+            v-if="data.length"
+            class="flex flex-wrap items-center justify-between gap-3 text-sm text-muted shrink-0"
+        >
             <span>
                 Showing {{ filteredEndpoints.length }} of {{ totalEndpoints }} endpoints
             </span>
@@ -76,9 +111,7 @@
                     data-allow-mismatch="class"
                 />
 
-                <span>Automatically refreshing</span>
-
-                <span class="size-1.5 rounded-full bg-green-500" />
+                <span>{{ error ? 'Could not refresh, trying again' : 'Automatically refreshing' }}</span>
             </div>
         </div>
 
@@ -101,9 +134,23 @@ definePageMeta({
     middleware: 'auth'
 })
 
-const { data, status, refresh, totalEndpoints, onlineEndpoints, offlineEndpoints, lastCheck } = useEndpoints()
+const { data, status, error, refresh, totalEndpoints, onlineEndpoints, offlineEndpoints, lastCheck } = useEndpoints()
 
-const { refresh: refreshSummary, byEndpoint } = useLogSummary()
+const {
+    data: summary,
+    status: summaryStatus,
+    error: summaryError,
+    refresh: refreshSummary,
+    byEndpoint
+} = useLogSummary()
+
+const loadError = computed(() =>
+    (!data.value && error.value) || (!summary.value && summaryError.value)
+)
+
+const loading = computed(() =>
+    status.value === 'pending' || summaryStatus.value === 'pending'
+)
 
 const unknownBlocks = Array.from({ length: 24 }, () => 'unknown' as const)
 
@@ -114,7 +161,7 @@ const endpoints = computed(() => {
     }))
 })
 
-const { search, selectedStatus, selectedSort, statuses, sortOptions, filteredData: filteredEndpoints } = useFilters(endpoints)
+const { search, selectedStatus, selectedSort, statuses, sortOptions, clearFilters, filteredData: filteredEndpoints } = useFilters(endpoints)
 
 type SelectedEndpoint = { id: string, name: string, url: string }
 
@@ -132,12 +179,9 @@ const openDelete = (endpoint: SelectedEndpoint) => {
     deleteOpen.value = true
 }
 
-const { getNextCheckIn } = useCountdown()
+const { now, getNextCheckIn } = useCountdown()
 
-usePolling(async () => {
-    await Promise.all([
-        refresh(),
-        refreshSummary()
-    ])
-}, 5000)
+const refreshAll = () => Promise.all([refresh(), refreshSummary()])
+
+usePolling(refreshAll, 5000)
 </script>

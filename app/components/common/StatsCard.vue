@@ -1,6 +1,6 @@
 <template>
     <UCard>
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between gap-2">
             <span class="text-sm text-muted">
                 {{ title }}
             </span>
@@ -8,7 +8,7 @@
             <UIcon
                 :name="icon"
                 :class="iconColor ?? 'text-muted'"
-                class="size-5"
+                class="size-5 shrink-0"
             />
         </div>
 

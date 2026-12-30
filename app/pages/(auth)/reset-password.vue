@@ -95,6 +95,8 @@ definePageMeta({
     scrollToTop: false
 })
 
+useHead({ title: 'Reset password' })
+
 const { isAuthenticated, fetchSession, clearSession } = useAuth()
 
 const toast = useToast()

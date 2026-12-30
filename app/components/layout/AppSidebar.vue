@@ -3,7 +3,8 @@
         class="w-[240px] min-w-[240px] max-w-[240px] shrink-0"
         :collapsible="false"
         :resizable="false"
-
+        toggle-side="right"
+        :menu="{ title: 'Menu', description: 'Pages and account' }"
     >
         <template #header>
             <div class="flex items-center gap-3">
@@ -12,9 +13,9 @@
                     class="size-7 text-red-500"
                 />
 
-                <h1 class="text-xl font-semibold whitespace-nowrap">
+                <span class="text-xl font-semibold whitespace-nowrap">
                     API Monitor
-                </h1>
+                </span>
             </div>
         </template>
 

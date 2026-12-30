@@ -9,9 +9,9 @@
             </div>
 
             <div class="flex-1 min-w-0">
-                <h3 class="text-sm font-semibold truncate" :title="name">
+                <h2 class="text-sm font-semibold truncate" :title="name">
                     {{ name }}
-                </h3>
+                </h2>
 
                 <p class="text-xs text-muted truncate" :title="url">
                     {{ url }}
@@ -32,7 +32,7 @@
                     icon="i-lucide-ellipsis-vertical"
                     color="neutral"
                     variant="ghost"
-                    aria-label="Endpoint actions"
+                    :aria-label="`Actions for ${name}`"
                     class="cursor-pointer"
                 />
             </UDropdownMenu>

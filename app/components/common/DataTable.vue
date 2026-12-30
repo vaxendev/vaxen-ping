@@ -64,6 +64,10 @@
             separator: 'bg-(--ui-border)'
         }"
     >
+        <template #empty>
+            <slot name="empty" />
+        </template>
+
         <template #name-cell="{ row }">
             <div class="max-w-44 sm:max-w-xs 2xl:max-w-sm">
                 <NuxtLink
@@ -144,7 +148,7 @@
                     color="neutral"
                     variant="ghost"
                     class="cursor-pointer"
-                    aria-label="Endpoint actions"
+                    :aria-label="`Actions for ${row.original.name}`"
                 />
             </UDropdownMenu>
         </template>
@@ -354,7 +358,7 @@ const selectColumn: TableColumn<MonitorRecord> = {
             base: 'rounded-sm cursor-pointer'
         },
 
-        'aria-label': 'Select endpoint'
+        'aria-label': `Select ${row.original.name}`
     })
 }
 
