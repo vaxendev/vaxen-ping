@@ -5,7 +5,8 @@ export const SCHEDULER_RETRY_MS = 5000
 export const CHECK_CONCURRENCY = 10
 export const MANUAL_CHECK_CONCURRENCY = 5
 export const MAIL_CONCURRENCY = 5
-export const WEBHOOK_CONCURRENCY = 50
+// More than MAX_PENDING_DELIVERIES, so that one dead receiver cannot take every slot
+export const WEBHOOK_CONCURRENCY = 100
 export const WEBHOOK_ATTEMPTS = 5
 export const WEBHOOK_RETRY_DELAY_MS = 10_000
 export const MAX_RETRY_AFTER_MS = 15 * 60_000
