@@ -86,7 +86,7 @@ Each delivery is a `POST` over https with a 10 second timeout, to the URL that i
 
 ### Settings page
 
-Three cards load and save real values. Save is off while nothing changed or a value is invalid. "Reset Defaults" fills in the defaults without saving. Interval, timeout and auto monitoring are the starting values for new endpoints. Auto monitoring does not stop existing ones, and the text says so.
+Three cards load and save real values. Save is off while nothing changed or a value is invalid. "Reset Defaults" fills in the defaults without saving and leaves the webhook URL and its switch as they are. Interval, timeout and auto monitoring are the starting values for new endpoints. Auto monitoring does not stop existing ones, and the text says so.
 
 The test button sends to the URL in the field, saved or not, at most five times a minute. The card lists the last ten deliveries. Retention is 7, 14, 30 or 90 days. "Forever" goes away because the table must stay bounded.
 

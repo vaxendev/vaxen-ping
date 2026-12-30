@@ -4,89 +4,73 @@
             <CardHeader
                 title="General Settings"
                 icon="i-lucide-settings"
-                description="Configure your default monitoring behavior."
+                description="Defaults for new endpoints."
             />
         </template>
 
         <div class="flex flex-col gap-4">
-            <div class="flex items-center justify-between gap-4">
-                <div>
-                    <h3 class="text-sm font-medium">
-                        Check Interval
-                    </h3>
-
-                    <p class="text-sm text-muted">
-                        How often endpoints are checked.
-                    </p>
-                </div>
-
+            <UFormField
+                label="Check Interval"
+                description="How often endpoints are checked."
+                name="defaultInterval"
+                orientation="horizontal"
+                :error="errors.defaultInterval"
+                :ui="{ root: 'items-center gap-4' }"
+            >
                 <USelect
-                    v-model="checkInterval"
-                    :items="intervalOptions"
-                    color="primary"
-                    variant="outline"
+                    v-model="form.defaultInterval"
+                    :items="intervals"
                     class="w-36"
                     :content="{ bodyLock: false }"
                 />
-            </div>
+            </UFormField>
 
             <USeparator />
 
-            <div class="flex items-center justify-between gap-4">
-                <div>
-                    <h3 class="text-sm font-medium">
-                        Request Timeout
-                    </h3>
-
-                    <p class="text-sm text-muted">
-                        Maximum time to wait for a response.
-                    </p>
-                </div>
-
+            <UFormField
+                label="Request Timeout"
+                description="Maximum time to wait for a response."
+                name="defaultTimeout"
+                orientation="horizontal"
+                :error="errors.defaultTimeout"
+                :ui="{ root: 'items-center gap-4' }"
+            >
                 <USelect
-                    v-model="requestTimeout"
-                    :items="intervalOptions"
-                    color="primary"
-                    variant="outline"
+                    v-model="form.defaultTimeout"
+                    :items="timeouts"
                     class="w-36"
                     :content="{ bodyLock: false }"
                 />
-            </div>
+            </UFormField>
 
             <USeparator />
 
-            <div class="flex items-center justify-between gap-4">
-                <div>
-                    <h3 class="text-sm font-medium">
-                        Auto Monitoring
-                    </h3>
-
-                    <p class="text-sm text-muted">
-                        Automatically check all active endpoints.
-                    </p>
-                </div>
-
-                <USwitch 
-                    v-model="autoMonitoring"
-                    color="primary"
+            <UFormField
+                label="Auto Monitoring"
+                description="Start monitoring new endpoints automatically."
+                name="autoMonitoring"
+                orientation="horizontal"
+                :error="errors.autoMonitoring"
+                :ui="{ root: 'items-center gap-4' }"
+            >
+                <USwitch
+                    v-model="form.autoMonitoring"
                     size="lg"
-                    :ui="{ 
-                        base: 'cursor-pointer',
-                        thumb: 'bg-white'
-                    }"
+                    :ui="{ base: 'cursor-pointer', thumb: 'bg-white' }"
                 />
-            </div>
+            </UFormField>
         </div>
     </UCard>
 </template>
 
 <script setup lang="ts">
-const checkInterval = ref(5)
-const requestTimeout = ref(5)
-const autoMonitoring = ref(true)
+const form = defineModel<Settings>({ required: true })
 
-const intervalOptions = [5, 10, 15, 30, 60].map(value => ({
-    label: `${value} seconds`,
-    value
-}))
+defineProps<{
+    errors: SettingsErrors
+}>()
+
+// Built once from the saved values, so that a custom value can be picked again
+const intervals = withCurrentOption(intervalOptions, form.value.defaultInterval, formatInterval)
+const timeouts = withCurrentOption(timeoutOptions, form.value.defaultTimeout, formatTimeout)
 </script>
