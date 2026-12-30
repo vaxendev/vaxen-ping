@@ -1,7 +1,7 @@
 <template>
     <UCard>
         <template #header>
-            <CardHeader 
+            <CardHeader
                 title="Webhook Integration"
                 icon="i-lucide-webhook"
                 description="Configure webhook notifications for endpoint events."
@@ -9,155 +9,165 @@
         </template>
 
         <div class="flex flex-col gap-4">
-            <div class="flex items-center justify-between gap-4">
-                <div>
-                    <h3 class="text-sm font-medium">
-                        Enable Webhook
-                    </h3>
-
-                    <p class="text-sm text-muted">
-                        Send notifications to an external webhook.
-                    </p>
-                </div>
-
+            <UFormField
+                label="Enable Webhook"
+                description="Send notifications to an external webhook."
+                name="webhookEnabled"
+                orientation="horizontal"
+                :error="errors.webhookEnabled"
+                :ui="{ root: 'items-center gap-4' }"
+            >
                 <USwitch
-                    v-model="enableWebhook"
-                    color="primary"
+                    v-model="form.webhookEnabled"
                     size="lg"
-                    :ui="{
-                        base: 'cursor-pointer',
-                        thumb: 'bg-white'
-                    }"
+                    :ui="{ base: 'cursor-pointer', thumb: 'bg-white' }"
+                />
+            </UFormField>
+
+            <USeparator />
+
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
+                <UFormField
+                    label="Webhook URL"
+                    name="webhookUrl"
+                    :error="errors.webhookUrl"
+                    class="min-w-0 flex-1"
+                >
+                    <UInput
+                        :model-value="form.webhookUrl ?? ''"
+                        type="url"
+                        icon="i-lucide-link"
+                        placeholder="https://discord.com/api/webhooks/..."
+                        autocomplete="off"
+                        class="w-full"
+                        :ui="{ base: 'py-2.5' }"
+                        @update:model-value="form.webhookUrl = $event"
+                    />
+                </UFormField>
+
+                <UButton
+                    label="Test Webhook"
+                    icon="i-lucide-send"
+                    color="neutral"
+                    variant="outline"
+                    class="shrink-0 cursor-pointer justify-center px-4 py-2.5 sm:mt-6"
+                    :loading="testing"
+                    :disabled="!form.webhookUrl?.trim() || !!errors.webhookUrl"
+                    @click="testWebhook"
                 />
             </div>
 
             <USeparator />
 
-            <div class="flex flex-col gap-2">
-                <h3 class="text-sm font-medium">
-                    Webhook URL
-                </h3>
-
-                <div class="flex items-center gap-3">
-                    <UInput
-                        v-model="webhookUrl"
-                        icon="i-lucide-link"
-                        placeholder="https://discord.com/api/webhooks/..."
-                        color="primary"
-                        variant="outline"
-                        class="min-w-0 flex-1"
-                        :ui="{ base: 'py-2.5' }"
-                    />
-
-                    <UButton
-                        label="Test Webhook"
-                        icon="i-lucide-send"
-                        color="neutral"
-                        variant="outline"
-                        class="shrink-0 cursor-pointer px-4 py-2.5"
-                        :disabled="!enableWebhook || !webhookUrl.trim()"
-                    />
-                </div>
-
-                <p class="text-xs text-muted">
-                    Notifications will be sent to this URL.
-                </p>
-            </div>
-
-            <USeparator />
-
-            <div>
-                <h3 class="text-sm font-medium">
+            <fieldset>
+                <legend class="text-sm font-medium">
                     Notification Events
-                </h3>
+                </legend>
 
-                <p class="text-sm text-muted">
-                    Select which events trigger a notification.
-                </p>
-
-                <div class="mt-4 flex flex-col gap-3">
+                <div class="mt-3 flex flex-col gap-3">
                     <UCheckbox
-                        v-model="notifyOffline"
+                        v-model="form.notifyOffline"
                         label="Endpoint Offline"
                         description="Notify when an endpoint becomes unavailable."
-                        color="primary"
                         size="lg"
-                        :ui="{
-                            base: 'cursor-pointer',
-                            label: 'cursor-pointer font-medium',
-                            indicator: 'text-white'
-                        }"
+                        :ui="checkboxUi"
                     />
 
                     <UCheckbox
-                        v-model="notifyRecovered"
+                        v-model="form.notifyRecovered"
                         label="Endpoint Recovered"
                         description="Notify when an endpoint comes back online."
-                        color="primary"
                         size="lg"
-                        :ui="{
-                            base: 'cursor-pointer',
-                            label: 'cursor-pointer font-medium',
-                            indicator: 'text-white'
-                        }"
+                        :ui="checkboxUi"
                     />
 
                     <UCheckbox
-                        v-model="notifyHighResponseTime"
+                        v-model="form.notifySlow"
                         label="High Response Time"
                         description="Notify when an endpoint responds slowly."
-                        color="primary"
                         size="lg"
-                        :ui="{
-                            base: 'cursor-pointer',
-                            label: 'cursor-pointer font-medium',
-                            indicator: 'text-white'
-                        }"
+                        :ui="checkboxUi"
                     />
+
+                    <UFormField
+                        v-if="form.notifySlow"
+                        label="Response Time Threshold"
+                        name="slowThresholdMs"
+                        :error="errors.slowThresholdMs"
+                        class="ms-7"
+                    >
+                        <UInput
+                            v-model.number="form.slowThresholdMs"
+                            type="number"
+                            size="lg"
+                            class="w-36"
+                            :min="1"
+                            :max="30000"
+                        >
+                            <template #trailing>
+                                <span class="text-sm text-muted">ms</span>
+                            </template>
+                        </UInput>
+                    </UFormField>
                 </div>
-            </div>
+            </fieldset>
 
             <USeparator />
 
-            <div class="flex items-center justify-between">
-                <div>
-                    <h3 class="text-sm font-medium">
-                        Response Time Threshold
-                    </h3>
-    
-                    <p class="text-sm text-muted">
-                        Maximum acceptable response time before an alert is sent.
-                    </p>
-                </div>
-
-                <UInput
-                    v-model.number="responseTimeThreshold"
-                    type="number"
-                    color="primary"
-                    variant="outline"
-                    size="lg"
-                    class="w-32"
-                    :min="1"
-                    :disabled="!notifyHighResponseTime"
-                >
-                    <template #trailing>
-                        <span class="text-sm text-muted">
-                            ms
-                        </span>
-                    </template>
-                </UInput>
-            </div>
+            <WebhookDeliveries ref="deliveries" />
         </div>
     </UCard>
 </template>
 
 <script setup lang="ts">
-const enableWebhook = ref(true)
-const webhookUrl = ref('')
+const form = defineModel<Settings>({ required: true })
 
-const notifyOffline = ref(true)
-const notifyRecovered = ref(false)
-const notifyHighResponseTime = ref(false)
+defineProps<{
+    errors: SettingsErrors
+}>()
 
-const responseTimeThreshold = ref(1000)
+const checkboxUi = {
+    base: 'cursor-pointer',
+    label: 'cursor-pointer font-medium',
+    indicator: 'text-white'
+}
+
+const { redirectIfSignedOut } = useAuth()
+
+const toast = useToast()
+
+const deliveries = useTemplateRef('deliveries')
+const testing = ref(false)
+
+async function testWebhook() {
+    if (testing.value) return
+
+    testing.value = true
+
+    try {
+        await $fetch('/api/settings/webhook/test', {
+            method: 'POST',
+            body: { url: form.value.webhookUrl }
+        })
+
+        toast.add({
+            title: 'Test message sent',
+            color: 'success',
+            icon: 'i-lucide-circle-check'
+        })
+    } catch (error) {
+        if (await redirectIfSignedOut(error)) return
+
+        toast.add({
+            title: 'Could not send the test message',
+            description: getRequestError(error).message,
+            color: 'error',
+            icon: 'i-lucide-circle-alert'
+        })
+    } finally {
+        testing.value = false
+    }
+
+    await deliveries.value?.refresh()
+}
 </script>

@@ -34,7 +34,18 @@
         </template>
 
         <template #body>
+            <div
+                v-if="!ready"
+                class="flex h-72 items-center justify-center"
+            >
+                <UIcon
+                    name="i-lucide-loader-circle"
+                    class="size-6 animate-spin text-muted"
+                />
+            </div>
+
             <EndpointForm
+                v-else
                 :id="formId"
                 v-model="form"
                 :url-error="urlError"
@@ -57,7 +68,7 @@
                     size="lg"
                     class="bg-red-500 hover:bg-red-600 text-white cursor-pointer gap-1.5"
                     :loading="loading"
-                    :disabled="!form.name.trim() || !form.url.trim() || !canAdd"
+                    :disabled="!ready || !form.name.trim() || !form.url.trim() || !canAdd"
                     type="submit"
                     :form="formId"
                 />
@@ -68,17 +79,49 @@
 
 <script setup lang="ts">
 const open = ref(false)
+const ready = ref(false)
 const loading = ref(false)
 const urlError = ref<string>()
 const form = ref(createEndpointForm())
 const formId = useId()
 
 const { addEndpoint } = useEndpointActions()
+const { redirectIfSignedOut } = useAuth()
 
 const { isLimitReached, canAdd } = useEndpoints()
 
 watch(() => form.value.url, () => {
     urlError.value = undefined
+})
+
+watch(open, async (isOpen, _, onCleanup) => {
+    // Keeps the content in place while the closing animation runs
+    if (!isOpen) return
+
+    ready.value = false
+
+    const controller = new AbortController()
+
+    onCleanup(() => controller.abort())
+
+    const settings = await $fetch<Settings>('/api/settings', {
+        signal: controller.signal,
+        timeout: 5000
+    }).catch(async (error) => {
+        await redirectIfSignedOut(error)
+
+        return defaultSettings
+    })
+
+    if (controller.signal.aborted) return
+
+    form.value = createEndpointForm({
+        interval: settings.defaultInterval,
+        timeout: settings.defaultTimeout,
+        enabled: settings.autoMonitoring
+    })
+    urlError.value = undefined
+    ready.value = true
 })
 
 const handleAdd = async () => {
@@ -106,7 +149,6 @@ const handleAdd = async () => {
 
         if (result.success) {
             open.value = false
-            form.value = createEndpointForm()
         }
     } finally {
         loading.value = false
