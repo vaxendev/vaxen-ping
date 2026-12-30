@@ -159,14 +159,18 @@ const averageUptime = computed(() => {
 })
 
 const endpoints = computed(() => {
-    return (data.value ?? []).map(endpoint => ({
-        ...endpoint,
-        statusCode: byEndpoint.value[endpoint.id]?.latest?.statusCode ?? null,
-        responseTime: byEndpoint.value[endpoint.id]?.latest?.responseTime ?? null,
-        lastCheck: endpoint.lastCheckAt
-            ? new Date(endpoint.lastCheckAt).getTime()
-            : null
-    }))
+    return (data.value ?? []).map(endpoint => {
+        const latest = getLatestCheck(endpoint.status, byEndpoint.value[endpoint.id]?.latest)
+
+        return {
+            ...endpoint,
+            statusCode: latest?.statusCode ?? null,
+            responseTime: latest?.responseTime ?? null,
+            lastCheck: endpoint.lastCheckAt
+                ? new Date(endpoint.lastCheckAt).getTime()
+                : null
+        }
+    })
 })
 
 const { search, selectedStatus, statuses, clearFilters, filteredData: filteredEndpoints } = useFilters(endpoints)

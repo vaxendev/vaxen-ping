@@ -3,10 +3,16 @@ export const useEndpoints = () => {
 
     const key = computed(() => `endpoints:${user.value?.id ?? 'guest'}`)
 
+    // Server time, because lastCheckAt comes from the server and the clock of the browser may be wrong
+    const fetchedAt = useState('endpoints:fetched-at', () => Date.now())
+
     const { data, status, error, refresh } = useFetch('/api/endpoints', {
         key,
         cache: 'no-store',
-        default: useKeptData(key)
+        default: useKeptData(key),
+        onResponse: ({ response }) => {
+            if (response.ok) fetchedAt.value = Date.parse(response.headers.get('date') ?? '') || Date.now()
+        }
     })
 
     const totalEndpoints = computed(() => {
@@ -67,6 +73,7 @@ export const useEndpoints = () => {
         status,
         error,
         refresh,
+        fetchedAt,
         totalEndpoints,
         endpointLimit,
         remainingEndpoints,

@@ -25,5 +25,5 @@ export const useCountdown = () => {
         return Math.max(0, Math.ceil((nextCheck - now.value) / 1000))
     }
 
-    return { now, getNextCheckIn }
+    return { getNextCheckIn }
 }

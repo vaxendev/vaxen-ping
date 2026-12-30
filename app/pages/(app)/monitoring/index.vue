@@ -16,7 +16,7 @@
 
     <div v-else class="flex flex-col flex-1 min-h-0 gap-3">
         <MonitoringStatus
-            :state="getMonitoringState(data, now)"
+            :state="getMonitoringState(data, fetchedAt)"
             :total="totalEndpoints"
             :online="onlineEndpoints"
             :offline="offlineEndpoints"
@@ -83,6 +83,7 @@
                     :name="endpoint.name"
                     :url="endpoint.url"
                     :status="endpoint.status"
+                    :status-code="endpoint.statusCode"
                     :response-time="endpoint.responseTime"
                     :history="byEndpoint[endpoint.id]?.responseTimes ?? []"
                     :next-check-in="getNextCheckIn(endpoint.lastCheckAt, endpoint.interval)"
@@ -134,7 +135,7 @@ definePageMeta({
     middleware: 'auth'
 })
 
-const { data, status, error, refresh, totalEndpoints, onlineEndpoints, offlineEndpoints, lastCheck } = useEndpoints()
+const { data, status, error, refresh, fetchedAt, totalEndpoints, onlineEndpoints, offlineEndpoints, lastCheck } = useEndpoints()
 
 const {
     data: summary,
@@ -155,10 +156,15 @@ const loading = computed(() =>
 const unknownBlocks = Array.from({ length: 24 }, () => 'unknown' as const)
 
 const endpoints = computed(() => {
-    return (data.value ?? []).map(endpoint => ({
-        ...endpoint,
-        responseTime: byEndpoint.value[endpoint.id]?.latest?.responseTime ?? null
-    }))
+    return (data.value ?? []).map(endpoint => {
+        const latest = getLatestCheck(endpoint.status, byEndpoint.value[endpoint.id]?.latest)
+
+        return {
+            ...endpoint,
+            statusCode: latest?.statusCode ?? null,
+            responseTime: latest?.responseTime ?? null
+        }
+    })
 })
 
 const { search, selectedStatus, selectedSort, statuses, sortOptions, clearFilters, filteredData: filteredEndpoints } = useFilters(endpoints)
@@ -179,7 +185,7 @@ const openDelete = (endpoint: SelectedEndpoint) => {
     deleteOpen.value = true
 }
 
-const { now, getNextCheckIn } = useCountdown()
+const { getNextCheckIn } = useCountdown()
 
 const refreshAll = () => Promise.all([refresh(), refreshSummary()])
 

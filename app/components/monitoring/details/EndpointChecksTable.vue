@@ -65,7 +65,8 @@
 
                             <p
                                 v-if="check.errorMessage"
-                                class="mt-1 w-40 whitespace-normal text-xs text-muted sm:w-64"
+                                :title="check.errorMessage"
+                                class="mt-1 line-clamp-3 w-36 whitespace-normal text-xs text-muted sm:w-64"
                             >
                                 {{ check.errorMessage }}
                             </p>
