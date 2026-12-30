@@ -12,7 +12,7 @@ export type UptimeRange = UptimeCount & { hours: number, blocks: UptimeBlock[] }
 
 export type LogSummary = {
     totals: { total: number, online: number, offline: number, averageResponseTime: number | null }
-    recent: { id: string, url: string, status: CheckStatus, statusCode: number | null, checkedAt: Date }[]
+    recent: { id: string, name: string, url: string, status: CheckStatus, statusCode: number | null, checkedAt: Date }[]
     endpoints: {
         endpointId: string
         latest: LatestCheck | null

@@ -4,6 +4,7 @@ type FilterItem = {
     url: string
     name?: string
     status: string
+    isPaused?: boolean
     responseTime?: number | null
 }
 
@@ -16,11 +17,13 @@ export function useFilters<T extends FilterItem>(data: Ref<T[] | null | undefine
         { label: 'All endpoints', value: 'all' },
         { label: 'Online', value: 'ONLINE' },
         { label: 'Offline', value: 'OFFLINE' },
-        { label: 'Pending', value: 'PENDING' }
+        { label: 'Pending', value: 'PENDING' },
+        { label: 'Paused', value: 'PAUSED' }
     ]
 
     const sortOptions = [
         { label: 'Sort by', value: 'default' },
+        { label: 'Name (A-Z)', value: 'name' },
         { label: 'URL (A-Z)', value: 'url' },
         { label: 'Fastest first', value: 'fastest' },
         { label: 'Slowest first', value: 'slowest' }
@@ -36,10 +39,16 @@ export function useFilters<T extends FilterItem>(data: Ref<T[] | null | undefine
 
             const matchesStatus =
                 selectedStatus.value === 'all' ||
-                item.status === selectedStatus.value
+                getDisplayStatus(item) === selectedStatus.value
 
             return matchesSearch && matchesStatus
         })
+
+        if (selectedSort.value === 'name') {
+            return filtered.sort((a, b) =>
+                (a.name ?? '').localeCompare(b.name ?? '')
+            )
+        }
 
         if (selectedSort.value === 'url') {
             return filtered.sort((a, b) =>

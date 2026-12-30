@@ -34,15 +34,15 @@ export const useEndpoints = () => {
     })
 
     const onlineEndpoints = computed(() => {
-        return data.value?.filter(item => item.status === 'ONLINE').length ?? 0
+        return data.value?.filter(item => getDisplayStatus(item) === 'ONLINE').length ?? 0
     })
 
     const offlineEndpoints = computed(() => {
-        return data.value?.filter(item => item.status === 'OFFLINE').length ?? 0
+        return data.value?.filter(item => getDisplayStatus(item) === 'OFFLINE').length ?? 0
     })
 
     const pendingEndpoints = computed(() => {
-        return data.value?.filter(item => item.status === 'PENDING').length ?? 0
+        return data.value?.filter(item => getDisplayStatus(item) === 'PENDING').length ?? 0
     })
 
     const pausedEndpoints = computed(() => {

@@ -1,5 +1,5 @@
 <template>
-    <div class="flex flex-1 min-h-0 flex-col gap-4">
+    <div class="flex shrink-0 grow flex-col gap-4">
         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 shrink-0">
             <StatsCard
                 title="Total Endpoints"
@@ -64,7 +64,7 @@
             </UCard>
         </div>
 
-        <div class="grid grid-cols-1 xl:grid-cols-[7fr_3fr] gap-4 flex-1 min-h-0">
+        <div class="grid grid-cols-1 xl:grid-cols-[7fr_3fr] gap-4 grow">
             <UCard class="min-w-0 h-full">
                 <CardHeader
                     title="Endpoints"
