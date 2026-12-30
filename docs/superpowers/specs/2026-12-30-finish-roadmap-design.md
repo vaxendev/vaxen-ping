@@ -109,7 +109,7 @@ Mail needs `SMTP_URL`, `MAIL_FROM` and `APP_URL`. Without all three, development
 
 **Verification.** A link is sent on registration and after an email change, and works for 24 hours. It never blocks anything. Registration succeeds when mail or Redis fails afterwards.
 
-**Account pages.** `/account` changes the username and email. `/account/security` changes the password and lists sessions. A new email or password needs the current password, with 5 tries per 5 minutes. Changing either deletes open tokens, so a link sent to the old address stops working. Changing the password ends the other sessions.
+**Account pages.** `/account` changes the username and email. `/account/security` changes the password and lists sessions. A new email or password needs the current password, with 5 tries per 5 minutes. Changing the email deletes all open tokens, so a link sent to the old address stops working. Changing the password deletes open password reset tokens and ends the other sessions.
 
 ### Admin
 
