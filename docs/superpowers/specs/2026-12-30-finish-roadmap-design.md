@@ -32,7 +32,7 @@ One migration adds:
 
 ### Queue and worker
 
-**Queues.** `api-monitor-checks` runs `scan`, `check` and `cleanup`. `api-monitor-notifications` runs `webhook` and `mail`. They use ioredis. The existing `redis` client stays for rate limits and the check lock, because it fails fast when Redis is down.
+**Queues.** `api-monitor-checks` runs `scan`, `check` and `cleanup`. `api-monitor-webhooks` runs `webhook`, 100 at once, and `api-monitor-notifications` runs `mail`, so a dead receiver never holds up a mail. Webhooks used to share the mail queue: mails that wait there during an update are still sent, and webhook jobs are dropped because the scan queues their deliveries again. The queues use ioredis. The existing `redis` client stays for rate limits and the check lock, because it fails fast when Redis is down.
 
 **Scan.** Every 5 seconds a job selects endpoints that are due in SQL: not paused, owner active, never checked or last checked at least one interval ago. It adds one `check` job per endpoint with the id `check-<endpoint id>`, so an endpoint is never queued twice. Ten checks run at once. A check job tests again that its endpoint is due, because a manual check may have run in the meantime. Check jobs have a lower priority than the scan, so a long backlog does not stop it.
 
@@ -46,11 +46,11 @@ One migration adds:
 
 **Lock.** Each check takes a Redis lock on its endpoint for the timeout plus 15 seconds and releases only its own. A manual check gives 409 when the endpoint is locked and 503 when Redis is unavailable. Check-all runs five endpoints at a time and skips locked ones.
 
-**Limits.** 30 single checks and 6 check-all requests per minute and user. Bulk requests take at most 100 ids.
+**Limits.** 30 single checks and 6 check-all requests per minute and user. Bulk requests take at most 100 ids. A user can export the logs 5 times per 5 minutes.
 
 ### Checks
 
-Checks and webhooks share one outgoing request function. It rejects private addresses, connects to the address it validated, does not follow redirects, and counts the DNS lookup in the timeout.
+Checks and webhooks share one outgoing request function. It rejects private addresses, connects to the address it validated, does not follow redirects, and counts the DNS lookup in the timeout. Names are resolved by asking the nameservers directly, so a slow one delays only its own check. IPv4 comes first, and every returned address has to be public. The hosts file is read only when no nameserver can be reached.
 
 `expectedStatus` is `2xx-3xx`, `2xx` or one exact code from 200 to 599. A mismatch gives offline with `HTTP <code>`.
 
@@ -67,9 +67,9 @@ A changed URL, method or expected status sets the endpoint back to pending. The 
 
 Nothing repeats while the state stays the same. `isSlow` is tracked only while the slow event is on, and clears below the threshold or when offline. The first check of a pending endpoint never marks it slow, so a slow endpoint is reported on its second check. An endpoint that recovers slowly sends both events. Downtime runs from the time the endpoint went offline and includes time spent paused.
 
-The endpoint update, the log row and the deliveries are saved in one transaction. Jobs are added after the commit with the delivery id as the job id. The scan adds pending deliveries older than 60 seconds again.
+The endpoint update, the log row and the deliveries are saved in one transaction. Jobs are added after the commit with the delivery id as the job id. The scan adds pending deliveries older than 60 seconds again. A user can have about 50 pending deliveries. Further ones are saved as failed with "Too many notifications are waiting" (checks that finish at the same moment can go slightly over).
 
-Each delivery is a `POST` over https with a 10 second timeout, to the URL that is saved at that moment. It gets five attempts, with waits that start at 10 seconds and double. Network errors, 408, 429 and 5xx are tried again. Other answers, redirects included, and blocked addresses fail at once. If the webhook was turned off, the delivery fails with "Webhook is turned off". A crash between sending and saving can send a message twice.
+Each delivery is a `POST` over https with a 10 second timeout, to the URL that is saved at that moment. It gets five attempts, with waits that start at 10 seconds and double. A longer `Retry-After` on a 429 replaces the wait, up to 15 minutes. Network errors, 408, 429 and 5xx are tried again. Other answers, redirects included, and blocked addresses fail at once. If the webhook was turned off, the delivery fails with "Webhook is turned off". A crash between sending and saving can send a message twice.
 
 **Formats.** Discord gets one embed with mentions off. Slack gets blocks with a text fallback. Everything else gets:
 
@@ -107,7 +107,7 @@ Mail needs `SMTP_URL`, `MAIL_FROM` and `APP_URL`. Without all three, development
 
 **Password reset.** The answer is the same for every address and does not wait for the queue. Limits are 5 per 15 minutes and IP address, and 3 per hour and email address. The address is matched without regard to case. A link works once within 30 minutes. A reset ends all sessions of the user. The token is in the URL fragment, which browsers do not send to servers.
 
-**Verification.** A link is sent on registration and after an email change, and works for 24 hours. It never blocks anything. Registration succeeds when mail or Redis fails afterwards.
+**Verification.** A link is sent on registration and after an email change, and works for 24 hours. It never blocks anything. A new link and a changed address share one limit of 3 per hour and user. Over it, the address is not changed. Registration succeeds when mail or Redis fails afterwards.
 
 **Account pages.** `/account` changes the username and email. `/account/security` changes the password and lists sessions. A new email or password needs the current password, with 5 tries per 5 minutes. Changing the email deletes all open tokens, so a link sent to the old address stops working. Changing the password deletes open password reset tokens and ends the other sessions.
 
