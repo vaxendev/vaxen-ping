@@ -82,6 +82,16 @@ test('Error texts are safe to show', () => {
     assert.equal(getDeliveryError({ error: 'Invalid URL protocol' }), 'The webhook URL must start with https://')
 })
 
+test('A refused address is described as a webhook and not as a check', () => {
+    for (const [error, message] of [
+        ['IP address is not allowed', 'Local and private addresses cannot be used'],
+        ['URL port is not allowed', 'Only ports 80 and 443 can be used'],
+        ['URL credentials are not allowed', 'URLs with a username or password cannot be used']
+    ]) {
+        assert.equal(getDeliveryError({ error }), message)
+    }
+})
+
 test('A webhook is sent as JSON over https with a time limit', async () => {
     const calls = []
     const result = await sendWebhook(url, 'TEST', null, async (...args) => {

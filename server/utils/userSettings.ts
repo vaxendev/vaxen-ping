@@ -1,9 +1,9 @@
 import type { z } from 'zod'
 import { defaultSettings, type Settings } from '#shared/utils/settings'
 import type { Prisma } from '../generated/prisma/client'
-import { getCheckErrorMessage } from './checkErrorMessage'
 import { prisma } from './prisma'
 import { getChangedUrlProblem } from './validateTargetUrl'
+import { getWebhookUrlError } from './webhookDelivery'
 
 const settingsSelect = {
     defaultInterval: true,
@@ -49,7 +49,7 @@ export function assertWebhookUrl(url: string, field: string, storedUrl?: string 
     if (problem) {
         throw createError({
             statusCode: 400,
-            statusMessage: getCheckErrorMessage(problem) ?? undefined,
+            statusMessage: getWebhookUrlError(problem),
             data: { field }
         })
     }

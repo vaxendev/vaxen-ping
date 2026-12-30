@@ -66,14 +66,18 @@ export function getDeliveryOutcome(attempt: WebhookAttempt): DeliveryOutcome {
     return statusCode === 408 || statusCode === 429 || statusCode >= 500 ? 'retry' : 'failed'
 }
 
+// The check messages also fit a webhook, except that nothing is checked
+export const getWebhookUrlError = (error: string) =>
+    getCheckErrorMessage(error)?.replace(/ be checked$/, ' be used') ?? UNREACHABLE
+
 export function getDeliveryError(attempt: WebhookAttempt): string {
     if ('statusCode' in attempt) return `The webhook answered with HTTP ${attempt.statusCode}`
 
     if (attempt.error === 'Invalid URL protocol') return 'The webhook URL must start with https://'
 
-    const message = getCheckErrorMessage(attempt.error)
+    const message = getWebhookUrlError(attempt.error)
 
-    return message === null || message === 'The check failed' ? UNREACHABLE : message
+    return message === 'The check failed' ? UNREACHABLE : message
 }
 
 // The header holds seconds or an HTTP date
