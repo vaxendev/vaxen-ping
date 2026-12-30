@@ -79,19 +79,33 @@ const items: NavigationMenuItem[] = [
     }
 ]
 
+const adminItems: NavigationMenuItem[] = [
+    {
+        label: 'Users',
+        icon: 'i-lucide-users',
+        to: '/admin/users'
+    }
+]
+
 const route = useRoute()
 
-const navigationItems = computed(() => {
-    return items.map(item => ({
-        ...item,
-        active: route.path === item.to,
-        class: route.path === item.to
-            ? 'border-l-1 border-red-500 bg-primary/10'
-            : 'border-l-1 border-transparent'
-    }))
-})
+const { isAdmin } = useAuth()
 
-const isActive = (path: string) => {
+const isCurrent = (path: string) => {
     return route.path === path || route.path.startsWith(`${path}/`)
 }
+
+const navigationItems = computed(() => {
+    return [...items, ...isAdmin.value ? adminItems : []].map((item) => {
+        const active = isCurrent(String(item.to))
+
+        return {
+            ...item,
+            active,
+            class: active
+                ? 'border-l-1 border-red-500 bg-primary/10'
+                : 'border-l-1 border-transparent'
+        }
+    })
+})
 </script>

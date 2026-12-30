@@ -17,6 +17,7 @@ const processDelivery = createDeliveryProcessor({
                     payload: true,
                     user: {
                         select: {
+                            isActive: true,
                             settings: { select: { webhookEnabled: true, webhookUrl: true } }
                         }
                     }
@@ -25,12 +26,12 @@ const processDelivery = createDeliveryProcessor({
 
             if (!delivery) return null
 
-            const { user: { settings }, payload, ...rest } = delivery
+            const { user: { isActive, settings }, payload, ...rest } = delivery
 
             return {
                 ...rest,
                 payload: payload as unknown as WebhookPayload,
-                webhookUrl: settings?.webhookEnabled ? settings.webhookUrl : null
+                webhookUrl: isActive && settings?.webhookEnabled ? settings.webhookUrl : null
             }
         },
         async claim(id, attempts) {
