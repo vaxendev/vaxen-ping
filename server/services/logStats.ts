@@ -61,6 +61,7 @@ export async function getLogSummary(userId: string, now: Date): Promise<LogSumma
                 checkedAt: true,
                 endpoint: {
                     select: {
+                        name: true,
                         url: true
                     }
                 }
@@ -90,7 +91,7 @@ export async function getLogSummary(userId: string, now: Date): Promise<LogSumma
 
     return {
         totals: totals[0]!,
-        recent: recent.map(({ endpoint, ...log }) => ({ ...log, url: endpoint.url })),
+        recent: recent.map(({ endpoint, ...log }) => ({ ...log, ...endpoint })),
         endpoints: latest.map(({ endpointId, responseTimes, ...check }) => ({
             endpointId,
             latest: check.checkedAt ? check as LatestCheck : null,

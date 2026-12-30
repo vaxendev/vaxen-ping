@@ -48,6 +48,7 @@
                     :key="endpoint.id"
                     :id="endpoint.id"
                     class="min-h-64"
+                    :name="endpoint.name"
                     :url="endpoint.url"
                     :status="endpoint.status"
                     :response-time="endpoint.responseTime"
@@ -56,6 +57,8 @@
                     :is-paused="endpoint.isPaused"
                     :uptime="byEndpoint[endpoint.id]?.uptime24h ?? { online: 0, total: 0 }"
                     :blocks="byEndpoint[endpoint.id]?.uptime24h.blocks ?? unknownBlocks"
+                    @edit="openEdit(endpoint)"
+                    @delete="openDelete(endpoint)"
                 />
             </div>
         </div>
@@ -70,6 +73,7 @@
                     name="i-lucide-refresh-cw"
                     class="size-4"
                     :class="{ 'animate-spin': status === 'pending' }"
+                    data-allow-mismatch="class"
                 />
 
                 <span>Automatically refreshing</span>
@@ -77,6 +81,16 @@
                 <span class="size-1.5 rounded-full bg-green-500" />
             </div>
         </div>
+
+        <EditEndpointModal
+            v-model:open="editOpen"
+            :endpoint-id="selectedEndpoint?.id ?? null"
+        />
+
+        <DeleteEndpointModal
+            v-model:open="deleteOpen"
+            :endpoint="selectedEndpoint"
+        />
     </div>
 </template>
 
@@ -101,6 +115,22 @@ const endpoints = computed(() => {
 })
 
 const { search, selectedStatus, selectedSort, statuses, sortOptions, filteredData: filteredEndpoints } = useFilters(endpoints)
+
+type SelectedEndpoint = { id: string, name: string, url: string }
+
+const selectedEndpoint = ref<SelectedEndpoint | null>(null)
+const editOpen = ref(false)
+const deleteOpen = ref(false)
+
+const openEdit = (endpoint: SelectedEndpoint) => {
+    selectedEndpoint.value = endpoint
+    editOpen.value = true
+}
+
+const openDelete = (endpoint: SelectedEndpoint) => {
+    selectedEndpoint.value = endpoint
+    deleteOpen.value = true
+}
 
 const { getNextCheckIn } = useCountdown()
 

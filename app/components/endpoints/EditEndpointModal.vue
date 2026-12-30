@@ -36,79 +36,13 @@
                 />
             </div>
 
-            <div v-else-if="loaded" class="flex flex-col gap-3">
-                <UFormField label="Endpoint Name" required>
-                    <UInput
-                        v-model="form.name"
-                        placeholder="e.g. Production API"
-                        class="w-full"
-                    />
-                </UFormField>
-
-                <UFormField label="Endpoint URL" required>
-                    <UInput
-                        v-model="form.url"
-                        icon="i-lucide-link"
-                        placeholder="https://api.example.com/health"
-                        type="url"
-                        class="w-full"
-                    />
-                </UFormField>
-
-                <USeparator class="my-3" />
-
-                <h2 class="text-sm font-semibold">
-                    Monitoring Settings
-                </h2>
-
-                <div class="grid grid-cols-2 gap-3">
-                    <UFormField label="HTTP Method">
-                        <USelect
-                            v-model="form.method"
-                            :items="['GET', 'HEAD']"
-                            class="w-full"
-                        />
-                    </UFormField>
-
-                    <UFormField label="Check Interval">
-                        <USelect
-                            v-model="form.interval"
-                            :items="intervals"
-                            class="w-full"
-                        />
-                    </UFormField>
-
-                    <UFormField label="Request Timeout">
-                        <USelect
-                            v-model="form.timeout"
-                            :items="timeouts"
-                            class="w-full"
-                        />
-                    </UFormField>
-                </div>
-
-                <div class="flex items-center justify-between gap-3 rounded-lg border border-default p-3">
-                    <div class="flex flex-col gap-1">
-                        <span class="text-sm font-medium">
-                            Enable Monitoring
-                        </span>
-
-                        <span class="text-xs text-muted">
-                            Enable automatic endpoint checks.
-                        </span>
-                    </div>
-
-                    <USwitch
-                        v-model="enabled"
-                        color="primary"
-                        aria-label="Enable Monitoring"
-                        :ui="{
-                            base: 'cursor-pointer data-[state=checked]:bg-red-500',
-                            thumb: 'bg-white'
-                        }"
-                    />
-                </div>
-            </div>
+            <EndpointForm
+                v-else-if="loaded"
+                :id="formId"
+                v-model="form"
+                :url-error="urlError"
+                @submit.prevent="handleUpdate"
+            />
 
             <p v-else class="py-8 text-center text-sm text-muted">
                 Failed to load endpoint details.
@@ -132,7 +66,8 @@
                     class="bg-red-500 hover:bg-red-600 text-white cursor-pointer"
                     :loading="loading"
                     :disabled="fetching || !loaded || !form.name.trim() || !form.url.trim()"
-                    @click="handleUpdate"
+                    type="submit"
+                    :form="formId"
                 />
             </div>
         </template>
@@ -140,15 +75,7 @@
 </template>
 
 <script setup lang="ts">
-interface EndpointResponse {
-    id: string
-    name: string
-    url: string
-    method: 'GET' | 'HEAD'
-    interval: number
-    timeout: number
-    isPaused: boolean
-}
+import type { EndpointFormState } from '~/types/endpoint'
 
 const open = defineModel<boolean>('open', {
     default: false
@@ -161,42 +88,25 @@ const props = defineProps<{
 const { updateEndpoint } = useEndpointActions()
 const toast = useToast()
 
-const enabled = ref(true)
 const loading = ref(false)
 const fetching = ref(false)
 const loaded = ref(false)
+const urlError = ref<string>()
+const form = ref(createEndpointForm())
+const formId = useId()
 
-const form = reactive({
-    name: '',
-    url: '',
-    method: 'GET' as 'GET' | 'HEAD',
-    interval: 60,
-    timeout: 5000
+watch(() => form.value.url, () => {
+    urlError.value = undefined
 })
-
-const intervals = [
-    { label: '30 seconds', value: 30 },
-    { label: '1 minute', value: 60 },
-    { label: '5 minutes', value: 300 },
-    { label: '30 minutes', value: 1800 }
-]
-
-const timeouts = [
-    { label: '5 seconds', value: 5000 },
-    { label: '10 seconds', value: 10000 },
-    { label: '15 seconds', value: 15000 },
-    { label: '30 seconds', value: 30000 }
-]
 
 watch(
     [open, () => props.endpointId],
     async ([isOpen, id], _, onCleanup) => {
-        loaded.value = false
+        // Keeps the content in place while the closing animation runs
+        if (!isOpen || !id) return
 
-        if (!isOpen || !id) {
-            fetching.value = false
-            return
-        }
+        loaded.value = false
+        urlError.value = undefined
 
         const controller = new AbortController()
 
@@ -205,21 +115,23 @@ watch(
         fetching.value = true
 
         try {
-            const endpoint = await $fetch<EndpointResponse>(`/api/endpoints/${id}`, {
-                signal: controller.signal
-            })
+            const { isPaused, ...endpoint } = await $fetch<Omit<EndpointFormState, 'enabled'> & { isPaused: boolean }>(
+                `/api/endpoints/${id}`,
+                { signal: controller.signal }
+            )
 
             if (controller.signal.aborted) return
 
-            Object.assign(form, {
+            form.value = {
                 name: endpoint.name,
                 url: endpoint.url,
-                method: endpoint.method === 'HEAD' ? 'HEAD' : 'GET',
+                method: endpoint.method,
                 interval: endpoint.interval,
-                timeout: endpoint.timeout
-            })
+                timeout: endpoint.timeout,
+                expectedStatus: endpoint.expectedStatus,
+                enabled: !isPaused
+            }
 
-            enabled.value = !endpoint.isPaused
             loaded.value = true
         } catch {
             if (controller.signal.aborted) return
@@ -238,26 +150,39 @@ watch(
 )
 
 const handleUpdate = async () => {
+    const { enabled, ...values } = form.value
+    const id = props.endpointId
+
     if (
-        !props.endpointId ||
+        !id ||
         !loaded.value ||
-        fetching.value ||
-        !form.name.trim() ||
-        !form.url.trim() ||
+        !values.name.trim() ||
+        !values.url.trim() ||
         loading.value
     ) return
+
+    const url = normalizeUrl(values.url)
+
+    urlError.value = getUrlProblem(url)
+
+    if (urlError.value) return
 
     loading.value = true
 
     try {
-        const success = await updateEndpoint(props.endpointId, {
-            ...form,
-            name: form.name.trim(),
-            url: form.url.trim(),
-            isPaused: !enabled.value
+        const result = await updateEndpoint(id, {
+            ...values,
+            name: values.name.trim(),
+            url,
+            isPaused: !enabled
         })
 
-        if (success) {
+        // Another endpoint may have been opened while this one was being saved
+        if (props.endpointId !== id) return
+
+        urlError.value = result.urlError
+
+        if (result.success) {
             open.value = false
         }
     } finally {

@@ -18,21 +18,27 @@
             </div>
 
             <div class="flex-1 min-w-0">
-                <p class="text-sm font-medium truncate">
-                    {{ item.url }}
+                <p class="text-sm font-medium truncate" :title="item.name">
+                    {{ item.name }}
                 </p>
 
-                <p class="text-xs text-muted">
-                    {{ new Date(item.lastCheck).toLocaleTimeString('en-GB') }}
+                <p class="text-xs text-muted truncate" :title="item.url">
+                    {{ item.url }}
                 </p>
             </div>
 
-            <span class="text-xs text-muted shrink-0">
-                {{ item.status === 'ONLINE'
-                    ? `Online (${item.statusCode})`
-                    : 'Offline'
-                }}
-            </span>
+            <div class="shrink-0 text-right text-xs text-muted">
+                <p>
+                    {{ item.status === 'ONLINE'
+                        ? `Online (${item.statusCode})`
+                        : 'Offline'
+                    }}
+                </p>
+
+                <p class="tabular-nums">
+                    {{ new Date(item.lastCheck).toLocaleTimeString('en-GB') }}
+                </p>
+            </div>
         </div>
     </div>
 </template>
@@ -40,6 +46,7 @@
 <script setup lang="ts">
 type Endpoint = {
     id: string
+    name: string
     url: string
     statusCode: number | null
     status: 'ONLINE' | 'OFFLINE' | 'PENDING'

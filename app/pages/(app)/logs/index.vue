@@ -1,5 +1,5 @@
 <template>
-    <div class="flex h-full w-full min-h-0 min-w-0 flex-col gap-6">
+    <div class="flex w-full min-w-0 shrink-0 flex-col gap-6 lg:h-full lg:min-h-0 lg:shrink">
         <div class="grid shrink-0 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
             <StatsCard
                 title="Total Checks"
@@ -61,7 +61,7 @@
                     />
                 </div>
 
-                <div class="flex flex-wrap items-center gap-3">
+                <div class="flex w-full flex-wrap items-center gap-3 sm:w-auto">
                     <UInput
                         v-model="search"
                         icon="i-lucide-search"
@@ -69,7 +69,7 @@
                         maxlength="200"
                         color="primary"
                         variant="outline"
-                        class="w-64"
+                        class="w-full sm:w-64"
                     />
 
                     <USelect
@@ -84,7 +84,7 @@
                 </div>
             </div>
 
-            <div class="min-h-0 min-w-0 flex-1 overflow-hidden">
+            <div class="flex min-h-0 min-w-0 flex-1 flex-col">
                 <DataTable
                     :data="logs"
                     mode="logs"

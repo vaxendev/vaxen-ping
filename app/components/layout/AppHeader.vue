@@ -1,5 +1,5 @@
 <template>
-    <div class="flex items-center justify-between">
+    <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
             <h1 class="text-3xl font-semibold tracking-tight">
                 {{ currentPage.title }}
@@ -12,13 +12,12 @@
 
         <div
             v-if="route.path === '/dashboard'"
-            class="flex items-center gap-3"
+            class="flex flex-wrap items-center gap-3"
         >
-            <UInput
-                icon="i-lucide-search"
-                placeholder="Search endpoints..."
+            <UDashboardSearchButton
+                label="Search"
                 size="lg"
-                class="w-64"
+                class="w-full cursor-pointer sm:w-64"
             />
 
             <UButton
@@ -34,7 +33,7 @@
             />
 
             <UButton
-                icon="i-heroicons-play-solid"
+                icon="i-lucide-play"
                 label="Check now"
                 size="lg"
                 class="bg-red-500 hover:bg-red-600 text-white cursor-pointer"
@@ -60,7 +59,7 @@
             />
 
             <UButton
-                icon="i-heroicons-play-solid"
+                icon="i-lucide-play"
                 label="Check now"
                 size="lg"
                 class="bg-red-500 hover:bg-red-600 text-white cursor-pointer"
@@ -117,6 +116,18 @@ const pages: Record<string, {
         title: 'Settings',
         description: 'Manage your application preferences.'
     },
+    '/account': {
+        title: 'My account',
+        description: 'Manage your username and email.'
+    },
+    '/account/security': {
+        title: 'Security & sessions',
+        description: 'Change your password and manage your sessions.'
+    },
+    '/admin/users': {
+        title: 'Users',
+        description: 'Manage accounts and endpoint limits.'
+    }
 }
 
 const currentPage = computed(() => {
@@ -190,9 +201,12 @@ const checkNow = async () => {
             endpointsKey.value,
             ...logKeys.value
         ])
-    } catch {
+    } catch (error) {
         toast.add({
-            title: 'Failed to check endpoints',
+            title: route.path.startsWith('/monitoring/')
+                ? 'Failed to check endpoint'
+                : 'Failed to check endpoints',
+            description: getServerMessage(error),
             color: 'error'
         })
     } finally {

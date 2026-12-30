@@ -11,12 +11,15 @@
 
         <EndpointDetailsHeader
             v-if="endpoint"
+            :name="endpoint.name"
             :url="endpoint.url"
             :status="endpoint.status"
+            :is-paused="endpoint.isPaused"
             :method="endpoint.method"
             :interval="endpoint.interval"
             :timeout="endpoint.timeout"
             :last-check="lastCheck"
+            @edit="editOpen = true"
         />
 
         <div
@@ -46,7 +49,7 @@
                 title="HTTP Status"
                 :value="latestCheck?.statusCode ?? '—'"
                 icon="i-lucide-circle-check"
-                :icon-color="endpoint.status === 'ONLINE' ? 'text-green-500' : endpoint.status === 'OFFLINE' ? 'text-red-500' : 'text-muted'"
+                :icon-color="statusColor"
             />
         </div>
 
@@ -64,6 +67,11 @@
             v-if="endpoint"
             :endpoint-id="id"
         />
+
+        <EditEndpointModal
+            v-model:open="editOpen"
+            :endpoint-id="id"
+        />
     </div>
 </template>
 
@@ -76,12 +84,23 @@ const route = useRoute()
 
 const id = computed(() => String(route.params.id))
 
+const editOpen = ref(false)
+
 const { data, refresh } = useEndpoints()
 
 const { user } = useAuth()
 
 const endpoint = computed(() => {
     return data.value?.find(item => item.id === id.value)
+})
+
+const statusColor = computed(() => {
+    const status = endpoint.value && getDisplayStatus(endpoint.value)
+
+    if (status === 'ONLINE') return 'text-green-500'
+    if (status === 'OFFLINE') return 'text-red-500'
+
+    return 'text-muted'
 })
 
 const { data: stats, refresh: refreshStats } = useFetch(

@@ -1,42 +1,44 @@
 <template>
     <UCard>
-        <div class="flex items-center gap-3">
-            <div class="flex items-center justify-center size-12 shrink-0 rounded-lg bg-elevated">
+        <div class="flex flex-wrap items-center gap-3">
+            <div class="hidden items-center justify-center size-12 shrink-0 rounded-lg bg-elevated sm:flex">
                 <UIcon
                     name="i-lucide-globe"
                     class="size-6 text-muted"
                 />
             </div>
 
-            <div class="flex-1 min-w-0">
-                <h1 class="text-xl font-semibold truncate">
-                    {{ hostname }}
+            <div class="min-w-0 grow basis-full sm:basis-0">
+                <h1 class="text-xl font-semibold truncate" :title="name">
+                    {{ name }}
                 </h1>
 
-                <NuxtLink
-                    :to="url"
+                <a
+                    :href="url"
+                    :title="url"
                     target="_blank"
-                    external
                     rel="noopener noreferrer"
-                    class="flex items-center gap-2 text-sm text-muted hover:text-primary"
+                    class="flex w-fit max-w-full items-center gap-2 text-sm text-muted hover:text-primary"
                 >
-                    {{ url }}
+                    <span class="truncate">{{ url }}</span>
 
                     <UIcon
                         name="i-lucide-external-link"
-                        class="size-3.5"
+                        class="size-3.5 shrink-0"
                     />
-                </NuxtLink>
+                </a>
             </div>
 
-            <UBadge
-                :color="status === 'ONLINE' ? 'success' : 'error'"
-                variant="soft"
-                class="capitalize gap-1"
-            >
-                <span class="size-1.5 rounded-full bg-current" />
-                {{ status }}
-            </UBadge>
+            <EndpointStatusBadge :status="getDisplayStatus(props)" />
+
+            <UButton
+                label="Edit"
+                icon="i-lucide-pencil"
+                color="neutral"
+                variant="outline"
+                class="ml-auto cursor-pointer sm:ml-0"
+                @click="emit('edit')"
+            />
         </div>
 
         <USeparator class="my-4" />
@@ -65,7 +67,9 @@
 
 <script setup lang="ts">
 const props = defineProps<{
+    name: string
     url: string
+    isPaused: boolean
     status: 'ONLINE' | 'OFFLINE' | 'PENDING'
     method: string
     interval: number
@@ -73,5 +77,7 @@ const props = defineProps<{
     lastCheck: number | null
 }>()
 
-const hostname = computed(() => new URL(props.url).hostname)
+const emit = defineEmits<{
+    edit: []
+}>()
 </script>
