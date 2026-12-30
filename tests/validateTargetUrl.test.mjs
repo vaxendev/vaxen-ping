@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { getChangedUrlProblem, getTargetUrlProblem, validateTargetUrl } from '../server/utils/validateTargetUrl.ts'
 
+const signal = AbortSignal.timeout(10_000)
 const problem = (url) => getTargetUrlProblem(new URL(url))
 
 test('Ports other than 80 and 443 are a problem', () => {
@@ -41,15 +42,15 @@ test('Public addresses and names are accepted without a DNS lookup', () => {
 })
 
 test('validateTargetUrl still refuses the same URLs at check time', async () => {
-    await assert.rejects(validateTargetUrl('http://example.com:3000'), { message: 'URL port is not allowed' })
-    await assert.rejects(validateTargetUrl('http://localhost'), { message: 'IP address is not allowed' })
-    await assert.rejects(validateTargetUrl('http://[::1]'), { message: 'IP address is not allowed' })
-    await assert.rejects(validateTargetUrl('ftp://example.com'), { message: 'Invalid URL protocol' })
-    await assert.rejects(validateTargetUrl('https://user@example.com'), { message: 'URL credentials are not allowed' })
+    await assert.rejects(validateTargetUrl('http://example.com:3000', signal), { message: 'URL port is not allowed' })
+    await assert.rejects(validateTargetUrl('http://localhost', signal), { message: 'IP address is not allowed' })
+    await assert.rejects(validateTargetUrl('http://[::1]', signal), { message: 'IP address is not allowed' })
+    await assert.rejects(validateTargetUrl('ftp://example.com', signal), { message: 'Invalid URL protocol' })
+    await assert.rejects(validateTargetUrl('https://user@example.com', signal), { message: 'URL credentials are not allowed' })
 })
 
 test('validateTargetUrl returns the resolved addresses of a public target', async () => {
-    const { target, addresses } = await validateTargetUrl('https://8.8.8.8/dns')
+    const { target, addresses } = await validateTargetUrl('https://8.8.8.8/dns', signal)
 
     assert.equal(target.href, 'https://8.8.8.8/dns')
     assert.deepEqual(addresses, [{ address: '8.8.8.8', family: 4 }])

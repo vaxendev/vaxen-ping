@@ -19,7 +19,7 @@ export async function publicFetch(
     }
 
     const signal = AbortSignal.timeout(timeoutMs)
-    const { target, addresses } = await abortable(validateTargetUrl(url), signal)
+    const { target, addresses } = await abortable(validateTargetUrl(url, signal), signal)
     const address = addresses[0]
 
     if (!address) {
