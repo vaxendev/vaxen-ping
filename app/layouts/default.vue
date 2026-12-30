@@ -35,6 +35,4 @@ const header = useTemplateRef<ComponentPublicInstance>('header')
 watch(() => route.path, () => {
     header.value?.$el.parentElement?.scrollTo(0, 0)
 }, { flush: 'post' })
-
-useMonitoringEngine()
 </script>
