@@ -9,6 +9,10 @@ import { startDnsServer } from './helpers/dnsServer.mjs'
 const signal = () => AbortSignal.timeout(10_000)
 
 const records = {
+    'silent-six.test': { A: ['93.184.215.14'], AAAA: null },
+    'silent-four.test': { A: null, AAAA: ['2606:4700::1111'] },
+    'silent-both.test': { A: null, AAAA: null },
+    'late-private.test': { A: ['93.184.215.14'], AAAA: ['fd00::1'], delayMs: { AAAA: 200 } },
     'both.test': { A: ['93.184.215.14'], AAAA: ['2606:4700::1111'] },
     'six.test': { AAAA: ['2606:4700::1111'] },
     'empty.test': {},
@@ -104,13 +108,36 @@ test('The system lookup is used only when no nameserver can be reached', async (
     }
 })
 
+test('One silent address family does not use up the time of the check', async (t) => {
+    const { address } = await startDnsServer(t, records)
+
+    for (const [name, expected] of [
+        ['silent-six.test', { address: '93.184.215.14', family: 4 }],
+        ['silent-four.test', { address: '2606:4700::1111', family: 6 }]
+    ]) {
+        const start = performance.now()
+
+        assert.deepEqual(await resolveHostname(name, AbortSignal.timeout(3000), [address]), [expected])
+        assert.ok(performance.now() - start < 1000, name)
+    }
+})
+
+test('A name without an answer for either family still times out', async (t) => {
+    const { address } = await startDnsServer(t, records)
+
+    await assert.rejects(resolveHostname('silent-both.test', AbortSignal.timeout(1500), [address]), {
+        name: 'TimeoutError'
+    })
+})
+
 test('Every resolved address has to be public', async (t) => {
     const { address } = await startDnsServer(t, records)
     const validate = name => validateTargetUrl(`https://${name}/`, signal(), (hostname, signal) =>
         resolveHostname(hostname, signal, [address]))
 
     for (const name of [
-        'private.test', 'mixed.test', 'mixed-family.test', 'mapped.test', 'public-and-mapped.test'
+        'private.test', 'mixed.test', 'mixed-family.test', 'mapped.test', 'public-and-mapped.test',
+        'late-private.test'
     ]) {
         await assert.rejects(validate(name), { message: 'IP address is not allowed' }, name)
     }

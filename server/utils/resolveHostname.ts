@@ -9,6 +9,8 @@ export interface ResolvedAddress {
 // c-ares doubles the timeout for the second try
 const DNS_TIMEOUT_MS = 2000
 const DNS_TRIES = 2
+// Some nameservers never answer for IPv6. The shortest check timeout is 1 second, so this stays well below it.
+const SECOND_FAMILY_WAIT_MS = 500
 
 const isUnreachable = (result: PromiseSettledResult<unknown>) =>
     result.status === 'rejected' && result.reason?.code === 'ECONNREFUSED'
@@ -34,8 +36,20 @@ export async function resolveHostname(
 
     signal.addEventListener('abort', cancel, { once: true })
 
-    const results = await Promise.allSettled([resolver.resolve4(hostname), resolver.resolve6(hostname)])
+    let timer: NodeJS.Timeout | undefined
 
+    const limitOtherFamily = (addresses: string[]) => {
+        if (addresses.length) timer ??= setTimeout(cancel, SECOND_FAMILY_WAIT_MS)
+
+        return addresses
+    }
+
+    const results = await Promise.allSettled([
+        resolver.resolve4(hostname).then(limitOtherFamily),
+        resolver.resolve6(hostname).then(limitOtherFamily)
+    ])
+
+    clearTimeout(timer)
     signal.removeEventListener('abort', cancel)
     signal.throwIfAborted()
 

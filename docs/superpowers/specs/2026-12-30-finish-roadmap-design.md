@@ -50,7 +50,7 @@ One migration adds:
 
 ### Checks
 
-Checks and webhooks share one outgoing request function. It rejects private addresses, connects to the address it validated, does not follow redirects, and counts the DNS lookup in the timeout. Names are resolved by asking the nameservers directly, so a slow one delays only its own check. IPv4 comes first, and every returned address has to be public. The hosts file is read only when no nameserver can be reached.
+Checks and webhooks share one outgoing request function. It rejects private addresses, connects to the address it validated, does not follow redirects, and counts the DNS lookup in the timeout. Names are resolved by asking the nameservers directly, so a slow one delays only its own check. Once IPv4 or IPv6 has answered, the other gets 500 ms more. IPv4 comes first, and every returned address has to be public. The hosts file is read only when no nameserver can be reached.
 
 `expectedStatus` is `2xx-3xx`, `2xx` or one exact code from 200 to 599. A mismatch gives offline with `HTTP <code>`.
 
