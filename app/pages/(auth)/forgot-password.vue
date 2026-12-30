@@ -1,49 +1,53 @@
 <template>
-    <UCard class="w-full max-w-md" :ui="{ body: 'p-8 sm:p-8' }">
+    <UCard class="w-full max-w-md" :ui="{ body: 'p-6 sm:p-8' }">
         <div class="flex flex-col gap-8">
             <div class="flex flex-col items-center text-center">
                 <h1 class="text-3xl font-bold">
-                    Forgot password?
+                    {{ sent ? 'Check your inbox' : 'Forgot password?' }}
                 </h1>
 
-                <p class="mt-2 text-sm text-muted">
-                    Enter your email address and we'll send you a
-                    <br /> 
-                    password reset link.
+                <p class="mt-2 text-sm text-muted" role="status">
+                    {{ sent
+                        ? 'If an account uses this address, a link is on its way.'
+                        : 'Enter your email address to get a reset link.'
+                    }}
                 </p>
             </div>
 
             <UForm
+                v-if="!sent"
                 :schema="forgotPasswordSchema"
-                class="flex flex-col gap-4"
+                :state="state"
+                class="flex flex-col gap-5"
                 @submit="onSubmit"
             >
-                <UFormField label="Email" name="Username">
+                <UFormField label="Email" name="email">
                     <UInput
-                        v-model="email"
+                        v-model="state.email"
                         type="email"
+                        autocomplete="email"
                         size="xl"
                         class="w-full"
                     />
                 </UFormField>
-    
+
                 <UButton
                     type="submit"
                     label="Send reset link"
                     size="xl"
+                    :loading="pending"
                     block
                     class="cursor-pointer bg-red-500 hover:bg-red-600 font-semibold text-white"
                 />
-    
-                <NuxtLink
-                    to="/login"
-                    class="flex items-center justify-center gap-2 text-sm text-muted hover:text-highlighted transition-colors"
-                >
-                    <UIcon name="i-lucide-arrow-left" class="size-4" />
-                    Back to sign in
-                </NuxtLink>
             </UForm>
 
+            <NuxtLink
+                to="/login"
+                class="flex items-center justify-center gap-2 text-sm text-muted hover:text-highlighted transition-colors"
+            >
+                <UIcon name="i-lucide-arrow-left" class="size-4" />
+                Back to sign in
+            </NuxtLink>
         </div>
     </UCard>
 </template>
@@ -57,10 +61,34 @@ definePageMeta({
     middleware: 'guest'
 })
 
-const email = ref('')
+const toast = useToast()
+
+const state = reactive({
+    email: ''
+})
+
+const pending = ref(false)
+const sent = ref(false)
 
 async function onSubmit(event: FormSubmitEvent<ForgotPasswordSchema>) {
-    const e = event.data
-    console.log(`Email: ${e.email}`);
+    pending.value = true
+
+    try {
+        await $fetch('/api/auth/forgot-password', {
+            method: 'POST',
+            body: event.data
+        })
+
+        sent.value = true
+    } catch (error) {
+        toast.add({
+            title: 'Could not send the link',
+            description: getRequestError(error).message,
+            color: 'error',
+            icon: 'i-lucide-circle-alert'
+        })
+    } finally {
+        pending.value = false
+    }
 }
 </script>

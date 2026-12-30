@@ -3,6 +3,8 @@ import { Prisma } from '../../generated/prisma/client'
 import { registerSchema } from '#shared/schemas/auth'
 import { limitRegisterIP } from '../../utils/authRateLimit'
 import { withPasswordLimit } from '../../utils/passwordLimiter'
+import { getEmailFilter } from '../../utils/emailFilter'
+import { queueMail } from '../../utils/mailer'
 import argon2 from 'argon2'
 
 export default defineEventHandler(async (event) => {
@@ -20,7 +22,7 @@ export default defineEventHandler(async (event) => {
             where: {
                 OR: [
                     { username },
-                    { email }
+                    { email: getEmailFilter(email) }
                 ]
             }
         })
@@ -45,6 +47,8 @@ export default defineEventHandler(async (event) => {
                 passwordHash
             }
         })
+
+        queueMail('EMAIL_VERIFICATION', user.id)
 
         setResponseStatus(event, 201)
     

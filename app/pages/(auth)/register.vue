@@ -1,5 +1,5 @@
 <template>
-    <UCard class="w-full max-w-md" :ui="{ body: 'p-8 sm:p-8' }">
+    <UCard class="w-full max-w-md" :ui="{ body: 'p-6 sm:p-8' }">
         <div class="flex flex-col gap-8">
             <div class="flex flex-col items-center">
                 <h1 class="text-3xl font-bold">
@@ -20,6 +20,7 @@
                 <UFormField label="Username" name="username">
                     <UInput
                         v-model="state.username"
+                        autocomplete="username"
                         type="text"
                         size="xl"
                         class="w-full"
@@ -29,6 +30,7 @@
                 <UFormField label="Email" name="email">
                     <UInput
                         v-model="state.email"
+                        autocomplete="email"
                         type="email"
                         size="xl"
                         class="w-full"
@@ -38,6 +40,7 @@
                 <UFormField label="Password" name="password">
                     <UInput
                         v-model="state.password"
+                        autocomplete="new-password"
                         :type="showPassword ? 'text' : 'password'"
                         size="xl"
                         class="w-full"
@@ -60,6 +63,7 @@
                 <UFormField label="Confirm Password" name="confirmPassword">
                     <UInput
                         v-model="state.confirmPassword"
+                        autocomplete="new-password"
                         :type="showConfirmPassword ? 'text' : 'password'"
                         size="xl"
                         class="w-full"
@@ -83,7 +87,7 @@
                     type="submit"
                     label="Create account"
                     size="xl"
-                    :pending="pending"
+                    :loading="pending"
                     block
                     class="cursor-pointer bg-red-500 hover:bg-red-600 font-semibold text-white"
                 />

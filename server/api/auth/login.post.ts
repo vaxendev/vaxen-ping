@@ -64,22 +64,36 @@ export default defineEventHandler(async (event) => {
 
         const deviceInfo = getDeviceInfo(event)
 
-        await prisma.session.create({
-            data: {
-                userId: user.id,
-                tokenHash,
-                expiresAt,
-                ...deviceInfo
-            }
-        })
+        const lastLoginAt = new Date()
 
-        const updatedUser = await prisma.user.update({
-            where: {
-                id: user.id
-            },
-            data: {
-                lastLoginAt: new Date()
+        await prisma.$transaction(async (tx) => {
+            // Waits for a running password reset or change, whose new hash then ends this login
+            const { count } = await tx.user.updateMany({
+                where: {
+                    id: user.id,
+                    passwordHash: user.passwordHash,
+                    isActive: true
+                },
+                data: {
+                    lastLoginAt
+                }
+            })
+
+            if (!count) {
+                throw createError({
+                    statusCode: 401,
+                    statusMessage: 'Invalid username or password'
+                })
             }
+
+            await tx.session.create({
+                data: {
+                    userId: user.id,
+                    tokenHash,
+                    expiresAt,
+                    ...deviceInfo
+                }
+            })
         })
 
         setCookie(event, 'session', token, {
@@ -100,7 +114,7 @@ export default defineEventHandler(async (event) => {
                 isActive: user.isActive,
                 endpointLimit: user.endpointLimit,
                 emailVerifiedAt: user.emailVerifiedAt,
-                lastLoginAt: updatedUser.lastLoginAt,
+                lastLoginAt,
                 createdAt: user.createdAt
             }
         }

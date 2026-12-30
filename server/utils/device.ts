@@ -1,9 +1,11 @@
 import Bowser from 'bowser'
 import type { H3Event } from 'h3'
+import { getClientIP } from './authRateLimit'
 
 export function getDeviceInfo(event: H3Event) {
     const userAgent = getHeader(event, 'user-agent') || ''
-    const ipAddress = getRequestIP(event) || null
+    const clientIP = getClientIP(event)
+    const ipAddress = clientIP === 'local-dev' ? null : clientIP
 
     const parser = userAgent
         ? Bowser.getParser(userAgent)

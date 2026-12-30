@@ -66,6 +66,25 @@ export const useAuth = () => {
         }
     }
 
+    const clearSession = () => {
+        user.value = null
+        session.value = null
+        initialized.value = true
+
+        clearNuxtData()
+    }
+
+    const redirectIfSignedOut = async (error: unknown) => {
+        if (getRequestError(error).statusCode !== 401) return false
+
+        if (user.value) {
+            clearSession()
+            await navigateTo('/login')
+        }
+
+        return true
+    }
+
     const logout = async () => {
         pending.value = true
 
@@ -74,11 +93,7 @@ export const useAuth = () => {
                 method: 'POST'
             })
 
-            user.value = null
-            session.value = null
-            initialized.value = true
-
-            clearNuxtData()
+            clearSession()
         } finally {
             pending.value = false
         }
@@ -94,6 +109,8 @@ export const useAuth = () => {
         fetchSession,
         login,
         register,
+        clearSession,
+        redirectIfSignedOut,
         logout
     }
 }
