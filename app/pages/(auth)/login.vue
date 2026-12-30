@@ -28,26 +28,12 @@
                 </UFormField>
 
                 <UFormField label="Password" name="password">
-                    <UInput
+                    <PasswordInput
                         v-model="state.password"
                         autocomplete="current-password"
-                        :type="showPassword ? 'text' : 'password'"
                         size="xl"
                         class="w-full"
-                    >
-                        <template #trailing>
-                            <UButton
-                                type="button"
-                                :aria-label="showPassword ? 'Hide password' : 'Show password'"
-                                :icon="showPassword ? 'i-lucide-eye-off' : 'i-lucide-eye'"
-                                color="neutral"
-                                variant="ghost"
-                                size="sm"
-                                class="cursor-pointer"
-                                @click="showPassword = !showPassword"
-                            />
-                        </template>
-                    </UInput>
+                    />
                 </UFormField>
 
                 <div class="flex items-center justify-between">
@@ -100,8 +86,6 @@ useHead({ title: 'Sign in' })
 const { login, pending, isAuthenticated } = useAuth()
 
 const toast = useToast()
-
-const showPassword = ref(false)
 
 const state = reactive({
     username: '',

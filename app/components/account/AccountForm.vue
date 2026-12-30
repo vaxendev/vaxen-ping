@@ -32,9 +32,9 @@
                 name="currentPassword"
                 help="Needed to change your email address."
             >
-                <UInput
+                <PasswordInput
                     v-model="state.currentPassword"
-                    type="password"
+                    label="current password"
                     autocomplete="current-password"
                     size="lg"
                     class="w-full max-w-md"
