@@ -76,7 +76,7 @@ defineProps<{
 }>()
 
 // Built once from the starting values, so that a custom value can be picked again
-const intervals = withCurrentOption(intervalOptions, form.value.interval, formatInterval)
+const intervals = withCurrentOption(intervalOptions, form.value.interval, formatDuration)
 const timeouts = withCurrentOption(timeoutOptions, form.value.timeout, formatTimeout)
 const expectedStatuses = withCurrentOption(expectedStatusOptions, form.value.expectedStatus, String)
 </script>
