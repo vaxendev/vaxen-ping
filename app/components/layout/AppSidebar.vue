@@ -1,5 +1,6 @@
 <template>
     <UDashboardSidebar
+        v-model:open="open"
         class="w-[240px] min-w-[240px] max-w-[240px] shrink-0"
         :collapsible="false"
         :resizable="false"
@@ -36,7 +37,7 @@
 
         <template #footer>
             <div class="flex w-full flex-col gap-3">
-                <UserMenu />
+                <UserMenu @navigate="close" />
 
                 <span class="text-xs text-muted">
                     API Monitor v0.1.0
@@ -50,7 +51,12 @@
 import type { NavigationMenuItem } from '@nuxt/ui';
 import UserMenu from '~/components/layout/UserMenu.vue'
 
-const { data } = useEndpoints()
+const open = ref(false)
+
+// The sidebar itself only closes when the route changes, not on a link to the current page
+const close = () => {
+    open.value = false
+}
 
 const items: NavigationMenuItem[] = [
     {
@@ -103,6 +109,7 @@ const navigationItems = computed(() => {
         return {
             ...item,
             active,
+            onSelect: close,
             class: active
                 ? 'border-l-1 border-red-500 bg-primary/10'
                 : 'border-l-1 border-transparent'

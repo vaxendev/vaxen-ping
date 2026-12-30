@@ -40,7 +40,7 @@
                 title="Success Rate"
                 :value="successRate"
                 icon="i-lucide-percent"
-                icon-color="text-green-500"
+                :icon-color="getUptimeColor(counts)"
             />
         </div>
 
@@ -84,7 +84,6 @@
                         placeholder="Search endpoints..."
                         aria-label="Search logs by endpoint"
                         maxlength="200"
-                        color="primary"
                         variant="outline"
                         class="w-full sm:w-64"
                     />
