@@ -101,19 +101,26 @@ watch(open, async (isOpen, _, onCleanup) => {
     ready.value = false
 
     const controller = new AbortController()
+    // ofetch ignores its timeout option next to a signal
+    const timer = setTimeout(() => controller.abort(), 5000)
+    let superseded = false
 
-    onCleanup(() => controller.abort())
+    onCleanup(() => {
+        superseded = true
+        controller.abort()
+    })
 
     const settings = await $fetch<Settings>('/api/settings', {
-        signal: controller.signal,
-        timeout: 5000
+        signal: controller.signal
     }).catch(async (error) => {
         await redirectIfSignedOut(error)
 
         return defaultSettings
     })
 
-    if (controller.signal.aborted) return
+    clearTimeout(timer)
+
+    if (superseded) return
 
     form.value = createEndpointForm({
         interval: settings.defaultInterval,

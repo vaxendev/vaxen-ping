@@ -46,6 +46,8 @@
                     to="/api/logs/export"
                     external
                     download
+                    :loading="exporting"
+                    @click.prevent="exportLogs"
                     class="w-36 shrink-0 cursor-pointer justify-center py-2.5"
                 />
             </div>
@@ -118,8 +120,33 @@ const toast = useToast()
 
 const confirming = ref(false)
 const clearing = ref(false)
+const exporting = ref(false)
 
 const retentionOptions = retentionDays.map(value => ({ label: `${value} days`, value: value as number }))
+
+// The browser would save the error answer of an expired session as a file
+async function exportLogs() {
+    if (exporting.value) return
+
+    exporting.value = true
+
+    try {
+        await $fetch('/api/auth/session')
+
+        Object.assign(document.createElement('a'), { href: '/api/logs/export', download: '' }).click()
+    } catch (error) {
+        if (await redirectIfSignedOut(error)) return
+
+        toast.add({
+            title: 'Could not export the logs',
+            description: getRequestError(error).message,
+            color: 'error',
+            icon: 'i-lucide-circle-alert'
+        })
+    } finally {
+        exporting.value = false
+    }
+}
 
 async function clearLogs() {
     if (clearing.value) return

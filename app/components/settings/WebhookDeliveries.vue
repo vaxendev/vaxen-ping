@@ -5,7 +5,7 @@
         </h3>
 
         <div
-            v-if="error"
+            v-if="error && !data"
             class="mt-2 flex flex-wrap items-center justify-between gap-3 text-sm"
             role="alert"
         >
@@ -69,6 +69,8 @@
 </template>
 
 <script setup lang="ts">
+import type { FetchResult } from '#app'
+
 const events = {
     ENDPOINT_OFFLINE: 'Offline',
     ENDPOINT_RECOVERED: 'Recovered',
@@ -83,10 +85,22 @@ const statuses = {
 
 const { user, redirectIfSignedOut } = useAuth()
 
+// useFetch falls back to default() on an error, so this keeps the list after a failed poll
+const lastResponse = shallowRef<FetchResult<'/api/settings/webhook/deliveries', 'get'>>()
+
 const { data, status, error, refresh } = useFetch('/api/settings/webhook/deliveries', {
     key: computed(() => `webhook-deliveries:${user.value?.id ?? 'guest'}`),
-    cache: 'no-store'
+    cache: 'no-store',
+    transform: (response) => {
+        lastResponse.value = response
+
+        return response
+    },
+    default: () => lastResponse.value
 })
+
+// Server-rendered data arrives without a transform call in the browser
+lastResponse.value ??= data.value
 
 watch(error, error => error && redirectIfSignedOut(error))
 

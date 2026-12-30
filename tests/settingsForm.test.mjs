@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { getChangedSettings, getSettingsErrors } from '../app/utils/settingsForm.ts'
+import { getChangedSettings, getRemainingEdits, getSettingsErrors, resetValues, setEdit } from '../app/utils/settingsForm.ts'
 import { defaultSettings } from '../shared/utils/settings.ts'
 
 const saved = { ...defaultSettings }
@@ -56,4 +56,33 @@ test('an invalid threshold gives a readable message', () => {
             { slowThresholdMs: 'Enter a whole number from 1 to 30000' }
         )
     }
+})
+
+test('a value set back to the saved one is no longer an edit', () => {
+    const edits = setEdit({ slowThresholdMs: 2000 }, saved, 'slowThresholdMs', 1000, false)
+
+    assert.deepEqual(edits, {})
+})
+
+test('a value set back to the old one during a save is kept', () => {
+    const submitted = { slowThresholdMs: 2000 }
+    const edits = setEdit(submitted, saved, 'slowThresholdMs', 1000, true)
+
+    assert.deepEqual(getRemainingEdits(edits, submitted, { ...saved, ...submitted }), { slowThresholdMs: 1000 })
+})
+
+test('saved edits are dropped and later ones stay', () => {
+    const submitted = { webhookUrl: ' https://a.b ', slowThresholdMs: 2000 }
+    const edits = { ...submitted, slowThresholdMs: 3000, notifySlow: false }
+
+    assert.deepEqual(
+        getRemainingEdits(edits, submitted, { ...saved, webhookUrl: 'https://a.b', slowThresholdMs: 2000 }),
+        { slowThresholdMs: 3000 }
+    )
+})
+
+test('a reset keeps the webhook address and its switch', () => {
+    const form = { ...saved, webhookEnabled: true, webhookUrl: 'https://a.b', defaultInterval: 300, notifyOffline: false }
+
+    assert.deepEqual({ ...form, ...resetValues }, { ...saved, webhookEnabled: true, webhookUrl: 'https://a.b' })
 })

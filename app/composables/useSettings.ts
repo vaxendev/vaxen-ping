@@ -18,9 +18,7 @@ export const useSettings = () => {
     const settingKeys = Object.keys(defaultSettings) as (keyof Settings)[]
 
     const setField = (key: keyof Settings, value: unknown) => {
-        const { [key]: _, ...others } = edits.value
-
-        edits.value = value === savedSettings.value[key] ? others : { ...others, [key]: value }
+        edits.value = setEdit(edits.value, savedSettings.value, key, value, saving.value)
     }
 
     const form = reactive(Object.fromEntries(settingKeys.map(key => [key, computed({
@@ -66,9 +64,7 @@ export const useSettings = () => {
                 body: changes.value
             })
 
-            edits.value = Object.fromEntries(
-                Object.entries(edits.value).filter(([key, value]) => value !== submitted[key as keyof Settings])
-            )
+            edits.value = getRemainingEdits(edits.value, submitted, savedSettings.value)
 
             toast.add({
                 title: 'Settings saved',
@@ -103,7 +99,7 @@ export const useSettings = () => {
     }
 
     const resetDefaults = () => {
-        Object.assign(form, defaultSettings)
+        Object.assign(form, resetValues)
     }
 
     return {
