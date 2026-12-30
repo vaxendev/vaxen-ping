@@ -34,101 +34,12 @@
         </template>
 
         <template #body>
-            <div class="flex flex-col gap-3">
-                <UFormField
-                    label="Endpoint Name"
-                    name="name"
-                    required
-                >
-                    <UInput
-                        v-model="form.name"
-                        placeholder="e.g. Production API"
-                        class="w-full"
-                        size="md"
-                    />
-                </UFormField>
-
-                <UFormField
-                    label="Endpoint URL"
-                    name="url"
-                    :error="urlError"
-                    required
-                >
-                    <UInput
-                        v-model="form.url"
-                        icon="i-lucide-link"
-                        placeholder="https://api.example.com/health"
-                        type="url"
-                        class="w-full"
-                        size="md"
-                    />
-                </UFormField>
-            </div>
-
-            <USeparator class="my-3 mt-5" />
-
-            <div class="flex flex-col gap-3">
-                <h2 class="text-sm font-semibold text-default">
-                    Monitoring Settings
-                </h2>
-
-                <div class="grid grid-cols-2 gap-3">
-                    <UFormField label="HTTP METHOD" name="method">
-                        <USelect
-                            v-model="form.method"
-                            :items="['GET', 'HEAD']"
-                            class="w-full"
-                        />
-                    </UFormField>
-
-                    <UFormField label="Check Interval" name="interval">
-                        <USelect
-                            v-model="form.interval"
-                            :items="intervals"
-                            class="w-full"
-                        />
-                    </UFormField>
-
-                    <UFormField label="Request Timeout" name="timeout">
-                        <USelect
-                            v-model="form.timeout"
-                            :items="timeouts"
-                            class="w-full"
-                        />
-                    </UFormField>
-
-                    <UFormField label="Expected Status" name="expectedStatus">
-                        <USelect
-                            :items="['2xx', '200', '201', '204']"
-                            default-value="2xx"
-                            class="w-full"
-                        />
-                    </UFormField>
-                </div>
-
-                <div class="flex items-center justify-between gap-3 rounded-lg border border-default p-3">
-                    <div class="flex flex-col gap-1">
-                        <span class="text-sm font-medium text-default">
-                            Enable Monitoring
-                        </span>
-
-                        <span class="text-xs text-muted">
-                            Start monitoring after creation.
-                        </span>
-                    </div>
-
-                    <USwitch
-                        v-model="enabled"
-                        size="md"
-                        color="primary"
-                        aria-label="Enable Monitoring"
-                        :ui="{
-                            base: 'cursor-pointer data-[state=checked]:bg-red-500',
-                            thumb:'bg-white'
-                        }"
-                    />
-                </div>
-            </div>
+            <EndpointForm
+                :id="formId"
+                v-model="form"
+                :url-error="urlError"
+                @submit.prevent="handleAdd"
+            />
         </template>
 
         <template #footer>
@@ -147,7 +58,8 @@
                     class="bg-red-500 hover:bg-red-600 text-white cursor-pointer gap-1.5"
                     :loading="loading"
                     :disabled="!form.name.trim() || !form.url.trim() || !canAdd"
-                    @click="handleAdd"
+                    type="submit"
+                    :form="formId"
                 />
             </div>
         </template>
@@ -156,80 +68,42 @@
 
 <script setup lang="ts">
 const open = ref(false)
-const enabled = ref(true)
 const loading = ref(false)
 const urlError = ref<string>()
+const form = ref(createEndpointForm())
+const formId = useId()
 
 const { addEndpoint } = useEndpointActions()
 
 const { isLimitReached, canAdd } = useEndpoints()
 
-const form = reactive({
-    name: '',
-    url: '',
-    method: 'GET' as 'GET' | 'HEAD',
-    interval: 60,
-    timeout: 5000
-})
-
-watch(() => form.url, () => {
+watch(() => form.value.url, () => {
     urlError.value = undefined
 })
 
-const intervals = [
-    { label: '30 seconds', value: 30 },
-    { label: '1 minute', value: 60 },
-    { label: '5 minutes', value: 300 },
-    { label: '30 minutes', value: 1800 }
-]
-
-const timeouts = [
-    { label: '5 seconds', value: 5000 },
-    { label: '10 seconds', value: 10000 },
-    { label: '15 seconds', value: 15000 },
-    { label: '30 seconds', value: 30000 }
-]
-
 const handleAdd = async () => {
-    if (!form.name.trim() || !form.url.trim() || loading.value || !canAdd.value) return
+    const { enabled, ...values } = form.value
+
+    if (!values.name.trim() || !values.url.trim() || loading.value || !canAdd.value) return
 
     loading.value = true
 
     try {
         const result = await addEndpoint({
-            ...form,
-            name: form.name.trim(),
-            url: normalizeUrl(form.url),
-            isPaused: !enabled.value
+            ...values,
+            name: values.name.trim(),
+            url: normalizeUrl(values.url),
+            isPaused: !enabled
         })
 
         urlError.value = result.urlError
 
         if (result.success) {
             open.value = false
-
-            Object.assign(form, {
-                name: '',
-                url: '',
-                method: 'GET',
-                interval: 60,
-                timeout: 5000
-            })
-
-            enabled.value = true
+            form.value = createEndpointForm()
         }
     } finally {
         loading.value = false
     }
-}
-
-const normalizeUrl = (url: string) => {
-    const value = url.trim()
-
-    if (/^[a-z][a-z\d+.-]*:\/\//i.test(value)) {
-        return value
-    }
-
-    return `https://${value}`
 }
 </script>

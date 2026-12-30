@@ -1,3 +1,20 @@
+import type { DropdownMenuItem } from '@nuxt/ui'
+import type { EndpointFormState } from '~/types/endpoint'
+
+type EndpointInput = Omit<EndpointFormState, 'enabled'> & { isPaused: boolean }
+
+type ServerError = {
+    data?: { statusMessage?: string, data?: { field?: string } }
+}
+
+export const getServerMessage = (error: unknown) =>
+    (error as ServerError | undefined)?.data?.statusMessage || 'Something went wrong'
+
+const getUrlError = (error: unknown) =>
+    (error as ServerError).data?.data?.field === 'url' ? getServerMessage(error) : undefined
+
+const countEndpoints = (count: number) => `${count} ${count === 1 ? 'endpoint' : 'endpoints'}`
+
 export const useEndpointActions = () => {
     const toast = useToast()
     const { user } = useAuth()
@@ -26,9 +43,10 @@ export const useEndpointActions = () => {
                     : 'Monitoring paused',
                 color: 'success'
             })
-        } catch {
+        } catch (error) {
             toast.add({
                 title: 'Failed to update endpoint',
+                description: getServerMessage(error),
                 color: 'error'
             })
         }
@@ -49,9 +67,10 @@ export const useEndpointActions = () => {
                 title: 'Endpoint check completed',
                 color: 'success'
             })
-        } catch {
+        } catch (error) {
             toast.add({
                 title: 'Failed to check endpoint',
+                description: getServerMessage(error),
                 color: 'error'
             })
         }
@@ -74,9 +93,10 @@ export const useEndpointActions = () => {
             })
 
             return true
-        } catch {
+        } catch (error) {
             toast.add({
                 title: 'Failed to delete endpoint',
+                description: getServerMessage(error),
                 color: 'error'
             })
 
@@ -84,14 +104,7 @@ export const useEndpointActions = () => {
         }
     }
 
-    const addEndpoint = async (body: {
-        name: string
-        url: string
-        method: 'GET' | 'HEAD'
-        interval: number
-        timeout: number
-        isPaused: boolean
-    }) => {
+    const addEndpoint = async (body: EndpointInput): Promise<{ success: boolean, urlError?: string }> => {
         try {
             await $fetch('/api/endpoints', {
                 method: 'POST',
@@ -107,17 +120,13 @@ export const useEndpointActions = () => {
 
             return { success: true }
         } catch (error) {
-            const err = error as {
-                data?: { statusMessage?: string, data?: { field?: string } }
-            }
+            const urlError = getUrlError(error)
 
-            if (err.data?.data?.field === 'url') {
-                return { success: false, urlError: err.data.statusMessage }
-            }
+            if (urlError) return { success: false, urlError }
 
             toast.add({
                 title: 'Failed to add endpoint',
-                description: err.data?.statusMessage || 'Something went wrong',
+                description: getServerMessage(error),
                 color: 'error'
             })
 
@@ -125,78 +134,10 @@ export const useEndpointActions = () => {
         }
     }
 
-    const bulkUpdateEndpoints = async (ids: string[], isPaused: boolean) => {
-        try {
-            const result = await $fetch('/api/endpoints/bulk', {
-                method: 'PATCH',
-                body: {
-                    ids,
-                    isPaused
-                }
-            })
-
-            await refreshNuxtData([
-                endpointsKey.value,
-                ...getLogDataKeys()
-            ])
-
-            toast.add({
-                title: `${result.count} endpoints ${isPaused ? 'paused' : 'resumed'}`,
-                color: 'success'
-            })
-
-            return true
-        } catch {
-            toast.add({
-                title: 'Failed to update endpoints',
-                color: 'error'
-            })
-
-            return false
-        }
-    }
-
-    const bulkDeleteEndpoints = async (ids: string[]) => {
-        try {
-            const result = await $fetch('/api/endpoints/bulk', {
-                method: 'DELETE',
-                body: {
-                    ids
-                }
-            })
-
-            await refreshNuxtData([
-                endpointsKey.value,
-                ...getLogDataKeys()
-            ])
-
-            toast.add({
-                title: `${result.count} endpoints deleted successfully`,
-                color: 'success'
-            })
-
-            return true
-        } catch {
-            toast.add({
-                title: 'Failed to delete endpoints',
-                color: 'error'
-            })
-
-            return false
-        }
-    }
-
     const updateEndpoint = async (
         id: string,
-        body: Partial<{
-            name: string
-            url: string
-            method: 'GET' | 'HEAD'
-            interval: number
-            timeout: number
-            isPaused: boolean
-        }>
-    ) => {
+        body: Partial<EndpointInput>
+    ): Promise<{ success: boolean, urlError?: string }> => {
         try {
             await $fetch(`/api/endpoints/${id}`, {
                 method: 'PATCH',
@@ -213,21 +154,114 @@ export const useEndpointActions = () => {
                 color: 'success'
             })
 
-            return true
+            return { success: true }
         } catch (error) {
-            const err = error as {
-                data?: { statusMessage?: string }
-            }
+            const urlError = getUrlError(error)
+
+            if (urlError) return { success: false, urlError }
 
             toast.add({
                 title: 'Failed to update endpoint',
-                description: err.data?.statusMessage || 'Something went wrong',
+                description: getServerMessage(error),
                 color: 'error'
             })
 
-            return false
+            return { success: false }
         }
     }
 
-    return { togglePause, checkNow, deleteEndpoint, addEndpoint, bulkUpdateEndpoints, bulkDeleteEndpoints, updateEndpoint }
+    const runBulk = async (
+        ids: string[],
+        done: string,
+        send: (ids: string[]) => Promise<{ count: number }>
+    ) => {
+        const { count, failedIds, error } = await sendInChunks(ids, send)
+
+        await refreshNuxtData([
+            endpointsKey.value,
+            ...getLogDataKeys()
+        ])
+
+        if (count || !failedIds.length) {
+            toast.add({
+                title: `${countEndpoints(count)} ${done}`,
+                color: 'success'
+            })
+        }
+
+        if (failedIds.length) {
+            toast.add({
+                title: `${countEndpoints(failedIds.length)} could not be ${done}`,
+                description: getServerMessage(error),
+                color: 'error'
+            })
+        }
+
+        return failedIds
+    }
+
+    const bulkUpdateEndpoints = (ids: string[], isPaused: boolean) =>
+        runBulk(ids, isPaused ? 'paused' : 'resumed', part =>
+            $fetch('/api/endpoints/bulk', {
+                method: 'PATCH',
+                body: { ids: part, isPaused }
+            })
+        )
+
+    const bulkDeleteEndpoints = (ids: string[]) =>
+        runBulk(ids, 'deleted', part =>
+            $fetch('/api/endpoints/bulk', {
+                method: 'DELETE',
+                body: { ids: part }
+            })
+        )
+
+    const getMenuItems = (
+        endpoint: { id: string, isPaused?: boolean },
+        { onEdit, onDelete }: { onEdit: () => void, onDelete: () => void }
+    ): DropdownMenuItem[][] => [
+        [
+            {
+                label: 'Check now',
+                icon: 'i-lucide-play',
+                disabled: endpoint.isPaused,
+                onSelect: () => checkNow(endpoint.id)
+            },
+            {
+                label: 'View details',
+                icon: 'i-lucide-eye',
+                to: `/monitoring/${endpoint.id}`
+            }
+        ],
+        [
+            {
+                label: 'Edit',
+                icon: 'i-lucide-pencil',
+                onSelect: onEdit
+            },
+            {
+                label: endpoint.isPaused ? 'Resume' : 'Pause',
+                icon: endpoint.isPaused ? 'i-lucide-circle-play' : 'i-lucide-pause',
+                onSelect: () => togglePause(endpoint.id, endpoint.isPaused ?? false)
+            }
+        ],
+        [
+            {
+                label: 'Delete',
+                icon: 'i-lucide-trash-2',
+                color: 'error',
+                onSelect: onDelete
+            }
+        ]
+    ]
+
+    return {
+        checkNow,
+        deleteEndpoint,
+        addEndpoint,
+        updateEndpoint,
+        bulkUpdateEndpoints,
+        bulkDeleteEndpoints,
+        getMenuItems
+    }
 }

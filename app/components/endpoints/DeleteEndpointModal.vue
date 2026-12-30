@@ -32,9 +32,15 @@
                         class="size-5 shrink-0 text-muted"
                     />
 
-                    <span class="text-sm truncate">
-                        {{ endpoint?.url }}
-                    </span>
+                    <div class="min-w-0">
+                        <p class="truncate text-sm font-medium">
+                            {{ endpoint?.name }}
+                        </p>
+
+                        <p class="truncate text-xs text-muted">
+                            {{ endpoint?.url }}
+                        </p>
+                    </div>
                 </div>
             </div>
         </template>
@@ -73,6 +79,7 @@ const open = defineModel<boolean>('open', {
 const props = defineProps<{
     endpoint: {
         id: string
+        name: string
         url: string
     } | null
 }>()

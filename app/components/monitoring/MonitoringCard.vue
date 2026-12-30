@@ -9,31 +9,33 @@
             </div>
 
             <div class="flex-1 min-w-0">
-                <h3 class="text-sm font-semibold truncate">
-                    {{ hostname }}
+                <h3 class="text-sm font-semibold truncate" :title="name">
+                    {{ name }}
                 </h3>
 
-                <p class="text-xs text-muted truncate">
+                <p class="text-xs text-muted truncate" :title="url">
                     {{ url }}
                 </p>
             </div>
 
-            <UBadge
-                :color="statusColor"
-                variant="soft"
-                class="gap-1"
-            >
-                <span class="size-1.5 rounded-full bg-current" />
-                {{ statusLabel }}
-            </UBadge>
+            <EndpointStatusBadge :status="displayStatus" />
 
-            <UButton
-                icon="i-lucide-ellipsis-vertical"
-                color="neutral"
-                variant="ghost"
-                aria-label="Endpoint actions"
-                class="cursor-pointer"
-            />
+            <UDropdownMenu
+                :items="getMenuItems(props, {
+                    onEdit: () => emit('edit'),
+                    onDelete: () => emit('delete')
+                })"
+                :content="{ align: 'end' }"
+                :ui="{ content: 'w-44' }"
+            >
+                <UButton
+                    icon="i-lucide-ellipsis-vertical"
+                    color="neutral"
+                    variant="ghost"
+                    aria-label="Endpoint actions"
+                    class="cursor-pointer"
+                />
+            </UDropdownMenu>
         </div>
 
         <USeparator />
@@ -58,7 +60,7 @@
 
                 <div v-else class="flex h-full items-center justify-center">
                     <span class="text-xs text-muted">
-                        {{ status === 'PENDING' ? 'Waiting for check' : 'No response' }}
+                        {{ emptyChartLabel }}
                     </span>
                 </div>
             </div>
@@ -77,7 +79,7 @@
             <div class="flex items-center gap-2 text-xs text-muted">
                 <UIcon name="i-lucide-clock" class="size-4" />
 
-                <span>
+                <span data-allow-mismatch="text">
                     {{ countdownLabel }}
                 </span>
             </div>
@@ -100,6 +102,7 @@ import ResponseTimeSparkline from './ResponseTimeSparkline.vue'
 
 const props = defineProps<{
     id: string
+    name: string
     url: string
     status: 'ONLINE' | 'OFFLINE' | 'PENDING'
     responseTime: number | null
@@ -110,22 +113,20 @@ const props = defineProps<{
     blocks: ('online' | 'offline' | 'unknown')[]
 }>()
 
-const hostname = computed(() => {
-    return new URL(props.url).hostname
-})
+const emit = defineEmits<{
+    edit: []
+    delete: []
+}>()
 
-const statusColor = computed(() => {
-    if (props.status === 'ONLINE') return 'success'
-    if (props.status === 'OFFLINE') return 'error'
+const { getMenuItems } = useEndpointActions()
 
-    return 'warning'
-})
+const displayStatus = computed(() => getDisplayStatus(props))
 
-const statusLabel = computed(() => {
-    if (props.status === 'ONLINE') return 'Online'
-    if (props.status === 'OFFLINE') return 'Offline'
+const emptyChartLabel = computed(() => {
+    if (displayStatus.value === 'PAUSED') return 'Not checked while paused'
+    if (displayStatus.value === 'PENDING') return 'Waiting for check'
 
-    return 'Pending'
+    return 'No response'
 })
 
 const countdownLabel = computed(() => {

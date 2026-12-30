@@ -1,7 +1,7 @@
 <template>
     <div
         v-if="selectedCount > 0 && selectable && mode === 'endpoints'"
-        class="flex items-center justify-between gap-3 mb-3"
+        class="flex flex-wrap items-center justify-between gap-3 mb-3"
     >
         <span class="text-sm font-medium text-muted">
             {{ selectedCount }} selected
@@ -54,8 +54,8 @@
         v-model:row-selection="rowSelection"
         :data="data"
         :columns="tableColumns"
-        :sticky="mode === 'logs'"
-        :class="mode === 'logs' ? 'h-full overflow-auto' : ''"
+        :sticky="selectable || mode === 'logs'"
+        class="min-h-0 flex-1"
         :get-row-id="(row: MonitorRecord) => row.id"
         :ui="{
             thead: 'bg-elevated',
@@ -64,48 +64,46 @@
             separator: 'bg-(--ui-border)'
         }"
     >
-        <template #url-cell="{ row }">
-            <NuxtLink
-                :to="row.original.url"
-                target="_blank"
-                rel="noopener noreferrer"
-                external
-                class="flex items-center gap-3 hover:text-primary transition-colors"
-            >
-                <UIcon
-                    name="i-lucide-external-link"
-                    class="size-4 text-muted"
-                />
+        <template #name-cell="{ row }">
+            <div class="max-w-44 sm:max-w-xs 2xl:max-w-sm">
+                <NuxtLink
+                    v-if="mode === 'endpoints'"
+                    :to="`/monitoring/${row.original.id}`"
+                    :title="row.original.name"
+                    class="block truncate font-medium text-highlighted transition-colors hover:text-primary"
+                >
+                    {{ row.original.name }}
+                </NuxtLink>
 
-                <span class="font-medium">
+                <p
+                    v-else
+                    :title="row.original.name"
+                    class="truncate font-medium text-highlighted"
+                >
+                    {{ row.original.name }}
+                </p>
+
+                <a
+                    :href="row.original.url"
+                    :title="row.original.url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="block truncate text-xs text-muted transition-colors hover:text-primary"
+                >
                     {{ row.original.url }}
-                </span>
-            </NuxtLink>
+                </a>
+            </div>
         </template>
 
         <template #status-cell="{ row }">
-            <UBadge
-                :color="row.original.isPaused
-                    ? 'neutral'
-                    : row.original.status === 'ONLINE'
-                        ? 'success'
-                        : row.original.status === 'OFFLINE'
-                            ? 'error'
-                            : 'warning'"
-                variant="soft"
-                class="gap-1"
-            >
-                <span class="size-1.5 rounded-full bg-current" />
+            <EndpointStatusBadge :status="getDisplayStatus(row.original)" />
 
-                {{ row.original.isPaused
-                    ? 'Paused'
-                    : row.original.status === 'ONLINE'
-                        ? 'Online'
-                        : row.original.status === 'OFFLINE'
-                            ? 'Offline'
-                            : 'Pending'
-                }}
-            </UBadge>
+            <p
+                v-if="row.original.errorMessage"
+                class="mt-1 w-40 whitespace-normal text-xs text-muted sm:w-56"
+            >
+                {{ row.original.errorMessage }}
+            </p>
         </template>
 
         <template #statusCode-cell="{ row }">
@@ -130,7 +128,10 @@
 
         <template #actions-cell="{ row }">
             <UDropdownMenu
-                :items="getActions(row.original)"
+                :items="getMenuItems(row.original, {
+                    onEdit: () => openEditModal(row.original),
+                    onDelete: () => openDeleteModal(row.original)
+                })"
                 :content="{ align: 'end' }"
                 :ui="{
                     content: 'w-56 rounded-lg p-1',
@@ -148,6 +149,11 @@
             </UDropdownMenu>
         </template>
     </UTable>
+
+    <EditEndpointModal
+        v-model:open="editModalOpen"
+        :endpoint-id="selectedEndpoint?.id ?? null"
+    />
 
     <DeleteEndpointModal
         v-model:open="deleteModalOpen"
@@ -193,11 +199,11 @@
 
 <script setup lang="ts">
 import { h, resolveComponent } from 'vue'
-import type { TableColumn, DropdownMenuItem } from '@nuxt/ui'
-import DeleteEndpointModal from '~/components/endpoints/DeleteEndpointModal.vue'
+import type { TableColumn } from '@nuxt/ui'
 
 type MonitorRecord = {
     id: string
+    name: string
     url: string
     status: 'ONLINE' | 'OFFLINE' | 'PENDING'
     statusCode: number | null
@@ -217,8 +223,9 @@ const props = withDefaults(defineProps<{
     mode: 'endpoints'
 })
 
-const { togglePause, checkNow, bulkUpdateEndpoints, bulkDeleteEndpoints } = useEndpointActions()
+const { getMenuItems, bulkUpdateEndpoints, bulkDeleteEndpoints } = useEndpointActions()
 
+const editModalOpen = ref(false)
 const deleteModalOpen = ref(false)
 const bulkDeleteModalOpen = ref(false)
 const bulkLoading = ref(false)
@@ -235,9 +242,18 @@ const selectedIds = computed(() =>
 
 const selectedCount = computed(() => selectedIds.value.length)
 
+const openEditModal = (endpoint: MonitorRecord) => {
+    selectedEndpoint.value = endpoint
+    editModalOpen.value = true
+}
+
 const openDeleteModal = (endpoint: MonitorRecord) => {
     selectedEndpoint.value = endpoint
     deleteModalOpen.value = true
+}
+
+const selectOnly = (ids: string[]) => {
+    rowSelection.value = Object.fromEntries(ids.map(id => [id, true]))
 }
 
 const handleBulkUpdate = async (isPaused: boolean) => {
@@ -250,14 +266,7 @@ const handleBulkUpdate = async (isPaused: boolean) => {
     bulkLoading.value = true
 
     try {
-        const success = await bulkUpdateEndpoints(
-            selectedIds.value,
-            isPaused
-        )
-
-        if (success) {
-            rowSelection.value = {}
-        }
+        selectOnly(await bulkUpdateEndpoints(selectedIds.value, isPaused))
     } finally {
         bulkLoading.value = false
     }
@@ -273,66 +282,19 @@ const handleBulkDelete = async () => {
     bulkLoading.value = true
 
     try {
-        const success = await bulkDeleteEndpoints(selectedIds.value)
+        const failedIds = await bulkDeleteEndpoints(selectedIds.value)
 
-        if (success) {
-            rowSelection.value = {}
-            bulkDeleteModalOpen.value = false
-        }
+        selectOnly(failedIds)
+        bulkDeleteModalOpen.value = failedIds.length > 0
     } finally {
         bulkLoading.value = false
     }
 }
 
-const getActions = (endpoint: MonitorRecord): DropdownMenuItem[][] => {
-    return [
-        [
-            {
-                label: 'View details',
-                icon: 'i-lucide-eye',
-                to: `/monitoring/${endpoint.id}`
-            },
-            {
-                label: 'Edit endpoint',
-                icon: 'i-lucide-pencil',
-                disabled: true
-            }
-        ],
-        [
-            {
-                label: 'Check Now',
-                icon: 'i-lucide-refresh-cw',
-                disabled: endpoint.isPaused,
-                onSelect: () => checkNow(endpoint.id)
-            },
-            {
-                label: endpoint.isPaused
-                    ? 'Resume monitoring'
-                    : 'Pause monitoring',
-                icon: endpoint.isPaused
-                    ? 'i-lucide-play'
-                    : 'i-lucide-pause',
-                onSelect: () => togglePause(
-                    endpoint.id,
-                    endpoint.isPaused ?? false
-                )
-            }
-        ],
-        [
-            {
-                label: 'Delete Endpoint',
-                icon: 'i-lucide-trash-2',
-                color: 'error',
-                onSelect: () => openDeleteModal(endpoint)
-            }
-        ]
-    ]
-}
-
 const columns: TableColumn<MonitorRecord>[] = [
     {
-        accessorKey: 'url',
-        header: 'URL'
+        accessorKey: 'name',
+        header: 'Endpoint'
     },
     {
         accessorKey: 'status',
@@ -352,7 +314,7 @@ const columns: TableColumn<MonitorRecord>[] = [
     },
     {
         id: 'actions',
-        header: ''
+        header: () => h('span', { class: 'sr-only' }, 'Actions')
     }
 ]
 

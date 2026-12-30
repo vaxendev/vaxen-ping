@@ -1,3 +1,4 @@
+import { getCheckErrorMessage } from '../../utils/checkErrorMessage'
 import { escapeLike, logsQuerySchema } from '../../utils/logQuerySchema'
 import { prisma } from '../../utils/prisma'
 import { requireSession } from '../../utils/session'
@@ -8,22 +9,31 @@ export default defineEventHandler(async (event) => {
 
         const { page, pageSize, status, range, search } = await getValidatedQuery(event, logsQuerySchema.parse)
 
-        const where = {
+        const matchesSearch = {
+            contains: escapeLike(search),
+            mode: 'insensitive' as const
+        }
+
+        const scope = {
             endpoint: {
                 userId: session.userId,
                 ...(search && {
-                    url: {
-                        contains: escapeLike(search),
-                        mode: 'insensitive' as const
-                    }
+                    OR: [
+                        { name: matchesSearch },
+                        { url: matchesSearch }
+                    ]
                 })
             },
-            ...(status !== 'all' && { status }),
             ...(range && {
                 checkedAt: {
                     gte: new Date(Date.now() - range * 60_000)
                 }
             })
+        }
+
+        const where = {
+            ...scope,
+            ...(status !== 'all' && { status })
         }
 
         const [logs, total, statusCounts] = await Promise.all([
@@ -40,9 +50,11 @@ export default defineEventHandler(async (event) => {
                     status: true,
                     statusCode: true,
                     responseTime: true,
+                    errorMessage: true,
                     checkedAt: true,
                     endpoint: {
                         select: {
+                            name: true,
                             url: true
                         }
                     }
@@ -51,11 +63,7 @@ export default defineEventHandler(async (event) => {
             prisma.checkLog.count({ where }),
             prisma.checkLog.groupBy({
                 by: ['status'],
-                where: {
-                    endpoint: {
-                        userId: session.userId
-                    }
-                },
+                where: scope,
                 _count: true
             })
         ])
@@ -70,7 +78,11 @@ export default defineEventHandler(async (event) => {
         }
 
         return {
-            items: logs.map(({ endpoint, ...log }) => ({ ...log, url: endpoint.url })),
+            items: logs.map(({ endpoint, ...log }) => ({
+                ...log,
+                ...endpoint,
+                errorMessage: getCheckErrorMessage(log.errorMessage)
+            })),
             total,
             page,
             pageSize,

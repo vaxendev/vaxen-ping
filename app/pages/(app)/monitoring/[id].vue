@@ -11,12 +11,15 @@
 
         <EndpointDetailsHeader
             v-if="endpoint"
+            :name="endpoint.name"
             :url="endpoint.url"
             :status="endpoint.status"
+            :is-paused="endpoint.isPaused"
             :method="endpoint.method"
             :interval="endpoint.interval"
             :timeout="endpoint.timeout"
             :last-check="lastCheck"
+            @edit="editOpen = true"
         />
 
         <div
@@ -64,6 +67,11 @@
             v-if="endpoint"
             :endpoint-id="id"
         />
+
+        <EditEndpointModal
+            v-model:open="editOpen"
+            :endpoint-id="id"
+        />
     </div>
 </template>
 
@@ -75,6 +83,8 @@ definePageMeta({
 const route = useRoute()
 
 const id = computed(() => String(route.params.id))
+
+const editOpen = ref(false)
 
 const { data, refresh } = useEndpoints()
 
