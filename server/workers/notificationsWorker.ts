@@ -1,20 +1,19 @@
-import { NOTIFICATIONS_QUEUE, type NotificationJobs } from '../queues/notificationsQueue'
-import { NOTIFICATION_CONCURRENCY } from '../utils/monitoringLimits'
-import { processors } from './processors'
+import { MAIL_QUEUE, WEBHOOK_QUEUE } from '../queues/notificationsQueue'
+import { MAIL_CONCURRENCY, WEBHOOK_CONCURRENCY } from '../utils/monitoringLimits'
+import { getRetryDelay } from '../utils/webhookDelivery'
+import { processMail } from './processors/mail'
+import { processWebhook } from './processors/webhook'
 import { startWorker } from './startWorker'
 
-const runProcessor = <N extends keyof NotificationJobs>(
-    name: N,
-    data: NotificationJobs[N],
-    attempt: { number: number, isLast: boolean }
-) => processors[name](data, attempt)
+export const startWebhookWorker = () =>
+    startWorker(WEBHOOK_QUEUE, WEBHOOK_CONCURRENCY, async (job) => {
+        await processWebhook(job.data, { isLast: job.attemptsMade + 1 >= (job.opts.attempts ?? 1) })
+    }, {
+        backoffStrategy: (attemptsMade, _type, error) => getRetryDelay(attemptsMade, error)
+    })
 
-export const startNotificationsWorker = () =>
-    startWorker(NOTIFICATIONS_QUEUE, NOTIFICATION_CONCURRENCY, async (job) => {
-        const number = job.attemptsMade + 1
-
-        await runProcessor(job.name as keyof NotificationJobs, job.data, {
-            number,
-            isLast: number >= (job.opts.attempts ?? 1)
-        })
+export const startMailWorker = () =>
+    startWorker(MAIL_QUEUE, MAIL_CONCURRENCY, async (job) => {
+        // Webhook jobs from before the update can be dropped, the scan queues their deliveries again
+        if (job.name === 'mail') await processMail(job.data)
     })

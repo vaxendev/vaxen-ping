@@ -1,10 +1,10 @@
 import { UnrecoverableError } from 'bullmq'
-import type { NotificationProcessor } from '../../queues/notificationsQueue'
+import type { MailJob } from '../../queues/notificationsQueue'
 import { createAuthToken, getTokenExpiry, lockUser } from '../../utils/authTokens'
 import { isMailAvailable, sendMail } from '../../utils/mailer'
 import { prisma } from '../../utils/prisma'
 
-export const processMail: NotificationProcessor<'mail'> = async ({ type, userId }) => {
+export async function processMail({ type, userId }: MailJob): Promise<void> {
     if (!isMailAvailable()) {
         console.error('[Mail] SMTP_URL, MAIL_FROM and APP_URL are not all set')
         throw new UnrecoverableError('Mail is not configured')

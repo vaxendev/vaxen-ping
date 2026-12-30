@@ -1,4 +1,4 @@
-import { Worker, type Job } from 'bullmq'
+import { Worker, type Job, type WorkerOptions } from 'bullmq'
 import { createQueueConnection, logQueueError } from '../queues/connection'
 import { abortable } from '../utils/abortable'
 
@@ -11,10 +11,11 @@ export interface RunningWorker {
 export function startWorker(
     queueName: string,
     concurrency: number,
-    run: (job: Job) => Promise<void>
+    run: (job: Job) => Promise<void>,
+    settings?: WorkerOptions['settings']
 ): RunningWorker {
     const connection = createQueueConnection()
-    const worker = new Worker(queueName, run, { connection, concurrency })
+    const worker = new Worker(queueName, run, { connection, concurrency, settings })
 
     worker.on('error', logQueueError)
 

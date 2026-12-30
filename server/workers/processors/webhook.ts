@@ -1,4 +1,4 @@
-import type { NotificationProcessor } from '../../queues/notificationsQueue'
+import type { WebhookJob } from '../../queues/notificationsQueue'
 import { sendWebhook } from '../../services/webhooks'
 import { prisma } from '../../utils/prisma'
 import { createDeliveryProcessor } from '../../utils/webhookDelivery'
@@ -51,5 +51,5 @@ const processDelivery = createDeliveryProcessor({
     }
 })
 
-export const processWebhook: NotificationProcessor<'webhook'> = ({ deliveryId }, attempt) =>
+export const processWebhook = ({ deliveryId }: WebhookJob, attempt: { isLast: boolean }) =>
     processDelivery(deliveryId, attempt)

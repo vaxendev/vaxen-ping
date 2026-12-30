@@ -1,4 +1,4 @@
-import { addNotification } from '../../queues/notificationsQueue'
+import { addMail } from '../../queues/notificationsQueue'
 import { limitVerificationMail } from '../../utils/accountRateLimit'
 import { isMailAvailable } from '../../utils/mailer'
 import { requireSession } from '../../utils/session'
@@ -23,7 +23,7 @@ export default defineEventHandler(async (event) => {
 
         await limitVerificationMail(event, userId)
 
-        await addNotification('mail', { type: 'EMAIL_VERIFICATION', userId }).catch(() => {
+        await addMail({ type: 'EMAIL_VERIFICATION', userId }).catch(() => {
             throw createError({
                 statusCode: 503,
                 statusMessage: 'The email could not be sent. Please try again later.'

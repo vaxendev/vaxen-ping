@@ -1,6 +1,12 @@
 import type { DeliveryStatus, WebhookEvent } from '../generated/prisma/client'
 import type { WebhookPayload } from './webhookMessage'
 import { getCheckErrorMessage } from './checkErrorMessage.ts'
+import {
+    MAX_PENDING_DELIVERIES,
+    MAX_RETRY_AFTER_MS,
+    WEBHOOK_ATTEMPTS,
+    WEBHOOK_RETRY_DELAY_MS
+} from './monitoringLimits.ts'
 
 export type DeliveryOutcome = 'delivered' | 'retry' | 'failed'
 
@@ -8,9 +14,10 @@ export interface WebhookResult {
     outcome: DeliveryOutcome
     statusCode: number | null
     error: string | null
+    retryAfterMs?: number
 }
 
-export type WebhookAttempt = { statusCode: number } | { error: string }
+export type WebhookAttempt = { statusCode: number, retryAfter?: string | null } | { error: string }
 
 interface DeliveryUpdate {
     status: DeliveryStatus
@@ -39,7 +46,6 @@ interface DeliveryProcessorOptions {
     send(url: string, event: WebhookEvent, payload: WebhookPayload): Promise<WebhookResult>
 }
 
-const MAX_ATTEMPTS = 5
 const UNREACHABLE = 'Could not reach the webhook'
 
 const permanentErrors = new Set([
@@ -70,6 +76,38 @@ export function getDeliveryError(attempt: WebhookAttempt): string {
     return message === null || message === 'The check failed' ? UNREACHABLE : message
 }
 
+// The header holds seconds or an HTTP date
+export function getRetryAfterMs(header: string | null | undefined, now: number): number {
+    if (!header) return 0
+
+    const delay = /^\d+$/.test(header)
+        ? Number(header) * 1000
+        : header.endsWith(' GMT') ? Date.parse(header) - now : 0
+
+    return Math.min(Math.max(delay || 0, 0), MAX_RETRY_AFTER_MS)
+}
+
+class RetryError extends Error {
+    retryAfterMs: number
+
+    constructor(retryAfterMs = 0) {
+        super('The webhook will be tried again')
+        this.retryAfterMs = retryAfterMs
+    }
+}
+
+export function getRetryDelay(attemptsMade: number, error: unknown): number {
+    const backoff = WEBHOOK_RETRY_DELAY_MS * 2 ** (attemptsMade - 1)
+
+    return error instanceof RetryError ? Math.max(backoff, error.retryAfterMs) : backoff
+}
+
+// A receiver that never answers must not fill the queue for everyone else
+export const getNewDeliveries = (events: WebhookEvent[], pendingCount: number) =>
+    events.map((event, index) => pendingCount + index < MAX_PENDING_DELIVERIES
+        ? { event, status: 'PENDING' as const, errorMessage: null }
+        : { event, status: 'FAILED' as const, errorMessage: 'Too many notifications are waiting' })
+
 const failed = (errorMessage: string, responseStatus: number | null = null): DeliveryUpdate =>
     ({ status: 'FAILED', responseStatus, errorMessage, deliveredAt: null })
 
@@ -91,10 +129,10 @@ export function createDeliveryProcessor({ store, send }: DeliveryProcessorOption
         const { attempts, event, payload, webhookUrl } = delivery
 
         if (!webhookUrl) return store.save(id, failed('Webhook is turned off'))
-        if (attempts >= MAX_ATTEMPTS) return store.save(id, failed(UNREACHABLE))
+        if (attempts >= WEBHOOK_ATTEMPTS) return store.save(id, failed(UNREACHABLE))
         if (!await store.claim(id, attempts)) return
 
-        const { outcome, statusCode, error } = await send(webhookUrl, event, payload)
+        const { outcome, statusCode, error, retryAfterMs } = await send(webhookUrl, event, payload)
 
         if (outcome === 'delivered') {
             return finish(id, {
@@ -107,11 +145,11 @@ export function createDeliveryProcessor({ store, send }: DeliveryProcessorOption
 
         const update = failed(error ?? UNREACHABLE, statusCode)
 
-        if (outcome === 'failed' || isLastJobAttempt || attempts + 1 >= MAX_ATTEMPTS) return finish(id, update)
+        if (outcome === 'failed' || isLastJobAttempt || attempts + 1 >= WEBHOOK_ATTEMPTS) return finish(id, update)
 
         await store.save(id, { ...update, status: 'PENDING' })
 
-        throw new Error('The webhook will be tried again')
+        throw new RetryError(retryAfterMs)
     }
 
     return async (id: string, { isLast }: { isLast: boolean }): Promise<void> => {

@@ -1,10 +1,10 @@
 import { closeMonitoringQueue, refreshSchedulers } from '../queues/monitoringQueue'
-import { closeNotificationsQueue } from '../queues/notificationsQueue'
+import { closeNotificationQueues } from '../queues/notificationsQueue'
 import { SCHEDULER_REFRESH_MS, SCHEDULER_RETRY_MS } from '../utils/monitoringLimits'
 import { getMonitoringRole } from '../utils/monitoringRole'
 import { createThrottledLog } from '../utils/throttledLog'
 import { startMonitoringWorker } from '../workers/monitoringWorker'
-import { startNotificationsWorker } from '../workers/notificationsWorker'
+import { startMailWorker, startWebhookWorker } from '../workers/notificationsWorker'
 import type { RunningWorker } from '../workers/startWorker'
 
 const logSchedulerError = createThrottledLog()
@@ -30,7 +30,7 @@ export default defineNitroPlugin((nitroApp) => {
     }
 
     if (role !== 'web') {
-        workers.push(startMonitoringWorker(), startNotificationsWorker())
+        workers.push(startMonitoringWorker(), startWebhookWorker(), startMailWorker())
         void schedule()
     }
 
@@ -52,6 +52,6 @@ export default defineNitroPlugin((nitroApp) => {
         isClosing = true
         clearTimeout(timer)
         await Promise.all(workers.map(worker => worker.close()))
-        await Promise.all([closeMonitoringQueue(), closeNotificationsQueue()])
+        await Promise.all([closeMonitoringQueue(), closeNotificationQueues()])
     })
 })
