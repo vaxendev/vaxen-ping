@@ -77,10 +77,11 @@
                         trailing-icon="i-lucide-chevron-right"
                         color="neutral"
                         variant="ghost"
-                        class="w-full py-2.5"
-                        disabled
+                        to="/account"
+                        class="w-full py-2.5 cursor-pointer"
                         block
                         :ui="{ label: 'flex-1 text-left' }"
+                        @click="open = false"
                     />
 
                     <UButton
@@ -89,10 +90,11 @@
                         trailing-icon="i-lucide-chevron-right"
                         color="neutral"
                         variant="ghost"
-                        class="w-full py-2.5"
-                        disabled
+                        to="/account/security"
+                        class="w-full py-2.5 cursor-pointer"
                         block
                         :ui="{ label: 'flex-1 text-left' }"
+                        @click="open = false"
                     />
 
                     <UButton

@@ -1,5 +1,5 @@
 <template>
-    <UCard class="w-full max-w-md" :ui="{ body: 'p-8 sm:p-8' }">
+    <UCard class="w-full max-w-md" :ui="{ body: 'p-6 sm:p-8' }">
         <div class="flex flex-col gap-8">
             <div class="flex flex-col items-center">
                 <h1 class="text-3xl font-bold">
