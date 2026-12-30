@@ -95,7 +95,7 @@ definePageMeta({
     scrollToTop: false
 })
 
-const { clearSession } = useAuth()
+const { isAuthenticated, fetchSession, clearSession } = useAuth()
 
 const toast = useToast()
 
@@ -141,11 +141,13 @@ async function onSubmit(event: FormSubmitEvent<ResetPasswordSchema>) {
         pending.value = false
     }
 
-    clearSession()
+    // The browser can still be signed in to another account than the one that was reset
+    await fetchSession().catch(clearSession)
+    clearNuxtData()
 
     toast.add({
         title: 'Password changed',
-        description: 'Sign in with your new password.',
+        description: isAuthenticated.value ? undefined : 'Sign in with your new password.',
         color: 'success',
         icon: 'i-lucide-circle-check'
     })

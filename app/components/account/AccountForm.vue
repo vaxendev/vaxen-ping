@@ -98,7 +98,7 @@
 import { accountUpdateSchema, type AccountUpdateSchema } from '#shared/schemas/account'
 import type { FormSubmitEvent } from '@nuxt/ui'
 
-const { user, fetchSession } = useAuth()
+const { user, fetchSession, redirectIfSignedOut } = useAuth()
 
 const toast = useToast()
 
@@ -147,6 +147,8 @@ async function onSubmit(event: FormSubmitEvent<AccountUpdateSchema>) {
             icon: 'i-lucide-circle-check'
         })
     } catch (error) {
+        if (await redirectIfSignedOut(error)) return
+
         const { statusCode, message } = getRequestError(error)
 
         if (statusCode === 403) {
@@ -179,6 +181,8 @@ async function resend() {
             icon: 'i-lucide-circle-check'
         })
     } catch (error) {
+        if (await redirectIfSignedOut(error)) return
+
         const { statusCode, message } = getRequestError(error)
 
         if (statusCode === 409) {

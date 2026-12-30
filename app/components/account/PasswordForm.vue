@@ -58,7 +58,7 @@ const emit = defineEmits<{
     changed: []
 }>()
 
-const { user } = useAuth()
+const { user, redirectIfSignedOut } = useAuth()
 
 const toast = useToast()
 
@@ -93,6 +93,8 @@ async function onSubmit(event: FormSubmitEvent<PasswordChangeSchema>) {
             icon: 'i-lucide-circle-check'
         })
     } catch (error) {
+        if (await redirectIfSignedOut(error)) return
+
         const { statusCode, message } = getRequestError(error)
 
         if (statusCode === 403) {

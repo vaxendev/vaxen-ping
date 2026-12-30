@@ -74,6 +74,17 @@ export const useAuth = () => {
         clearNuxtData()
     }
 
+    const redirectIfSignedOut = async (error: unknown) => {
+        if (getRequestError(error).statusCode !== 401) return false
+
+        if (user.value) {
+            clearSession()
+            await navigateTo('/login')
+        }
+
+        return true
+    }
+
     const logout = async () => {
         pending.value = true
 
@@ -99,6 +110,7 @@ export const useAuth = () => {
         login,
         register,
         clearSession,
+        redirectIfSignedOut,
         logout
     }
 }

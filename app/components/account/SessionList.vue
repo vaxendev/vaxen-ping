@@ -37,7 +37,13 @@
             <USkeleton v-for="row in 2" :key="row" class="h-10 w-full" />
         </div>
 
-        <ul v-else class="divide-y divide-default">
+        <ul
+            v-else
+            ref="list"
+            tabindex="-1"
+            aria-label="Sessions"
+            class="divide-y divide-default focus:outline-none"
+        >
             <li
                 v-for="item in sessions"
                 :key="item.id"
@@ -78,6 +84,7 @@
             v-model:open="confirming"
             title="Sign out all other sessions?"
             description="Every device except this one has to sign in again."
+            :content="{ onCloseAutoFocus: onDialogClosed }"
         >
             <template #footer>
                 <div class="flex w-full justify-end gap-3">
@@ -111,7 +118,7 @@ const deviceIcons: Record<string, string> = {
     tablet: 'i-lucide-tablet'
 }
 
-const { user } = useAuth()
+const { user, redirectIfSignedOut } = useAuth()
 
 const toast = useToast()
 
@@ -120,6 +127,7 @@ const { data, status, error, refresh } = useFetch<AccountSession[]>('/api/accoun
     cache: 'no-store'
 })
 
+const list = useTemplateRef('list')
 const confirming = ref(false)
 const revoking = ref<string | null>(null)
 
@@ -129,7 +137,29 @@ const sessions = computed(() =>
 
 const hasOthers = computed(() => sessions.value.some(item => !item.isCurrent))
 
+watch(error, error => error && redirectIfSignedOut(error))
+
+function focusList(index = -1) {
+    const buttons = list.value?.querySelectorAll('button')
+
+    if (index >= 0 && buttons?.length) {
+        buttons[Math.min(index, buttons.length - 1)]!.focus()
+    } else {
+        list.value?.focus()
+    }
+}
+
+// The button that opened the dialog is gone once all other sessions are
+function onDialogClosed(event: Event) {
+    if (hasOthers.value) return
+
+    event.preventDefault()
+    focusList()
+}
+
 async function revoke(target: string) {
+    const index = sessions.value.filter(item => !item.isCurrent).findIndex(item => item.id === target)
+
     revoking.value = target
 
     try {
@@ -137,23 +167,29 @@ async function revoke(target: string) {
             method: 'DELETE'
         })
 
-        confirming.value = false
-
         toast.add({
             title: target === 'all' ? 'Other sessions signed out' : 'Session signed out',
             color: 'success',
             icon: 'i-lucide-circle-check'
         })
     } catch (error) {
+        if (await redirectIfSignedOut(error)) return
+
         toast.add({
             title: 'Could not sign out',
             description: getRequestError(error).message,
             color: 'error',
             icon: 'i-lucide-circle-alert'
         })
-    } finally {
-        await refresh()
-        revoking.value = null
+    }
+
+    await refresh()
+    revoking.value = null
+    confirming.value = false
+
+    if (target !== 'all') {
+        await nextTick()
+        focusList(index)
     }
 }
 
