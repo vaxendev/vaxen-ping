@@ -7,7 +7,9 @@
     "dev": "nuxt dev",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
-    "postinstall": "nuxt prepare"
+    "postinstall": "nuxt prepare",
+    "test": "node --test tests/*.test.mjs",
+    "typecheck": "nuxt typecheck"
   },
   "dependencies": {
     "@nuxt/ui": "^4.13.2",
@@ -34,7 +36,7 @@
     "@iconify-json/lucide": "^1.2.165",
     "@types/pg": "^8.23.1",
     "prisma": "7.10.1",
-    "typescript": "^7.1.2",
+    "typescript": "^6.0.3",
     "vue-tsc": "^3.4.3"
   }
 }
