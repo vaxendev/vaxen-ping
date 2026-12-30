@@ -1,5 +1,5 @@
 import { prisma } from './prisma'
-import { createHash } from 'node:crypto'
+import { hashAuthToken } from './authTokens'
 import type { H3Event } from 'h3'
 
 export async function requireSession(event: H3Event) {
@@ -14,9 +14,7 @@ export async function requireSession(event: H3Event) {
             })
         }
     
-        const tokenHash = createHash('sha256')
-            .update(token)
-            .digest('hex')
+        const tokenHash = hashAuthToken(token)
     
         const session = await prisma.session.findUnique({
             where: {
