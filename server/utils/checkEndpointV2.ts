@@ -1,11 +1,12 @@
 import type { HttpMethod } from "../generated/prisma/client"
-import { validateTargetUrl } from './validateTargetUrl'
-import { Agent, fetch } from 'undici'
+import { isExpectedStatus } from '#shared/utils/expectedStatus'
+import { publicFetch } from './publicFetch'
 
 interface CheckEndpointOptions {
     url: string
     method: HttpMethod
     timeout: number
+    expectedStatus: string
 }
 
 interface CheckEndpointResult {
@@ -19,60 +20,28 @@ interface CheckEndpointResult {
 export async function checkEndpointV2(
     options: CheckEndpointOptions
 ): Promise<CheckEndpointResult> {
-    const { url, method, timeout } = options
+    const { url, method, timeout, expectedStatus } = options
 
     let status: 'ONLINE' | 'OFFLINE' = 'OFFLINE'
     let statusCode: number | null = null
-    let responseTime: number | null = null
     let errorMessage: string | null = null
 
     const start = performance.now()
 
-    let dispatcher: Agent | undefined
-
     try {
-        const { target, addresses } = await validateTargetUrl(url)
-
         if (method !== 'GET' && method !== 'HEAD') {
             throw new Error('HTTP method is not allowed')
         }
 
-        const address = addresses[0]
+        const response = await publicFetch(url, { method, timeoutMs: timeout })
 
-        if (!address) {
-            throw new Error('No valid IP address found')
+        statusCode = response.statusCode
+
+        if (isExpectedStatus(statusCode, expectedStatus)) {
+            status = 'ONLINE'
+        } else {
+            errorMessage = `HTTP ${statusCode}`
         }
-
-        dispatcher = new Agent({
-            connect: {
-                lookup: (_hostname, options, callback) => {
-                    if (options.all) {
-                        callback(null, [address])
-                    } else {
-                        callback(null, address.address, address.family)
-                    }
-                }
-            }
-        })
-
-        const response = await fetch(target, {
-            method,
-            dispatcher,
-            signal: AbortSignal.timeout(timeout),
-            redirect: 'manual'
-        })
-
-        statusCode = response.status
-
-        const isSuccessful = response.status >= 200 && response.status < 400
-
-        status = isSuccessful ? 'ONLINE' : 'OFFLINE'
-
-        if (!isSuccessful) {
-            errorMessage = `HTTP ${response.status}`
-        }
-
-        await response.body?.cancel()
     } catch (error: unknown) {
         if (error instanceof Error) {
             errorMessage = error.name === 'TimeoutError'
@@ -81,16 +50,12 @@ export async function checkEndpointV2(
         } else {
             errorMessage = 'Request failed'
         }
-    } finally {
-        responseTime = Math.round(performance.now() - start)
-
-        await dispatcher?.destroy()
     }
 
     return {
         status,
         statusCode,
-        responseTime,
+        responseTime: Math.round(performance.now() - start),
         errorMessage,
         checkedAt: new Date()
     }

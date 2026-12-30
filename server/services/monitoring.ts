@@ -39,7 +39,8 @@ export async function monitorEndpoint(id: string, userId?: string) {
         const result = await checkEndpointV2({
             url: endpoint.url,
             method: endpoint.method,
-            timeout: endpoint.timeout
+            timeout: endpoint.timeout,
+            expectedStatus: endpoint.expectedStatus
         })
 
         await prisma.$transaction([

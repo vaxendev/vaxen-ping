@@ -1,0 +1,58 @@
+import { Agent, fetch } from 'undici'
+import { abortable } from './abortable.ts'
+import { validateTargetUrl } from './validateTargetUrl.ts'
+
+interface PublicFetchOptions {
+    method: 'GET' | 'HEAD' | 'POST'
+    timeoutMs: number
+    headers?: Record<string, string>
+    body?: string
+    httpsOnly?: boolean
+}
+
+export async function publicFetch(
+    url: string,
+    { method, timeoutMs, headers, body, httpsOnly }: PublicFetchOptions
+): Promise<{ statusCode: number }> {
+    if (httpsOnly && new URL(url).protocol !== 'https:') {
+        throw new Error('Invalid URL protocol')
+    }
+
+    const signal = AbortSignal.timeout(timeoutMs)
+    const { target, addresses } = await abortable(validateTargetUrl(url), signal)
+    const address = addresses[0]
+
+    if (!address) {
+        throw new Error('No valid IP address found')
+    }
+
+    // Connecting to the validated address keeps a second DNS answer from pointing elsewhere
+    const dispatcher = new Agent({
+        connect: {
+            lookup: (_hostname, options, callback) => {
+                if (options.all) {
+                    callback(null, [address])
+                } else {
+                    callback(null, address.address, address.family)
+                }
+            }
+        }
+    })
+
+    try {
+        const response = await fetch(target, {
+            method,
+            headers,
+            body,
+            dispatcher,
+            signal,
+            redirect: 'manual'
+        })
+
+        await response.body?.cancel()
+
+        return { statusCode: response.status }
+    } finally {
+        await dispatcher.destroy()
+    }
+}
