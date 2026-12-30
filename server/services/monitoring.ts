@@ -1,9 +1,19 @@
+import type { Endpoint, Prisma, WebhookEvent } from '../generated/prisma/client'
+import { addNotification } from '../queues/notificationsQueue'
 import { prisma } from '../utils/prisma'
 import { checkEndpointV2 } from '../utils/checkEndpointV2'
 import { getCheckErrorMessage } from '../utils/checkErrorMessage'
 import { getCheckGuard } from '../utils/checkGuard'
 import { acquireCheckLock, releaseCheckLock } from '../utils/checkLock'
 import { LOCK_GRACE_MS } from '../utils/monitoringLimits'
+import { getStatusEvents } from '../utils/statusEvents'
+import { createThrottledLog } from '../utils/throttledLog'
+import { getUserSettings } from '../utils/userSettings'
+import type { WebhookPayload } from '../utils/webhookMessage'
+
+type CheckResult = Awaited<ReturnType<typeof checkEndpointV2>>
+
+const logQueueingError = createThrottledLog()
 
 async function getEndpoint(id: string, userId?: string) {
     const endpoint = await prisma.endpoint.findUnique({
@@ -21,6 +31,40 @@ async function getEndpoint(id: string, userId?: string) {
     }
 
     return endpoint
+}
+
+function getPayload(
+    event: WebhookEvent,
+    endpoint: Endpoint,
+    result: CheckResult,
+    slowThresholdMs: number
+): WebhookPayload {
+    const { id, name, url, method, status: previousStatus, statusChangedAt } = endpoint
+
+    return {
+        endpoint: { id, name, url, method },
+        check: {
+            status: result.status,
+            previousStatus,
+            statusCode: result.statusCode,
+            responseTime: result.responseTime,
+            error: getCheckErrorMessage(result.errorMessage),
+            checkedAt: result.checkedAt.toISOString(),
+            ...(event === 'ENDPOINT_RECOVERED' && statusChangedAt
+                ? { downtimeMs: result.checkedAt.getTime() - statusChangedAt.getTime() }
+                : {}),
+            ...(event === 'ENDPOINT_SLOW' ? { thresholdMs: slowThresholdMs } : {})
+        }
+    }
+}
+
+async function queueDeliveries(ids: string[]) {
+    try {
+        await Promise.all(ids.map(deliveryId => addNotification('webhook', { deliveryId })))
+    } catch {
+        // The scan queues pending deliveries again
+        logQueueingError('[Webhook] Could not queue a delivery')
+    }
 }
 
 export async function monitorEndpoint(id: string, userId?: string) {
@@ -58,17 +102,27 @@ export async function monitorEndpoint(id: string, userId?: string) {
             expectedStatus: endpoint.expectedStatus
         })
 
-        const isSaved = await prisma.$transaction(async (tx) => {
+        const deliveryIds = await prisma.$transaction(async (tx) => {
+            const settings = await getUserSettings(endpoint.userId, tx)
+            const { events, isSlow } = getStatusEvents({
+                previousStatus: endpoint.status,
+                status: result.status,
+                wasSlow: endpoint.isSlow,
+                responseTime: result.responseTime,
+                settings
+            })
+
             const { count } = await tx.endpoint.updateMany({
                 where: getCheckGuard(endpoint),
                 data: {
                     status: result.status,
                     lastCheckAt: result.checkedAt,
+                    isSlow,
                     ...(result.status !== endpoint.status ? { statusChangedAt: result.checkedAt } : {})
                 }
             })
 
-            if (count === 0) return false
+            if (count === 0) return null
 
             await tx.checkLog.create({
                 data: {
@@ -77,15 +131,27 @@ export async function monitorEndpoint(id: string, userId?: string) {
                 }
             })
 
-            return true
+            const deliveries = await tx.webhookDelivery.createManyAndReturn({
+                data: events.map(event => ({
+                    userId: endpoint.userId,
+                    endpointId: endpoint.id,
+                    event,
+                    payload: getPayload(event, endpoint, result, settings.slowThresholdMs) as unknown as Prisma.InputJsonObject
+                })),
+                select: { id: true }
+            })
+
+            return deliveries.map(({ id }) => id)
         })
 
-        if (!isSaved) {
+        if (!deliveryIds) {
             throw createError({
                 statusCode: 409,
                 statusMessage: 'Endpoint changed during the check. Please try again.'
             })
         }
+
+        await queueDeliveries(deliveryIds)
 
         return {
             ...result,

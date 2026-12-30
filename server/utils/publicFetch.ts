@@ -49,10 +49,11 @@ export async function publicFetch(
             redirect: 'manual'
         })
 
-        await response.body?.cancel()
+        // The answer counts, even if closing the connection fails
+        await response.body?.cancel().catch(() => {})
 
         return { statusCode: response.status }
     } finally {
-        await dispatcher.destroy()
+        await dispatcher.destroy().catch(() => {})
     }
 }
