@@ -2,6 +2,7 @@ import { publicFetch } from '../utils/publicFetch.ts'
 import {
     getDeliveryError,
     getDeliveryOutcome,
+    getRetryAfterMs,
     type WebhookAttempt,
     type WebhookResult
 } from '../utils/webhookDelivery.ts'
@@ -43,6 +44,9 @@ export async function sendWebhook(
     return {
         outcome,
         statusCode: 'statusCode' in attempt ? attempt.statusCode : null,
-        error: outcome === 'delivered' ? null : getDeliveryError(attempt)
+        error: outcome === 'delivered' ? null : getDeliveryError(attempt),
+        ...('statusCode' in attempt && attempt.statusCode === 429
+            ? { retryAfterMs: getRetryAfterMs(attempt.retryAfter, Date.now()) }
+            : {})
     }
 }

@@ -1,59 +1,81 @@
 import { Queue, type JobsOptions } from 'bullmq'
 import { abortable } from '../utils/abortable'
-import { QUEUE_TIMEOUT_MS } from '../utils/monitoringLimits'
+import { QUEUE_TIMEOUT_MS, WEBHOOK_ATTEMPTS } from '../utils/monitoringLimits'
 import { createQueueConnection, logQueueError } from './connection'
 
-export const NOTIFICATIONS_QUEUE = 'api-monitor-notifications'
+export const WEBHOOK_QUEUE = 'api-monitor-webhooks'
+// Webhooks used to share this queue. Mail keeps the name, so that waiting mails survive an update.
+export const MAIL_QUEUE = 'api-monitor-notifications'
 
-export interface NotificationJobs {
-    webhook: { deliveryId: string }
-    mail: { type: 'PASSWORD_RESET' | 'EMAIL_VERIFICATION', userId: string }
+export interface WebhookJob {
+    deliveryId: string
 }
 
-export type NotificationProcessor<N extends keyof NotificationJobs> = (
-    data: NotificationJobs[N],
-    attempt: { number: number, isLast: boolean }
-) => Promise<void>
+export interface MailJob {
+    type: 'PASSWORD_RESET' | 'EMAIL_VERIFICATION'
+    userId: string
+}
 
-const attempts: Record<keyof NotificationJobs, number> = { webhook: 5, mail: 3 }
+const MAIL_ATTEMPTS = 3
 
-let current: { queue: Queue, connection: ReturnType<typeof createQueueConnection> } | null = null
+const jobOptions = { removeOnComplete: true, removeOnFail: true }
 
-function getQueue() {
+let current: {
+    webhooks: Queue
+    mail: Queue
+    connection: ReturnType<typeof createQueueConnection>
+} | null = null
+
+function getQueues() {
     if (!current) {
         const connection = createQueueConnection()
-        const queue = new Queue(NOTIFICATIONS_QUEUE, { connection })
+        const webhooks = new Queue(WEBHOOK_QUEUE, { connection })
+        const mail = new Queue(MAIL_QUEUE, { connection })
 
-        queue.on('error', logQueueError)
-        current = { queue, connection }
+        webhooks.on('error', logQueueError)
+        mail.on('error', logQueueError)
+        current = { webhooks, mail, connection }
     }
 
-    return current.queue
+    return current
 }
 
-export async function addNotification<N extends keyof NotificationJobs>(
-    name: N,
-    data: NotificationJobs[N]
-): Promise<void> {
+// BullMQ waits without limit while Redis is down
+const withTimeout = <T>(promise: Promise<T>) =>
+    abortable(promise, AbortSignal.timeout(QUEUE_TIMEOUT_MS))
+
+export async function addWebhooks(deliveryIds: string[]): Promise<void> {
+    if (!deliveryIds.length) return
+
+    await withTimeout(getQueues().webhooks.addBulk(deliveryIds.map(deliveryId => ({
+        name: 'webhook',
+        data: { deliveryId } satisfies WebhookJob,
+        opts: {
+            ...jobOptions,
+            jobId: deliveryId,
+            attempts: WEBHOOK_ATTEMPTS,
+            // The worker computes the delay with getRetryDelay
+            backoff: { type: 'webhook' }
+        }
+    }))))
+}
+
+export async function addMail(data: MailJob): Promise<void> {
     const options: JobsOptions = {
-        attempts: attempts[name],
-        backoff: { type: 'exponential', delay: 10_000 },
-        removeOnComplete: true,
-        removeOnFail: true
+        ...jobOptions,
+        attempts: MAIL_ATTEMPTS,
+        backoff: { type: 'exponential', delay: 10_000 }
     }
 
-    if ('deliveryId' in data) options.jobId = data.deliveryId
-
-    // BullMQ waits without limit while Redis is down
-    await abortable(getQueue().add(name, data, options), AbortSignal.timeout(QUEUE_TIMEOUT_MS))
+    await withTimeout(getQueues().mail.add('mail', data, options))
 }
 
-export async function closeNotificationsQueue(): Promise<void> {
+export async function closeNotificationQueues(): Promise<void> {
     if (!current) return
 
-    const { queue, connection } = current
+    const { webhooks, mail, connection } = current
 
     current = null
-    await queue.close()
+    await Promise.all([webhooks.close(), mail.close()])
     connection.disconnect()
 }

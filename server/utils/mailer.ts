@@ -1,5 +1,5 @@
 import nodemailer from 'nodemailer'
-import { addNotification } from '../queues/notificationsQueue'
+import { addMail } from '../queues/notificationsQueue'
 import type { MailType } from './authTokens'
 import { buildMail, getMailConfig, getMailLink, normalizeAppUrl } from './mailContent'
 
@@ -46,7 +46,7 @@ export async function sendMail(
 export function queueMail(type: MailType, userId: string): void {
     if (!isMailAvailable()) return
 
-    addNotification('mail', { type, userId }).catch(() => {
+    addMail({ type, userId }).catch(() => {
         console.error(`[Mail] Could not queue ${type}`)
     })
 }

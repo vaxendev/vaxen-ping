@@ -1,7 +1,7 @@
 import { prisma } from "../../utils/prisma"
 import { loginSchema } from '#shared/schemas/auth'
 import argon2 from 'argon2'
-import { randomBytes, createHash } from 'node:crypto'
+import { createAuthToken } from '../../utils/authTokens'
 import { getDeviceInfo } from '../../utils/device'
 import { limitLoginIP, limitLoginAccount } from '../../utils/authRateLimit'
 import { withPasswordLimit } from '../../utils/passwordLimiter'
@@ -50,11 +50,7 @@ export default defineEventHandler(async (event) => {
             })
         }
 
-        const token = randomBytes(32).toString('hex')
-
-        const tokenHash = createHash('sha256')
-            .update(token)
-            .digest('hex')
+        const { token, tokenHash } = createAuthToken()
 
         const maxAge = rememberMe 
             ? 60 * 60 * 24 * 30

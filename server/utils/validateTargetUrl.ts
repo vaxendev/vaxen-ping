@@ -1,5 +1,5 @@
-import { lookup } from 'node:dns/promises'
 import ipaddr from 'ipaddr.js'
+import { resolveHostname } from './resolveHostname.ts'
 
 const isPublicAddress = (address: string) =>
     ipaddr.process(address).range() === 'unicast'
@@ -39,7 +39,11 @@ export function getTargetUrlProblem(target: URL): string | null {
 export const getChangedUrlProblem = (url: string, storedUrl: string | undefined) =>
     url === storedUrl ? null : getTargetUrlProblem(new URL(url))
 
-export async function validateTargetUrl(url: string) {
+export async function validateTargetUrl(
+    url: string,
+    signal: AbortSignal,
+    resolve: typeof resolveHostname = resolveHostname
+) {
     const target = new URL(url)
     const problem = getTargetUrlProblem(target)
 
@@ -47,9 +51,7 @@ export async function validateTargetUrl(url: string) {
         throw new Error(problem)
     }
 
-    const addresses = await lookup(getHostname(target), {
-        all: true
-    })
+    const addresses = await resolve(getHostname(target), signal)
 
     if (!addresses.length) {
         throw new Error('Hostname could not be resolved')

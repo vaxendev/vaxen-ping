@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createDeliveryProcessor, getDeliveryError, getDeliveryOutcome } from '../server/utils/webhookDelivery.ts'
+import {
+    createDeliveryProcessor,
+    getDeliveryError,
+    getDeliveryOutcome,
+    getNewDeliveries,
+    getRetryAfterMs,
+    getRetryDelay
+} from '../server/utils/webhookDelivery.ts'
 import { sendWebhook } from '../server/services/webhooks.ts'
 
 const url = 'https://example.com/hook/secret'
@@ -244,4 +251,51 @@ test('A delivery that no try could read or save is really sent once the database
     await run(attempt(1))
     assert.equal(state.sent, 1)
     assert.equal(state.row.status, 'DELIVERED')
+})
+
+test('Retry-After is read as seconds or as an HTTP date', () => {
+    const now = Date.parse('2026-12-30T12:00:00.000Z')
+
+    for (const [header, expected] of [
+        ['30', 30_000],
+        ['0', 0],
+        ['Wed, 30 Dec 2026 12:02:00 GMT', 120_000],
+        ['Wed, 30 Dec 2026 11:00:00 GMT', 0],
+        ['86400', 900_000],
+        ['Thu, 31 Dec 2026 12:00:00 GMT', 900_000],
+        ['9'.repeat(400), 900_000],
+        [null, 0], ['', 0], ['-5', 0], ['soon', 0], ['2026', 900_000], ['GMT', 0]
+    ]) {
+        assert.equal(getRetryAfterMs(header, now), expected, String(header))
+    }
+})
+
+test('The next try waits for the larger of the backoff and Retry-After', async () => {
+    const { run } = setup({ results: [{ ...refused, statusCode: 429, retryAfterMs: 60_000 }] })
+    const error = await run(attempt(1)).catch(error => error)
+
+    assert.equal(getRetryDelay(1, error), 60_000)
+    assert.equal(getRetryDelay(4, error), 80_000)
+    assert.deepEqual([1, 2, 3, 4].map(tries => getRetryDelay(tries, new Error('Database is down'))), [
+        10_000, 20_000, 40_000, 80_000
+    ])
+})
+
+test('Retry-After counts only for HTTP 429', async () => {
+    const send = statusCode => sendWebhook(url, 'TEST', null, async () => ({ statusCode, retryAfter: '60' }))
+
+    assert.equal((await send(429)).retryAfterMs, 60_000)
+    assert.equal((await send(503)).retryAfterMs, undefined)
+    assert.equal((await send(200)).retryAfterMs, undefined)
+})
+
+test('A user with 50 waiting deliveries gets no more of them', () => {
+    const waiting = event => ({ event, status: 'PENDING', errorMessage: null })
+    const refused = event => ({ event, status: 'FAILED', errorMessage: 'Too many notifications are waiting' })
+    const events = ['ENDPOINT_RECOVERED', 'ENDPOINT_SLOW']
+
+    assert.deepEqual(getNewDeliveries(events, 0), events.map(waiting))
+    assert.deepEqual(getNewDeliveries(events, 49), [waiting(events[0]), refused(events[1])])
+    assert.deepEqual(getNewDeliveries(events, 50), events.map(refused))
+    assert.deepEqual(getNewDeliveries(events, 55), events.map(refused))
 })

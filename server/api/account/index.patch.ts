@@ -1,10 +1,10 @@
 import argon2 from 'argon2'
 import { accountUpdateSchema } from '#shared/schemas/account'
 import { Prisma } from '../../generated/prisma/client'
-import { limitPasswordCheck } from '../../utils/accountRateLimit'
+import { limitPasswordCheck, limitVerificationMail } from '../../utils/accountRateLimit'
 import { lockUser } from '../../utils/authTokens'
 import { getEmailFilter } from '../../utils/emailFilter'
-import { queueMail } from '../../utils/mailer'
+import { isMailAvailable, queueMail } from '../../utils/mailer'
 import { withPasswordLimit } from '../../utils/passwordLimiter'
 import { prisma } from '../../utils/prisma'
 import { requireSession } from '../../utils/session'
@@ -42,6 +42,8 @@ export default defineEventHandler(async (event) => {
         if (!await withPasswordLimit(event, () => argon2.verify(passwordHash, currentPassword ?? ''))) {
             throw wrongPassword()
         }
+
+        if (isMailAvailable()) await limitVerificationMail(event, userId)
 
         await prisma.$transaction(async (tx) => {
             await lockUser(tx, userId)

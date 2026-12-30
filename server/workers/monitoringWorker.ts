@@ -1,13 +1,12 @@
 import { addChecks, MONITORING_QUEUE } from '../queues/monitoringQueue'
-import { addNotification } from '../queues/notificationsQueue'
+import { addWebhooks } from '../queues/notificationsQueue'
 import { runCleanup } from '../services/cleanup'
 import { monitorEndpoint } from '../services/monitoring'
+import { getErrorName } from '../utils/errorName'
 import { CHECK_CONCURRENCY, isDue } from '../utils/monitoringLimits'
 import { prisma } from '../utils/prisma'
 import { createThrottledLog } from '../utils/throttledLog'
 import { startWorker } from './startWorker'
-
-const getErrorName = (error: unknown) => error instanceof Error ? error.name : 'Unknown error'
 
 const logScanError = createThrottledLog()
 
@@ -38,10 +37,10 @@ async function queuePendingDeliveries(now: Date) {
         },
         orderBy: { createdAt: 'asc' },
         select: { id: true },
-        take: 100
+        take: 1000
     })
 
-    await Promise.all(deliveries.map(({ id }) => addNotification('webhook', { deliveryId: id })))
+    await addWebhooks(deliveries.map(({ id }) => id))
 }
 
 async function runScan() {

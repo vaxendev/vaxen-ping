@@ -1,4 +1,5 @@
 import { defaultSettings, retentionDays } from '#shared/utils/settings'
+import { getErrorName } from '../utils/errorName'
 import { getRetentionCutoff } from '../utils/logRetention'
 import { prisma } from '../utils/prisma'
 
@@ -34,8 +35,8 @@ export async function runCleanup(now: Date): Promise<void> {
             if (count > 0) {
                 console.log(`[Cleanup] Deleted ${name}: ${count}`)
             }
-        } catch {
-            console.error(`[Cleanup] Could not delete ${name}`)
+        } catch (error: unknown) {
+            console.error(`[Cleanup] Could not delete ${name} (${getErrorName(error)})`)
         }
     }
 }

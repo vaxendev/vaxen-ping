@@ -13,13 +13,13 @@ interface PublicFetchOptions {
 export async function publicFetch(
     url: string,
     { method, timeoutMs, headers, body, httpsOnly }: PublicFetchOptions
-): Promise<{ statusCode: number }> {
+): Promise<{ statusCode: number, retryAfter: string | null }> {
     if (httpsOnly && new URL(url).protocol !== 'https:') {
         throw new Error('Invalid URL protocol')
     }
 
     const signal = AbortSignal.timeout(timeoutMs)
-    const { target, addresses } = await abortable(validateTargetUrl(url), signal)
+    const { target, addresses } = await abortable(validateTargetUrl(url, signal), signal)
     const address = addresses[0]
 
     if (!address) {
@@ -52,7 +52,7 @@ export async function publicFetch(
         // The answer counts, even if closing the connection fails
         await response.body?.cancel().catch(() => {})
 
-        return { statusCode: response.status }
+        return { statusCode: response.status, retryAfter: response.headers.get('retry-after') }
     } finally {
         await dispatcher.destroy().catch(() => {})
     }

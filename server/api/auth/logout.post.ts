@@ -1,13 +1,11 @@
 import { prisma } from '../../utils/prisma'
-import { createHash } from 'node:crypto'
+import { hashAuthToken } from '../../utils/authTokens'
 
 export default defineEventHandler(async (event) => {
     const token = getCookie(event, 'session')
 
     if (token) {
-        const tokenHash = createHash('sha256')
-            .update(token)
-            .digest('hex')
+        const tokenHash = hashAuthToken(token)
     
         await prisma.session.deleteMany({
             where: {

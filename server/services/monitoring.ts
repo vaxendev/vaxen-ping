@@ -1,5 +1,5 @@
 import type { Endpoint, Prisma, WebhookEvent } from '../generated/prisma/client'
-import { addNotification } from '../queues/notificationsQueue'
+import { addWebhooks } from '../queues/notificationsQueue'
 import { prisma } from '../utils/prisma'
 import { checkEndpointV2 } from '../utils/checkEndpointV2'
 import { getCheckErrorMessage } from '../utils/checkErrorMessage'
@@ -9,6 +9,7 @@ import { LOCK_GRACE_MS } from '../utils/monitoringLimits'
 import { getStatusEvents } from '../utils/statusEvents'
 import { createThrottledLog } from '../utils/throttledLog'
 import { getUserSettings } from '../utils/userSettings'
+import { getNewDeliveries } from '../utils/webhookDelivery'
 import type { WebhookPayload } from '../utils/webhookMessage'
 
 type CheckResult = Awaited<ReturnType<typeof checkEndpointV2>>
@@ -63,7 +64,7 @@ function getPayload(
 
 async function queueDeliveries(ids: string[]) {
     try {
-        await Promise.all(ids.map(deliveryId => addNotification('webhook', { deliveryId })))
+        await addWebhooks(ids)
     } catch {
         // The scan queues pending deliveries again
         logQueueingError('[Webhook] Could not queue a delivery')
@@ -141,17 +142,22 @@ export async function monitorEndpoint(id: string, userId?: string) {
                 }
             })
 
+            if (!events.length) return []
+
+            const pendingCount = await tx.webhookDelivery.count({
+                where: { userId: endpoint.userId, status: 'PENDING' }
+            })
             const deliveries = await tx.webhookDelivery.createManyAndReturn({
-                data: events.map(event => ({
+                data: getNewDeliveries(events, pendingCount).map(delivery => ({
+                    ...delivery,
                     userId: endpoint.userId,
                     endpointId: endpoint.id,
-                    event,
-                    payload: getPayload(event, endpoint, result, settings.slowThresholdMs) as unknown as Prisma.InputJsonObject
+                    payload: getPayload(delivery.event, endpoint, result, settings.slowThresholdMs) as unknown as Prisma.InputJsonObject
                 })),
-                select: { id: true }
+                select: { id: true, status: true }
             })
 
-            return deliveries.map(({ id }) => id)
+            return deliveries.filter(({ status }) => status === 'PENDING').map(({ id }) => id)
         })
 
         if (!deliveryIds) {

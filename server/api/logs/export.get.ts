@@ -1,7 +1,9 @@
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import { enforceRateLimit } from '../../utils/authRateLimit'
 import { getCheckErrorMessage } from '../../utils/checkErrorMessage'
 import { toCsvRow } from '../../utils/csv'
+import { EXPORT_LIMIT } from '../../utils/monitoringLimits'
 import { prisma } from '../../utils/prisma'
 import { requireSession } from '../../utils/session'
 
@@ -12,6 +14,8 @@ const readLogs = (userId: string, last?: { id: string, checkedAt: Date }) => pri
     where: {
         endpoint: { userId },
         ...(last && {
+            // The OR alone cannot use the index
+            checkedAt: { lte: last.checkedAt },
             OR: [
                 { checkedAt: { lt: last.checkedAt } },
                 { checkedAt: last.checkedAt, id: { lt: last.id } }
@@ -57,6 +61,9 @@ async function* getCsv(userId: string, logs: Awaited<ReturnType<typeof readLogs>
 export default defineEventHandler(async (event) => {
     try {
         const { userId } = await requireSession(event)
+
+        await enforceRateLimit(event, `logs-export:${userId}`, EXPORT_LIMIT.limit, EXPORT_LIMIT.windowSeconds)
+
         // Read before the headers are sent, so that a database error still gives a 500
         const firstLogs = await readLogs(userId)
 
