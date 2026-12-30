@@ -7,3 +7,7 @@ body,
     height: 100%;
     overflow: hidden;
 }
+
+.font-brand {
+    font-family: 'Archivo', ui-sans-serif, system-ui, sans-serif;
+}
