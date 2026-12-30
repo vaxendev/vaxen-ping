@@ -1,24 +1,32 @@
-import { closeMonitoringQueue, startSchedulers } from '../queues/monitoringQueue'
+import { closeMonitoringQueue, refreshSchedulers } from '../queues/monitoringQueue'
 import { closeNotificationsQueue } from '../queues/notificationsQueue'
+import { SCHEDULER_REFRESH_MS, SCHEDULER_RETRY_MS } from '../utils/monitoringLimits'
 import { getMonitoringRole } from '../utils/monitoringRole'
+import { createThrottledLog } from '../utils/throttledLog'
 import { startMonitoringWorker } from '../workers/monitoringWorker'
 import { startNotificationsWorker } from '../workers/notificationsWorker'
 import type { RunningWorker } from '../workers/startWorker'
 
-const SCHEDULER_RETRY_MS = 5000
+const logSchedulerError = createThrottledLog()
 
 export default defineNitroPlugin((nitroApp) => {
     const role = getMonitoringRole(process.env.MONITORING_ROLE)
     const workers: RunningWorker[] = []
-    let retryTimer: NodeJS.Timeout | undefined
+    let timer: NodeJS.Timeout | undefined
     let isClosing = false
 
+    // Repeated so that monitoring recovers when Redis loses its data
     const schedule = async () => {
+        let delay = SCHEDULER_REFRESH_MS
+
         try {
-            await startSchedulers()
+            await refreshSchedulers()
         } catch {
-            if (!isClosing) retryTimer = setTimeout(schedule, SCHEDULER_RETRY_MS)
+            delay = SCHEDULER_RETRY_MS
+            if (!isClosing) logSchedulerError('[Monitoring] Could not refresh the schedulers')
         }
+
+        if (!isClosing) timer = setTimeout(schedule, delay)
     }
 
     if (role !== 'web') {
@@ -42,7 +50,7 @@ export default defineNitroPlugin((nitroApp) => {
 
     nitroApp.hooks.hook('close', async () => {
         isClosing = true
-        clearTimeout(retryTimer)
+        clearTimeout(timer)
         await Promise.all(workers.map(worker => worker.close()))
         await Promise.all([closeMonitoringQueue(), closeNotificationsQueue()])
     })

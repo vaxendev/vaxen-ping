@@ -7,6 +7,7 @@ export const MONITORING_QUEUE = 'api-monitor-checks'
 
 const jobOptions = { removeOnComplete: true, removeOnFail: true }
 
+let hasStarted = false
 let current: { queue: Queue, connection: ReturnType<typeof createQueueConnection> } | null = null
 
 function getQueue() {
@@ -18,7 +19,7 @@ function getQueue() {
         current = { queue, connection }
     }
 
-    return current.queue
+    return current
 }
 
 // BullMQ waits without limit while Redis is down
@@ -29,18 +30,23 @@ export async function addChecks(ids: string[]): Promise<void> {
     if (!ids.length) return
 
     // Jobs without a priority run first, so the scan overtakes a backlog of checks
-    await withTimeout(getQueue().addBulk(ids.map(id => ({
+    await withTimeout(getQueue().queue.addBulk(ids.map(id => ({
         name: 'check',
         data: { endpointId: id },
         opts: { ...jobOptions, jobId: `check-${id}`, priority: 1 }
     }))))
 }
 
-export async function startSchedulers(): Promise<void> {
-    const queue = getQueue()
+// Safe to repeat: an existing scheduler keeps the time of its next job
+export async function refreshSchedulers(): Promise<void> {
+    const { queue, connection } = getQueue()
 
-    // Without this, every retry during an outage would leave commands waiting for the connection
     await withTimeout(queue.waitUntilReady())
+
+    // Commands sent during an outage would pile up and all run after the reconnect
+    if (connection.status !== 'ready') {
+        throw new Error('Redis is not connected')
+    }
 
     await withTimeout(queue.upsertJobScheduler(
         'scan',
@@ -52,7 +58,11 @@ export async function startSchedulers(): Promise<void> {
         { every: CLEANUP_INTERVAL_MS },
         { name: 'cleanup', opts: jobOptions }
     ))
-    await withTimeout(queue.add('cleanup', {}, { ...jobOptions, jobId: 'cleanup-start' }))
+
+    if (!hasStarted) {
+        await withTimeout(queue.add('cleanup', {}, { ...jobOptions, jobId: 'cleanup-start' }))
+        hasStarted = true
+    }
 }
 
 export async function closeMonitoringQueue(): Promise<void> {

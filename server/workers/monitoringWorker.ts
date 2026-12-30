@@ -7,6 +7,8 @@ import { prisma } from '../utils/prisma'
 import { createThrottledLog } from '../utils/throttledLog'
 import { startWorker } from './startWorker'
 
+const getErrorName = (error: unknown) => error instanceof Error ? error.name : 'Unknown error'
+
 const logScanError = createThrottledLog()
 
 async function queueDueChecks(now: Date) {
@@ -49,7 +51,7 @@ async function runScan() {
         await queueDueChecks(now)
         await queuePendingDeliveries(now)
     } catch (error: unknown) {
-        logScanError(`[Monitoring] Scan failed: ${error instanceof Error ? error.name : 'Unknown error'}`)
+        logScanError(`[Monitoring] Scan failed: ${getErrorName(error)}`)
     }
 }
 
@@ -76,7 +78,7 @@ async function runCheck(id: string) {
     } catch (error: unknown) {
         if (isError(error) && [404, 409].includes(error.statusCode)) return
 
-        console.error(`[Monitoring] Check failed: ${id}`)
+        console.error(`[Monitoring] Check failed: ${id} (${getErrorName(error)})`)
     }
 }
 

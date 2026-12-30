@@ -1,4 +1,7 @@
 import { createClient } from 'redis'
+import { createThrottledLog } from './throttledLog'
+
+const logError = createThrottledLog()
 
 const redis = createClient({
     url: process.env.REDIS_URL,
@@ -15,9 +18,7 @@ const redis = createClient({
     }
 })
 
-redis.on('error', () => {
-    console.error('[Redis] Connection error');
-})
+redis.on('error', () => logError('[Redis] Connection error'))
 
 let connectionPromise: Promise<unknown> | null = null
 

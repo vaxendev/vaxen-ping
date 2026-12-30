@@ -5,7 +5,7 @@ import { getCheckGuard } from '../utils/checkGuard'
 import { acquireCheckLock, releaseCheckLock } from '../utils/checkLock'
 import { LOCK_GRACE_MS } from '../utils/monitoringLimits'
 
-export async function monitorEndpoint(id: string, userId?: string) {
+async function getEndpoint(id: string, userId?: string) {
     const endpoint = await prisma.endpoint.findUnique({
         where: {
             id,
@@ -20,14 +20,13 @@ export async function monitorEndpoint(id: string, userId?: string) {
         })
     }
 
-    if (endpoint.isPaused) {
-        throw createError({
-            statusCode: 409,
-            statusMessage: 'Endpoint is paused'
-        })
-    }
+    return endpoint
+}
 
-    const lock = await acquireCheckLock(id, endpoint.timeout + LOCK_GRACE_MS).catch(() => {
+export async function monitorEndpoint(id: string, userId?: string) {
+    const { timeout } = await getEndpoint(id, userId)
+
+    const lock = await acquireCheckLock(id, timeout + LOCK_GRACE_MS).catch(() => {
         throw createError({
             statusCode: 503,
             statusMessage: 'Service temporarily unavailable'
@@ -42,6 +41,16 @@ export async function monitorEndpoint(id: string, userId?: string) {
     }
 
     try {
+        // The endpoint may have changed, or another check may have finished, before the lock was taken
+        const endpoint = await getEndpoint(id, userId)
+
+        if (endpoint.isPaused) {
+            throw createError({
+                statusCode: 409,
+                statusMessage: 'Endpoint is paused'
+            })
+        }
+
         const result = await checkEndpointV2({
             url: endpoint.url,
             method: endpoint.method,
