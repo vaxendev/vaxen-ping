@@ -19,8 +19,8 @@ export default defineEventHandler(async (event) => {
 
         await limitForgotPasswordEmail(event, email)
 
-        // Addresses are unique only with their case. The oldest accounts come first, so
-        // that nobody can push one out by registering other spellings of its address.
+        // Accounts from before registration ignored case can share an address in different
+        // spellings. The oldest come first, so that later ones cannot push the first one out.
         const users = await prisma.user.findMany({
             where: { email: getEmailFilter(email), isActive: true },
             orderBy: { createdAt: 'asc' },
