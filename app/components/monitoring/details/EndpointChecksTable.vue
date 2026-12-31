@@ -136,6 +136,7 @@ const { data, status: requestStatus, error, refresh } = useFetch(() => `/api/end
         pageSize,
         status: statusFilter
     },
+    enabled: () => !!user.value,
     cache: 'no-store',
     transform: (response) => {
         lastResponse.value = response

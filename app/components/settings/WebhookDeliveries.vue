@@ -80,6 +80,7 @@ const lastResponse = shallowRef<FetchResult<'/api/settings/webhook/deliveries', 
 
 const { data, status, error, refresh } = useFetch('/api/settings/webhook/deliveries', {
     key: computed(() => `webhook-deliveries:${user.value?.id ?? 'guest'}`),
+    enabled: () => !!user.value,
     cache: 'no-store',
     transform: (response) => {
         lastResponse.value = response

@@ -122,6 +122,7 @@ const { data: stats, status: statsStatus, error: statsError, refresh: refreshSta
     () => `/api/endpoints/${id.value}/stats`,
     {
         key: statsKey,
+        enabled: () => !!user.value,
         cache: 'no-store',
         default: useKeptData(statsKey)
     }

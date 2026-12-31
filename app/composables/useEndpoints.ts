@@ -8,6 +8,7 @@ export const useEndpoints = () => {
 
     const { data, status, error, refresh } = useFetch('/api/endpoints', {
         key,
+        enabled: () => !!user.value,
         cache: 'no-store',
         default: useKeptData(key),
         onResponse: ({ response }) => {

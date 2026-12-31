@@ -124,6 +124,7 @@ const toast = useToast()
 
 const { data, status, error, refresh } = useFetch<AccountSession[]>('/api/account/sessions', {
     key: computed(() => `sessions:${user.value?.id ?? 'guest'}`),
+    enabled: () => !!user.value,
     cache: 'no-store'
 })
 

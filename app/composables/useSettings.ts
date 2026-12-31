@@ -4,6 +4,7 @@ export const useSettings = () => {
 
     const { data: saved, status, error, refresh } = useFetch<Settings>('/api/settings', {
         key: computed(() => `settings:${user.value?.id ?? 'guest'}`),
+        enabled: () => !!user.value,
         cache: 'no-store'
     })
 

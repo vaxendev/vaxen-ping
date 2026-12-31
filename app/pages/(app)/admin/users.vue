@@ -202,6 +202,7 @@ const lastResponse = shallowRef<UserList>()
 const { data, status, error, refresh } = useFetch('/api/admin/users', {
     key: computed(() => `admin-users:${user.value?.id ?? 'guest'}`),
     query: { page, pageSize, search: debouncedSearch },
+    enabled: () => !!user.value,
     cache: 'no-store',
     transform: (response: UserList) => {
         lastResponse.value = response
