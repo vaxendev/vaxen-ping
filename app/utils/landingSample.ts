@@ -71,7 +71,7 @@ export const sampleAlerts: { offline: SampleAlert, recovered: SampleAlert } = {
         fields: [
             { name: 'Status code', value: '200' },
             { name: 'Response time', value: '184 ms' },
-            { name: 'Downtime', value: '12m' }
+            { name: 'Downtime', value: '12 min' }
         ]
     }
 }

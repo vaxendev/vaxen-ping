@@ -69,7 +69,7 @@ export default defineEventHandler(async (event) => {
 
         setResponseHeaders(event, {
             'Content-Type': 'text/csv; charset=utf-8',
-            'Content-Disposition': `attachment; filename="api-monitor-logs-${new Date().toISOString().slice(0, 10)}.csv"`,
+            'Content-Disposition': `attachment; filename="vaxen-ping-logs-${new Date().toISOString().slice(0, 10)}.csv"`,
             'Cache-Control': 'no-store'
         })
 

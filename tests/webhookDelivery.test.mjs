@@ -109,7 +109,7 @@ test('A webhook is sent as JSON over https with a time limit', async () => {
         method: 'POST',
         timeoutMs: 10_000,
         httpsOnly: true,
-        headers: { 'Content-Type': 'application/json', 'User-Agent': 'api-monitor' }
+        headers: { 'Content-Type': 'application/json', 'User-Agent': 'vaxen-ping' }
     })
     assert.equal(JSON.parse(body).event, 'test')
 })

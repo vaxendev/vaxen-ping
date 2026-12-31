@@ -31,33 +31,20 @@
                 @submit="onSubmit"
             >
                 <UFormField label="New password" name="password">
-                    <UInput
+                    <PasswordInput
                         v-model="state.password"
+                        label="new password"
                         autocomplete="new-password"
-                        :type="showPassword ? 'text' : 'password'"
                         size="xl"
                         class="w-full"
-                    >
-                        <template #trailing>
-                            <UButton
-                                type="button"
-                                :aria-label="showPassword ? 'Hide passwords' : 'Show passwords'"
-                                :icon="showPassword ? 'i-lucide-eye-off' : 'i-lucide-eye'"
-                                color="neutral"
-                                variant="ghost"
-                                size="sm"
-                                class="cursor-pointer"
-                                @click="showPassword = !showPassword"
-                            />
-                        </template>
-                    </UInput>
+                    />
                 </UFormField>
 
                 <UFormField label="Confirm password" name="confirmPassword">
-                    <UInput
+                    <PasswordInput
                         v-model="state.confirmPassword"
+                        label="password confirmation"
                         autocomplete="new-password"
-                        :type="showPassword ? 'text' : 'password'"
                         size="xl"
                         class="w-full"
                     />
@@ -103,7 +90,6 @@ const toast = useToast()
 
 const status = ref<'checking' | 'ready' | 'invalid'>('checking')
 const pending = ref(false)
-const showPassword = ref(false)
 
 const state = reactive({
     token: '',

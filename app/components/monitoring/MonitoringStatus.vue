@@ -29,6 +29,7 @@ const props = defineProps<{
 }>()
 
 const displays = {
+    unreachable: { label: 'Cannot reach the server', color: 'bg-warning' },
     empty: { label: 'No endpoints', color: 'bg-accented' },
     paused: { label: 'All endpoints paused', color: 'bg-accented' },
     delayed: { label: 'Checks are delayed', color: 'bg-warning' },

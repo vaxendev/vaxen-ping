@@ -83,7 +83,7 @@
         <UModal
             v-model:open="confirming"
             title="Sign out all other sessions?"
-            description="Every device except this one has to sign in again."
+            description="Every device except this one has to log in again."
             :content="{ onCloseAutoFocus: onDialogClosed }"
         >
             <template #footer>

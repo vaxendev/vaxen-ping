@@ -148,7 +148,7 @@ const currentPage = computed(() => {
     }
 
     return pages[route.path] ?? {
-        title: 'API Monitor',
+        title: 'VaxenPing',
         description: ''
     }
 })

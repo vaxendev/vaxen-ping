@@ -124,7 +124,8 @@ const chartOptions = computed(() => ({
             },
             ticks: {
                 color: colors.value.text,
-                maxTicksLimit: 6
+                maxTicksLimit: 6,
+                callback: (value: number | string) => `${value} ms`
             },
             border: {
                 display: false

@@ -9,15 +9,15 @@ const mails: Record<MailType, {
 }> = {
     PASSWORD_RESET: {
         path: '/reset-password',
-        subject: 'Reset your API Monitor password',
-        intro: 'Someone asked to reset the password of your API Monitor account.',
+        subject: 'Reset your VaxenPing password',
+        intro: 'Someone asked to reset the password of your VaxenPing account.',
         action: 'Choose a new password',
         note: 'The link works once within 30 minutes. If this was not you, ignore this mail and your password stays the same.'
     },
     EMAIL_VERIFICATION: {
         path: '/verify-email',
-        subject: 'Verify your email address for API Monitor',
-        intro: 'Please confirm that this address belongs to your API Monitor account.',
+        subject: 'Verify your email address for VaxenPing',
+        intro: 'Please confirm that this address belongs to your VaxenPing account.',
         action: 'Verify email address',
         note: 'The link works once within 24 hours. If you do not have an account, ignore this mail.'
     }

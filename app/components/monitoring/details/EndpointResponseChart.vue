@@ -10,7 +10,7 @@
             <USelect
                 v-model="selectedPeriod"
                 :items="periods"
-                aria-label="Time range"
+                aria-label="Response time range"
                 class="w-40"
             />
         </div>
