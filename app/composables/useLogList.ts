@@ -46,7 +46,7 @@ export const useLogList = () => {
     // useFetch falls back to default() on an error, so this keeps the rows and the page
     const lastResponse = shallowRef<FetchResult<'/api/logs', 'get'>>()
 
-    const { data, status, error, refresh } = useFetch('/api/logs', {
+    const { data, status, error, refresh } = useSessionFetch('/api/logs', {
         key: computed(() => getLogKeys(user.value?.id).list),
         query: {
             page,

@@ -2,7 +2,7 @@ export const useSettings = () => {
     const { user, redirectIfSignedOut } = useAuth()
     const toast = useToast()
 
-    const { data: saved, status, error, refresh } = useFetch<Settings>('/api/settings', {
+    const { data: saved, status, error, refresh } = useSessionFetch<Settings>('/api/settings', {
         key: computed(() => `settings:${user.value?.id ?? 'guest'}`),
         enabled: () => !!user.value,
         cache: 'no-store'
@@ -42,8 +42,6 @@ export const useSettings = () => {
     })
 
     const isValid = computed(() => Object.keys(errors.value).length === 0)
-
-    watch(error, error => error && redirectIfSignedOut(error))
 
     // The threshold is hidden while slow alerts are off, so its error could not be fixed
     watch(() => form.notifySlow, (notifySlow) => {

@@ -16,6 +16,11 @@ export const sendInChunks = async (
     const failedIds: string[] = []
 
     for (const part of chunk(ids, BULK_SIZE)) {
+        if ((error as { statusCode?: number } | undefined)?.statusCode === 401) {
+            failedIds.push(...part)
+            continue
+        }
+
         try {
             count += (await send(part)).count
         } catch (cause) {

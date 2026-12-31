@@ -129,7 +129,7 @@ watch([statusFilter, pageSize], () => {
 // useFetch falls back to default() on an error, so this keeps the rows and the page
 const lastResponse = shallowRef<FetchResult<'/api/endpoints/:id/logs', 'get'>>()
 
-const { data, status: requestStatus, error, refresh } = useFetch(() => `/api/endpoints/${props.endpointId}/logs`, {
+const { data, status: requestStatus, error, refresh } = useSessionFetch(() => `/api/endpoints/${props.endpointId}/logs`, {
     key: computed(() => getLogKeys(user.value?.id, props.endpointId).endpointChecks),
     query: {
         page,

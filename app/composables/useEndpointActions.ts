@@ -17,7 +17,7 @@ const countEndpoints = (count: number) => `${count} ${count === 1 ? 'endpoint' :
 
 export const useEndpointActions = () => {
     const toast = useToast()
-    const { user } = useAuth()
+    const { user, redirectIfSignedOut } = useAuth()
 
     const endpointsKey = computed(() =>
         `endpoints:${user.value?.id ?? 'guest'}`
@@ -44,6 +44,8 @@ export const useEndpointActions = () => {
                 color: 'success'
             })
         } catch (error) {
+            if (await redirectIfSignedOut(error)) return
+
             toast.add({
                 title: 'Failed to update endpoint',
                 description: getServerMessage(error),
@@ -68,6 +70,8 @@ export const useEndpointActions = () => {
                 color: 'success'
             })
         } catch (error) {
+            if (await redirectIfSignedOut(error)) return
+
             toast.add({
                 title: 'Failed to check endpoint',
                 description: getServerMessage(error),
@@ -94,6 +98,8 @@ export const useEndpointActions = () => {
 
             return true
         } catch (error) {
+            if (await redirectIfSignedOut(error)) return false
+
             toast.add({
                 title: 'Failed to delete endpoint',
                 description: getServerMessage(error),
@@ -120,6 +126,8 @@ export const useEndpointActions = () => {
 
             return { success: true }
         } catch (error) {
+            if (await redirectIfSignedOut(error)) return { success: false }
+
             const urlError = getUrlError(error)
 
             if (urlError) return { success: false, urlError }
@@ -156,6 +164,8 @@ export const useEndpointActions = () => {
 
             return { success: true }
         } catch (error) {
+            if (await redirectIfSignedOut(error)) return { success: false }
+
             const urlError = getUrlError(error)
 
             if (urlError) return { success: false, urlError }
@@ -176,6 +186,8 @@ export const useEndpointActions = () => {
         send: (ids: string[]) => Promise<{ count: number }>
     ) => {
         const { count, failedIds, error } = await sendInChunks(ids, send)
+
+        if (error && await redirectIfSignedOut(error)) return failedIds
 
         await refreshNuxtData([
             endpointsKey.value,

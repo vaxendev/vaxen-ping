@@ -6,7 +6,7 @@ export const useEndpoints = () => {
     // Server time, because lastCheckAt comes from the server and the clock of the browser may be wrong
     const fetchedAt = useState('endpoints:fetched-at', () => Date.now())
 
-    const { data, status, error, refresh } = useFetch('/api/endpoints', {
+    const { data, status, error, refresh } = useSessionFetch('/api/endpoints', {
         key,
         enabled: () => !!user.value,
         cache: 'no-store',

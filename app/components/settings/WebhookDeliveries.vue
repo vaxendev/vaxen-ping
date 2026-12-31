@@ -73,12 +73,12 @@ const statuses = {
     FAILED: { label: 'Failed', icon: 'i-lucide-circle-x', color: 'text-error' }
 }
 
-const { user, redirectIfSignedOut } = useAuth()
+const { user } = useAuth()
 
 // useFetch falls back to default() on an error, so this keeps the list after a failed poll
 const lastResponse = shallowRef<FetchResult<'/api/settings/webhook/deliveries', 'get'>>()
 
-const { data, status, error, refresh } = useFetch('/api/settings/webhook/deliveries', {
+const { data, status, error, refresh } = useSessionFetch('/api/settings/webhook/deliveries', {
     key: computed(() => `webhook-deliveries:${user.value?.id ?? 'guest'}`),
     enabled: () => !!user.value,
     cache: 'no-store',
@@ -92,8 +92,6 @@ const { data, status, error, refresh } = useFetch('/api/settings/webhook/deliver
 
 // Server-rendered data arrives without a transform call in the browser
 lastResponse.value ??= data.value
-
-watch(error, error => error && redirectIfSignedOut(error))
 
 usePolling(refresh)
 

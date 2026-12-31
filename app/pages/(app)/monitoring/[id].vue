@@ -118,7 +118,7 @@ const endpoint = computed(() => {
 
 const statsKey = computed(() => getLogKeys(user.value?.id, id.value).endpointStats)
 
-const { data: stats, status: statsStatus, error: statsError, refresh: refreshStats } = useFetch(
+const { data: stats, status: statsStatus, error: statsError, refresh: refreshStats } = useSessionFetch(
     () => `/api/endpoints/${id.value}/stats`,
     {
         key: statsKey,

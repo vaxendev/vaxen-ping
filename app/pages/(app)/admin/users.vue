@@ -199,7 +199,7 @@ watch([debouncedSearch, pageSize], () => {
 // useFetch falls back to default() on an error, so this keeps the rows and the page
 const lastResponse = shallowRef<UserList>()
 
-const { data, status, error, refresh } = useFetch('/api/admin/users', {
+const { data, status, error, refresh } = useSessionFetch('/api/admin/users', {
     key: computed(() => `admin-users:${user.value?.id ?? 'guest'}`),
     query: { page, pageSize, search: debouncedSearch },
     enabled: () => !!user.value,

@@ -3,7 +3,7 @@ export const useLogSummary = () => {
 
     const key = computed(() => getLogKeys(user.value?.id).summary)
 
-    const { data, status, error, refresh } = useFetch('/api/logs/summary', {
+    const { data, status, error, refresh } = useSessionFetch('/api/logs/summary', {
         key,
         enabled: () => !!user.value,
         cache: 'no-store',

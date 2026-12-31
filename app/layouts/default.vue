@@ -29,13 +29,6 @@ import type { ComponentPublicInstance } from 'vue'
 
 const route = useRoute()
 
-const { redirectIfSignedOut } = useAuth()
-
-const { error } = useEndpoints()
-
-// Failed polls keep the old data, so an ended session would otherwise go unnoticed
-watch(error, error => error && redirectIfSignedOut(error))
-
 const header = useTemplateRef<ComponentPublicInstance>('header')
 
 // The panel scrolls instead of the window, so the router does not reset it

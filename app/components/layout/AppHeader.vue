@@ -166,7 +166,7 @@ const canCheck = computed(() => (endpoints.value ?? []).some(endpoint =>
 const pending = ref(false)
 const checking = ref(false)
 
-const { user } = useAuth()
+const { user, redirectIfSignedOut } = useAuth()
 
 const toast = useToast()
 
@@ -221,6 +221,8 @@ const checkNow = async () => {
             ...logKeys.value
         ])
     } catch (error) {
+        if (await redirectIfSignedOut(error)) return
+
         toast.add({
             title: route.path.startsWith('/monitoring/')
                 ? 'Failed to check endpoint'

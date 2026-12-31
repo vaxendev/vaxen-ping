@@ -122,7 +122,7 @@ const { user, redirectIfSignedOut } = useAuth()
 
 const toast = useToast()
 
-const { data, status, error, refresh } = useFetch<AccountSession[]>('/api/account/sessions', {
+const { data, status, error, refresh } = useSessionFetch<AccountSession[]>('/api/account/sessions', {
     key: computed(() => `sessions:${user.value?.id ?? 'guest'}`),
     enabled: () => !!user.value,
     cache: 'no-store'
@@ -137,8 +137,6 @@ const sessions = computed(() =>
 )
 
 const hasOthers = computed(() => sessions.value.some(item => !item.isCurrent))
-
-watch(error, error => error && redirectIfSignedOut(error))
 
 function focusList(index = -1) {
     const buttons = list.value?.querySelectorAll('button')

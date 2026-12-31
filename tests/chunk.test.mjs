@@ -34,3 +34,18 @@ test('A failed part does not stop the others and its ids are returned', async ()
     assert.deepEqual(result.failedIds, ids.slice(100, 200))
     assert.equal(result.error, failure)
 })
+
+test('An ended session stops the sending and the ids left over are returned', async () => {
+    const signedOut = Object.assign(new Error('Invalid session'), { statusCode: 401 })
+    let calls = 0
+    const result = await sendInChunks(ids, async (part) => {
+        calls++
+        if (part.includes('id-100')) throw signedOut
+        return { count: part.length }
+    })
+
+    assert.equal(calls, 2)
+    assert.equal(result.count, 100)
+    assert.deepEqual(result.failedIds, ids.slice(100))
+    assert.equal(result.error, signedOut)
+})

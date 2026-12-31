@@ -15,7 +15,7 @@ export const useLogSeries = (range: Ref<number>, endpointId?: string) => {
     const loadedRanges = useState<Record<string, number>>('log-series:ranges', () => ({}))
     const getKeptData = useKeptData(key)
 
-    const { data, status, error, refresh } = useFetch('/api/logs/series', {
+    const { data, status, error, refresh } = useSessionFetch('/api/logs/series', {
         key,
         query: {
             range,

@@ -86,6 +86,7 @@ const props = defineProps<{
 }>()
 
 const { updateEndpoint } = useEndpointActions()
+const { redirectIfSignedOut } = useAuth()
 const toast = useToast()
 
 const loading = ref(false)
@@ -133,8 +134,9 @@ watch(
             }
 
             loaded.value = true
-        } catch {
+        } catch (error) {
             if (controller.signal.aborted) return
+            if (await redirectIfSignedOut(error)) return
 
             toast.add({
                 title: 'Failed to load endpoint',
