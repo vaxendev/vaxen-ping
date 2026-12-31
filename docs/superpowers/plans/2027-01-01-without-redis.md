@@ -17,6 +17,7 @@
 - A file imported by a test uses `.ts` in its relative value imports, and must not import `utils/prisma`, the generated Prisma client (types are fine), `#shared` values or Nitro auto-imports. The generated client cannot be loaded by `node --test`, because it imports `.js` names.
 - SQL functions take the database as their first parameter, `db: SqlDb`. The app passes `prisma` or a transaction, the tests pass a small `pg` wrapper. Give every SQL parameter an explicit cast.
 - Every due, lease and window comparison uses `now() AT TIME ZONE 'UTC'` in the statement. Never pass a JavaScript date for them, and never rely on a `CURRENT_TIMESTAMP` default in raw inserts.
+- `UPDATE ... RETURNING` does not keep the order of the CTE. The order decides only which rows a claim takes, so no code or test may rely on an order inside one batch.
 - No session advisory locks. No transaction or connection is held during an outgoing request.
 - Never read, print or commit `.env`. Never touch the databases `api_monitor` and `api_monitor_wt`, and never stop the PostgreSQL server on port 5432.
 - Never log webhook URLs, mail addresses, tokens or connection strings.
@@ -27,7 +28,7 @@
 
 1. **The database is away exactly when a webhook or mail was sent:** the result is saved after the outage and the same process does not send again. Tests in Tasks 1 and 2.
 2. **An endpoint whose check always ends in an unexpected error:** it must not be checked in a tight loop. Test in Task 2.
-3. **An endpoint is edited, paused or deleted while its check runs:** the old result is not saved, and editing does not break the lease. Test in Task 2.
+3. **An endpoint is edited or deleted while its check runs:** when the URL, method or expected status changed, or the endpoint is gone, the old result is not saved. A pause, or a new name, interval or timeout, behaves as today: the result is saved. No edit breaks the lease. Tests in Task 2.
 4. **A login name that is very long or contains a NUL character:** the rate limit counts it and does not answer `503`. Test in Task 3.
 5. **The API answers for endpoints:** the lease columns must not appear in them. Checked in Tasks 1 and 4.
 
@@ -176,14 +177,14 @@ ALTER TABLE "MailJob" ADD CONSTRAINT "MailJob_userId_fkey" FOREIGN KEY ("userId"
 - [ ] **Step 3: Hide the lease columns.** Pass `omit: omitCheckLease` to the four `prisma.endpoint` or `tx.endpoint` calls whose result is returned to the client: `findMany` in `index.get.ts`, `create` in `index.post.ts`, `findUnique` in `[id].get.ts`, `update` in `[id].patch.ts`.
 
 - [ ] **Step 4: Add `"test:db": "node --test --test-concurrency=1 tests/db/*.test.mjs"`** to `package.json`, and `tests/db/helpers.mjs` with:
-  - `openTestDatabase({ timezone, url } = {})`, which returns `{ db, pool, close }`. It throws `TEST_DATABASE_URL is not set` or `The name of the test database must end in _test` before it connects. It runs `prisma migrate deploy` once per test process, with `DATABASE_URL` set to the test URL for that child process and its output shown only on failure, with the connection string removed. `timezone` is passed as the `pg` option `options: '-c TimeZone=<value>'`.
+  - `openTestDatabase({ timezone, url } = {})`, which returns `{ db, pool, close }`. The pool has an `error` listener that does nothing, because a cut idle connection would otherwise end the test process. It throws `TEST_DATABASE_URL is not set` or `The name of the test database must end in _test` before it connects. It runs `prisma migrate deploy` once per test process, with `DATABASE_URL` set to the test URL for that child process and its output shown only on failure, with the connection string removed. `timezone` is passed as the `pg` option `options: '-c TimeZone=<value>'`.
   - `db` implements `SqlDb` on the pool: the strings are joined with `$1`, `$2` and so on, `$queryRaw` returns the rows and `$executeRaw` the row count.
   - `reset(db)` truncates `"User"` and `"RateLimit"` with `CASCADE`. Every test file calls it before each test and once at the end.
   - `addUser(db, values)`, `addEndpoint(db, values)`, `addDelivery(db, values)` insert a row with defaults and return its id. Times are given as `secondsAgo` and computed by the database in UTC.
   - `startDatabaseProxy(targetUrl)`, which returns `{ url, stop(), start(), close() }`: a `node:net` server on 127.0.0.1 that forwards to the test server. `stop` cuts all connections and refuses new ones on the same port until `start`.
 
 - [ ] **Step 5: Write `tests/db/migration.test.mjs`:**
-  - `The migrations and the Prisma schema agree`: `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code` exits with 0.
+  - `The migrations and the Prisma schema agree`: after `openTestDatabase`, and with `DATABASE_URL` set to `TEST_DATABASE_URL` for the child process, `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code` exits with 0.
   - `The migration keeps existing rows`: in a second database whose name ends in `_upgrade_test`, created and dropped by the test, apply the SQL of all earlier migrations, insert a user, an endpoint and a pending delivery, apply the new file, and expect the same rows with `null` in the four new columns.
   - `A database whose name does not end in _test is refused`: `assert.rejects(openTestDatabase({ url: 'postgresql://test@127.0.0.1:1/other' }), /must end in _test/)`.
 
@@ -195,14 +196,15 @@ ALTER TABLE "MailJob" ADD CONSTRAINT "MailJob_userId_fkey" FOREIGN KEY ("userId"
   - `A job that throws frees its slot and does not stop the poller`.
   - `A failed claim is logged, waits and is repeated`: one failure and then a job, which runs, with one log line that has no text of the error message.
   - `A claim that never answers counts as failed`: `claimTimeoutMs: 10`, then the next claim runs.
+  - `Jobs of a claim that answers too late are run`: the claim resolves with one job after its time limit, and the job runs once. The same after `close` was called: the job does not run.
   - `Close claims nothing new and waits for running jobs`, including the jobs of a claim that was under way.
   - `Close gives up after its time limit`: a job that never ends and `closeTimeoutMs: 20`.
 
-- [ ] **Step 7: Implement.** Run `pnpm test` first and see the new tests fail for missing modules. Rules for the poller that the tests leave open: one claim at a time, the first one at once, `claim` wrapped in `abortable` with `AbortSignal.timeout(claimTimeoutMs)`, the log message is `[<name>] Could not claim jobs (<getErrorName>)` through `createThrottledLog`, and a job that throws is logged as `[<name>] Job failed (<getErrorName>)`. A free slot does not shorten the wait after a failed claim.
+- [ ] **Step 7: Implement.** Run `pnpm test` first and see the new tests fail for missing modules. Rules for the poller that the tests leave open: one claim at a time, the first one at once, `claim` wrapped in `abortable` with `AbortSignal.timeout(claimTimeoutMs)`, the log message is `[<name>] Could not claim jobs (<getErrorName>)` through `createThrottledLog`, and a job that throws is logged as `[<name>] Job failed (<getErrorName>)`. A free slot does not shorten the wait after a failed claim. When a claim that timed out resolves later, its jobs are run and count as running, even if that exceeds `concurrency` for a moment, and the free slots never go below 0. If the poller is closing by then, they are not run, and their leases end by themselves.
 
 - [ ] **Step 8: Write `tests/db/poller.test.mjs`** with a poller whose `claim` runs `SELECT 1` through the proxy: `The poller recovers after the database was away` (stop the proxy, see a failed claim, start it, see a successful one, with `retryMs: 50`, without creating a new pool or poller).
 
-- [ ] **Step 9: Split the workers so that Tasks 2 and 3 share no file.** Move `startWebhookWorker` to `webhookWorker.ts` and `startMailWorker` to `mailWorker.ts`, still on BullMQ. `startWorker.ts` imports `RunningWorker` from `poller.ts`. `startCleanupWorker` runs `runCleanup(new Date())` at once and every `CLEANUP_INTERVAL_MS`, never two runs at a time, and `close` clears the timer and waits up to `CLOSE_TIMEOUT_MS` for a running one. Remove the cleanup scheduler and `cleanup-start` from `monitoringQueue.ts` and the `cleanup` branch from `monitoringWorker.ts`. The plugin starts the four workers for `all` and `worker`.
+- [ ] **Step 9: Split the workers so that Tasks 2 and 3 share no file.** Move `startWebhookWorker` to `webhookWorker.ts` and `startMailWorker` to `mailWorker.ts`, still on BullMQ. `startWorker.ts` imports `RunningWorker` from `poller.ts`. `startCleanupWorker` runs `runCleanup(new Date())` at once and every `CLEANUP_INTERVAL_MS`, never two runs at a time, and `close` clears the timer and waits up to `CLOSE_TIMEOUT_MS` for a running one. Remove the cleanup scheduler and `cleanup-start` from `monitoringQueue.ts` and the `cleanup` branch from `monitoringWorker.ts`. The plugin starts the four workers for `all` and `worker`, and imports `RunningWorker` from `poller.ts`.
 
 - [ ] **Step 10: Run** `pnpm test`, `pnpm test:db`, `pnpm typecheck`, `pnpm build`. All exit 0. Commit: `feat: prepare PostgreSQL for background jobs`.
 
@@ -211,10 +213,10 @@ ALTER TABLE "MailJob" ADD CONSTRAINT "MailJob_userId_fkey" FOREIGN KEY ("userId"
 ### Task 2: Checks and webhooks
 
 **Files:**
-- Create: `server/queues/checkQueue.ts`, `server/queues/webhookQueue.ts`
-- Modify: `server/services/monitoring.ts`, `server/workers/monitoringWorker.ts`, `server/workers/webhookWorker.ts`, `server/utils/webhookDelivery.ts`, `tests/webhookDelivery.test.mjs`
+- Create: `server/queues/checkQueue.ts`, `server/queues/webhookQueue.ts`, `server/services/checkLease.ts`
+- Modify: `server/services/monitoring.ts`, `server/workers/monitoringWorker.ts`, `server/workers/webhookWorker.ts`, `server/utils/webhookDelivery.ts`, `server/utils/checkGuard.ts`, `tests/webhookDelivery.test.mjs`, `tests/checkGuard.test.mjs`
 - Delete: `server/utils/checkLock.ts`, `server/workers/processors/webhook.ts`
-- Test: `tests/db/checkQueue.test.mjs`, `tests/db/webhookQueue.test.mjs`
+- Test: `tests/db/checkQueue.test.mjs`, `tests/db/checkLease.test.mjs`, `tests/db/webhookQueue.test.mjs`
 
 **Interfaces:**
 - Consumes from Task 1: `SqlDb`, `startPoller`, `saveUntilDone`, the constants, `tests/db/helpers.mjs`.
@@ -241,6 +243,13 @@ export function createDeliveryProcessor(options: {
     saveRetryMs?: number
 }): (delivery: ClaimedDelivery) => Promise<void>
 
+// server/services/checkLease.ts
+export interface CheckTarget { url: string, method: HttpMethod, expectedStatus: string }
+export interface CheckState { status: 'ONLINE' | 'OFFLINE', isSlow: boolean, checkedAt: Date }
+export function claimAndRun<T>(db: SqlDb, id: string, run: (claim: CheckClaim) => Promise<T>): Promise<T>
+export function runWithLease<T>(db: SqlDb, claim: CheckClaim, run: (claim: CheckClaim) => Promise<T>): Promise<T>
+export function saveCheck(db: SqlDb, claim: CheckClaim, target: CheckTarget, state: CheckState): Promise<boolean>
+
 // server/services/monitoring.ts
 export function monitorEndpoint(id: string, userId: string): Promise<CheckResult>
 export function runClaimedCheck(claim: CheckClaim, userId?: string): Promise<CheckResult>
@@ -251,7 +260,8 @@ export function runClaimedCheck(claim: CheckClaim, userId?: string): Promise<Che
   - `Never checked and overdue endpoints are due`: never checked and exactly 60 s ago with interval 60 are claimed, 50 s ago is not.
   - `Paused endpoints and those of disabled users are not claimed`.
   - `An edited interval counts at once`: last check 50 s ago, interval 60, nothing. After an update to 30, claimed.
-  - `The oldest due endpoint comes first`: with limit 2, the never checked one, then the one that has been due longest, not the one with the oldest `lastCheckAt` and a long interval.
+  - `A locked row is skipped without waiting`: a transaction on another connection holds `SELECT ... FOR UPDATE` on one of three due rows. The claim returns the other two within 1 second, and the third is claimed after the rollback.
+  - `The oldest due endpoint comes first`: two claims with limit 1. The first returns the never checked one, the second the one that has been due longest, not the one with the oldest `lastCheckAt` and a long interval.
   - `The lease lasts the timeout plus 15 seconds`: timeout 1000 gives 16 s, within 1 s, measured by the database.
   - `An expired lease is claimed again with another token`.
   - `An id that is still running is left out`, even with an expired lease.
@@ -305,15 +315,44 @@ SET "checkLockToken" = NULL,
 WHERE "id" = $id::text AND "checkLockToken" = $token::text
 ```
 
-- [ ] **Step 3: Change `services/monitoring.ts`.**
-  - `monitorEndpoint` keeps its order and answers: 404 for a foreign or missing endpoint, then `claimCheck` with 503 if it throws and 409 `Endpoint is already being checked` for `null`, then `runClaimedCheck`.
-  - `runClaimedCheck` is the current body after the lock. It uses `claim.timeout` for the request, so that a timeout raised in between cannot outlast the lease. The `where` of the endpoint update becomes `{ ...getCheckGuard(endpoint), checkLockToken: claim.token }`.
-  - It always releases. After an error that is not `isError(error)`, it passes `CHECK_RETRY_MS` as `holdMs`. An error while releasing is ignored, because the lease ends by itself.
-  - `queueDeliveries` goes. The transaction no longer needs the ids of the deliveries, only whether the endpoint was updated.
-  - `monitoringWorker.ts` becomes a poller named `Monitoring` with `CHECK_CONCURRENCY` and `CHECK_POLL_MS`. It ignores 404 and 409 and logs other errors as today.
+- [ ] **Step 3: Write the failing tests in `tests/db/checkLease.test.mjs`.** `services/monitoring.ts` cannot be loaded by `node --test`, so the rules live in `checkLease.ts`, which imports only `h3` and files that tests can load:
+  - `The lease is released after a check`: `runWithLease` returns the result of `run`, and both lease columns are null.
+  - `An unexpected error keeps the endpoint back for 5 seconds`: `run` throws `new Error('x')`, the same error is rethrown, the token is null and `checkLockedUntil` is 5 s ahead, within 1 s, by the database clock.
+  - `An H3 error releases at once`: `run` throws `createError({ statusCode: 409 })`, the same error is rethrown and both columns are null.
+  - `A release that fails does not hide the result`: with a `db` whose `$executeRaw` rejects, `runWithLease` still returns the result.
+  - `A manual check of a leased endpoint is refused`: `claimAndRun` rejects with 409 `Endpoint is already being checked`, and `run` is not called.
+  - `A manual check without a database is refused`: with a `db` that rejects, 503 `Service temporarily unavailable`.
+  - `A result for another target is not saved`: after an edit of the URL, the method or the expected status, `saveCheck` returns `false` and `status` and `lastCheckAt` are unchanged. The same for a deleted endpoint.
+  - `A result with an old token is not saved`: expire the lease, claim again, then `saveCheck` with the first claim returns `false` and with the second `true`.
+  - `A pause or a new name, interval or timeout does not stop the result`: `saveCheck` returns `true`.
+  - `The check time is stored in UTC`: with `timezone: 'Asia/Tokyo'`, `lastCheckAt` equals the given `checkedAt`, `statusChangedAt` changes only together with the status, and `updatedAt` is now.
 
-- [ ] **Step 4: Write the failing tests in `tests/db/webhookQueue.test.mjs`:**
+- [ ] **Step 4: Implement `checkLease.ts` and change `services/monitoring.ts`.** `runWithLease` always releases. After an error that is not `isError(error)` from `h3` it passes `CHECK_RETRY_MS` as `holdMs`, otherwise 0. An error while releasing is ignored, because the lease ends by itself. `saveCheck` returns whether one row changed, with `$checkedAt` as `state.checkedAt.toISOString()`:
+
+```sql
+UPDATE "Endpoint"
+SET "status" = $status::text::"EndpointStatus",
+    "isSlow" = $isSlow::boolean,
+    "lastCheckAt" = $checkedAt::text::timestamptz AT TIME ZONE 'UTC',
+    "statusChangedAt" = CASE WHEN "status" = $status::text::"EndpointStatus"
+        THEN "statusChangedAt" ELSE $checkedAt::text::timestamptz AT TIME ZONE 'UTC' END,
+    "updatedAt" = now() AT TIME ZONE 'UTC'
+WHERE "id" = $id::text
+    AND "url" = $url::text
+    AND "method" = $method::text::"HttpMethod"
+    AND "expectedStatus" = $expectedStatus::text
+    AND "checkLockToken" = $token::text
+```
+
+  - `monitorEndpoint` keeps its order and answers: 404 for a foreign or missing endpoint, then `claimAndRun(prisma, id, ...)`. `runClaimedCheck` is `runWithLease(prisma, claim, ...)`. Both run the same inner function, which is the current body after the lock.
+  - That body uses `claim.timeout` for the request, so that a timeout raised in between cannot outlast the lease. In its transaction `saveCheck(tx, claim, endpoint, ...)` replaces `tx.endpoint.updateMany`, and `false` leads to the current 409.
+  - `getCheckGuard` and its test go, because `saveCheck` replaces them. `shouldResetCheck` stays.
+  - `queueDeliveries` goes. The transaction no longer needs the ids of the deliveries, only whether the endpoint was updated.
+  - `monitoringWorker.ts` becomes a poller named `Monitoring` with `CHECK_CONCURRENCY` and `CHECK_POLL_MS`. It calls `runClaimedCheck`, ignores 404 and 409 and logs other errors as today.
+
+- [ ] **Step 5: Write the failing tests in `tests/db/webhookQueue.test.mjs`:**
   - `Two claimers at once never get the same delivery`: 300 deliveries, 8 claimers of 50.
+  - `A locked row is skipped without waiting`: a transaction on another connection holds `SELECT ... FOR UPDATE` on one of three due rows. The claim returns the other two within 1 second, and the third is claimed after the rollback.
   - `A claim counts the try and returns what is needed to send`: `attempts` 1, event, payload and address.
   - `A delivery is not claimed before its next try`: `retryInMs: 10_000`, nothing is claimed. After moving `nextAttemptAt` into the past, claimed with `attempts` 2.
   - `The next try is stored by the database clock`: `retryInMs: 900_000` gives a wait of 900 s, within 1 s, also with `timezone: 'Asia/Tokyo'`.
@@ -324,7 +363,7 @@ WHERE "id" = $id::text AND "checkLockToken" = $token::text
   - `A delivered webhook keeps no error`: `DELIVERED` sets `deliveredAt` in UTC and clears `lockedUntil` and `nextAttemptAt`.
   - `Deleting the user removes the deliveries, deleting the endpoint keeps them`: after the endpoint is deleted, the delivery has `endpointId` null and is still claimed.
 
-- [ ] **Step 5: Implement `webhookQueue.ts`.** `$unreachable` is `Could not reach the webhook`, exported from `webhookDelivery.ts` as `UNREACHABLE`. `saveDelivery` returns whether one row changed.
+- [ ] **Step 6: Implement `webhookQueue.ts`.** `$unreachable` is `Could not reach the webhook`, exported from `webhookDelivery.ts` as `UNREACHABLE`. `saveDelivery` returns whether one row changed.
 
 ```sql
 WITH due AS MATERIALIZED (
@@ -371,7 +410,7 @@ SET "status" = $status::text::"DeliveryStatus",
 WHERE "id" = $id::text AND "attempts" = $attempts::int AND "status" = 'PENDING'
 ```
 
-- [ ] **Step 6: Rewrite the processor tests in `tests/webhookDelivery.test.mjs`.** Keep all tests of the outcome, error texts, `sendWebhook`, `getRetryAfterMs` and `getNewDeliveries` unchanged. Replace the tests that use `setup` and `RetryError` with:
+- [ ] **Step 7: Rewrite the processor tests in `tests/webhookDelivery.test.mjs`.** Keep all tests of the outcome, error texts, `sendWebhook`, `getRetryAfterMs` and `getNewDeliveries` unchanged. Replace the tests that use `setup` and `RetryError` with:
   - `A delivered webhook is saved as delivered`: update `{ status: 'DELIVERED', responseStatus: 204, errorMessage: null, retryInMs: null }`.
   - `A failed try waits 10, 20, 40 and 80 seconds, the fifth ends`: attempts 1 to 4 give `PENDING` with those `retryInMs`, attempt 5 gives `FAILED` with `null`.
   - `The next try waits for the larger of the backoff and Retry-After`: `getRetryDelay(1, 60_000)` is 60_000, `getRetryDelay(4, 60_000)` is 80_000.
@@ -379,18 +418,18 @@ WHERE "id" = $id::text AND "attempts" = $attempts::int AND "status" = 'PENDING'
   - `An unexpected error counts as unreachable`: a `send` that throws gives `PENDING` with `Could not reach the webhook`, and the text of the error appears nowhere.
   - `A result that could not be saved is saved later, not sent again`: `save` fails twice, then `send` was called once and `save` three times with the same update.
 
-- [ ] **Step 7: Implement** the processor and `webhookWorker.ts`: a poller named `Webhook` with `WEBHOOK_CONCURRENCY` and `WEBHOOK_POLL_MS`. The processor sends once and passes the update to `saveUntilDone`.
+- [ ] **Step 8: Implement** the processor and `webhookWorker.ts`: a poller named `Webhook` with `WEBHOOK_CONCURRENCY` and `WEBHOOK_POLL_MS`. The processor sends once and passes the update to `saveUntilDone`.
 
-- [ ] **Step 8: Run** `pnpm test`, `pnpm test:db`, `pnpm typecheck`, `pnpm build`. All exit 0. `git grep -nE 'addWebhooks|addChecks|checkLock\b' server` finds only the two old queue files. Commit: `feat: run checks and webhooks from PostgreSQL`.
+- [ ] **Step 9: Run** `pnpm test`, `pnpm test:db`, `pnpm typecheck`, `pnpm build`. All exit 0. `git grep -nE 'addWebhooks|addChecks|checkLock\b' server` finds only the two old queue files. Commit: `feat: run checks and webhooks from PostgreSQL`.
 
 ---
 
 ### Task 3: Rate limits and mail
 
 **Files:**
-- Create: `server/utils/rateLimitStore.ts`, `server/queues/mailQueue.ts`, `server/utils/mailProcessor.ts`
+- Create: `server/utils/rateLimitStore.ts`, `server/queues/mailQueue.ts`, `server/utils/mailProcessor.ts`, `server/utils/smtpSend.ts`
 - Modify: `server/utils/rateLimit.ts`, `server/utils/mailer.ts`, `server/utils/authTokens.ts`, `server/workers/mailWorker.ts`, `server/workers/processors/mail.ts`, `server/services/cleanup.ts`, `server/api/auth/register.post.ts`, `server/api/auth/forgot-password.post.ts`, `server/api/account/index.patch.ts`, `server/api/account/verification.post.ts`
-- Test: `tests/mailProcessor.test.mjs`, `tests/db/rateLimit.test.mjs`, `tests/db/mailQueue.test.mjs`
+- Test: `tests/mailProcessor.test.mjs`, `tests/smtpSend.test.mjs`, `tests/db/rateLimit.test.mjs`, `tests/db/mailQueue.test.mjs`
 
 **Interfaces:**
 - Consumes from Task 1: `SqlDb`, `startPoller`, `saveUntilDone`, the constants, `tests/db/helpers.mjs`.
@@ -418,6 +457,10 @@ export function createMailProcessor(options: {
     retry(mail: ClaimedMail, delayMs: number): Promise<unknown>
     saveRetryMs?: number
 }): (mail: ClaimedMail) => Promise<void>
+
+// server/utils/smtpSend.ts
+export const MAIL_SEND_TIMEOUT_MS = 60_000
+export function sendSmtpMail(smtpUrl: string, message: { from: string, to: string, subject: string, text: string, html?: string }, timeoutMs?: number): Promise<void>
 
 // server/utils/mailer.ts
 export function queueMail(db: SqlDb, type: MailType, userId: string): Promise<void>
@@ -455,8 +498,13 @@ DELETE FROM "RateLimit" WHERE "expiresAt" <= now() AT TIME ZONE 'UTC'
 - [ ] **Step 3: Write the failing tests for mail.** `tests/mailProcessor.test.mjs`:
   - `A sent mail is finished`, `A failed try waits 10 and 20 seconds, the third ends` (`retry` with 10_000 and 20_000, then `finish`), `An unexpected error is retried`, `A mail whose result could not be saved is not sent again` (`finish` fails twice: `process` once, `finish` three times).
 
+  `tests/smtpSend.test.mjs`, with a `node:net` server on 127.0.0.1:
+  - `A mail is sent`: the server receives the sender, the recipient and the text.
+  - `A server that answers one line at a time is given up`: the server never finishes its greeting and sends `220-wait` every 50 ms. With `timeoutMs: 300` the call rejects with the code `EABORT` in less than 1 second, and the server sees the connection close.
+
   `tests/db/mailQueue.test.mjs`:
   - `Two claimers at once never get the same mail`: 40 jobs, 8 claimers of 5.
+  - `A locked row is skipped without waiting`: a transaction on another connection holds `SELECT ... FOR UPDATE` on one of three due rows. The claim returns the other two within 1 second, and the third is claimed after the rollback.
   - `A mail that waits for its next try is not claimed`, `An expired lease is claimed again`, `An id that is still running is left out`.
   - `A late result does not end the newer try`: `finishMail` and `retryMail` of the first claim return `false` and the row stays.
   - `A mail that crashes the process each time ends after three tries`: three times claim and expire, then the next claim returns nothing and the row is gone.
@@ -499,12 +547,12 @@ SET "runAt" = now() AT TIME ZONE 'UTC' + $delayMs::int * interval '1 millisecond
 WHERE "id" = $id::text AND "attempts" = $attempts::int
 ```
 
-- [ ] **Step 5: Implement the worker side.** `processMail` returns `'done'` when mail is not configured (it still logs that), when there is nothing to send, and after sending. It returns `'retry'` after a failed send, with the token deleted and the error code logged as today. `UnrecoverableError` goes. `mailWorker.ts` becomes a poller named `Mail` with `MAIL_CONCURRENCY` and `MAIL_POLL_MS`.
+- [ ] **Step 5: Implement the worker side.** `processMail` returns `'done'` when mail is not configured (it still logs that), when there is nothing to send, and after sending. It returns `'retry'` after a failed send, with the token deleted and the error code logged as today. `UnrecoverableError` goes. `sendMail` sends through `sendSmtpMail`, which keeps the three limits of 15 seconds per step and adds `signal: AbortSignal.timeout(timeoutMs)` to nodemailer's `sendMail`. The per step limits start again with every answer, so only this total keeps a send within the 120 second lease. nodemailer 11.4.1 closes the connection when the signal ends, and the try counts as failed. If the server accepted the mail just before that, a second copy can arrive. `mailWorker.ts` becomes a poller named `Mail` with `MAIL_CONCURRENCY` and `MAIL_POLL_MS`.
 
 - [ ] **Step 6: Write the jobs where the change happens.** `queueMail` does nothing when `isMailAvailable()` is false.
   - `register.post.ts`: `user.create` and `await queueMail(tx, 'EMAIL_VERIFICATION', user.id)` in one `prisma.$transaction`. Hashing stays outside. A duplicate user still gives the 409.
   - `account/index.patch.ts`: `await queueMail(tx, ...)` as the last statement of the existing transaction.
-  - `account/verification.post.ts`: `addMail(prisma, ...)` with the current 503 on failure.
+  - `account/verification.post.ts`: `addMail(prisma, ...)` through `abortable` with `AbortSignal.timeout(2000)`, as long as the queue waited before. Failure and time limit both give the current 503 `The email could not be sent. Please try again later.` The insert itself is not cancelled. If it still succeeds later, the mail is sent although the answer was 503. That does no harm: a second request sends a second mail, each link works once until it expires, and the request already counted for the rate limit.
   - `forgot-password.post.ts`: still not awaited, so that the answer takes equally long for unknown addresses. A failure is logged as `[Mail] Could not queue PASSWORD_RESET`, as today.
 
 - [ ] **Step 7: Run** `pnpm test`, `pnpm test:db`, `pnpm typecheck`, `pnpm build`. All exit 0. `git grep -nE "bullmq|getRedis|notificationsQueue" server/workers/mailWorker.ts server/workers/processors/mail.ts server/utils/rateLimit.ts server/utils/mailer.ts server/utils/authTokens.ts server/api/auth server/api/account` finds nothing. Commit: `feat: keep mails and rate limits in PostgreSQL`.
@@ -533,7 +581,7 @@ WHERE "id" = $id::text AND "attempts" = $attempts::int
 
 - [ ] **Step 5: Run** `pnpm install --frozen-lockfile`, `pnpm test`, `pnpm test:db`, `pnpm typecheck`, `pnpm build`. All exit 0. Commit: `feat: run without Redis`.
 
-- [ ] **Step 6: Run the built server.** Use the private PostgreSQL server from above with a new database `vaxenping_run_test`, and scripts in the scratch directory that are not committed. Set the environment by hand and do not use `.env`: `DATABASE_URL`, `TRUSTED_PROXY_IP=127.0.0.1`, `HOST=127.0.0.1`, a free `PORT`, `SMTP_URL=smtp://127.0.0.1:<port>`, `MAIL_FROM`, `APP_URL`, and `REDIS_URL=redis://127.0.0.1:1` to show that it is ignored. Requests send `X-Real-IP: 127.0.0.1`. The fake SMTP server is a small `node:net` script that keeps the received mails and can delay its answer to `DATA`. All endpoint and webhook addresses are `https://example.com`.
+- [ ] **Step 6: Run the built server.** Use the private PostgreSQL server from above with a new database `vaxenping_run_test`, and scripts in the scratch directory that are not committed. Set the environment by hand and do not use `.env`: `DATABASE_URL`, `TRUSTED_PROXY_IP=127.0.0.1`, `HOST=127.0.0.1`, a free `PORT`, `SMTP_URL=smtp://127.0.0.1:<port>`, `MAIL_FROM`, `APP_URL`, and `REDIS_URL=redis://127.0.0.1:1` to show that it is ignored. Requests send `X-Real-IP: 127.0.0.1`. The fake SMTP server is a small `node:net` script that keeps the received mails and can delay its answer to `DATA` by 10 seconds, less than the 15 seconds after which a silent server is given up. All endpoint and webhook addresses are `https://example.com`.
 
   To kill a process in the middle of a check or webhook, start it with `node --import ./slow-dns.mjs .output/server/index.mjs`. That file wraps `Resolver.prototype.resolve4` and `resolve6` from `node:dns/promises` with a delay of 4 seconds. Wait until the row has a lease, then kill the process by its id with `taskkill /F /PID`.
 
