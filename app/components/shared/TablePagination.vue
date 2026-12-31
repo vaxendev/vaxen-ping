@@ -27,6 +27,10 @@
                 active-variant="solid"
                 size="sm"
                 class="app-pagination"
+                :ui="{
+                    item: 'max-sm:not-aria-[current=page]:hidden',
+                    ellipsis: 'max-sm:hidden'
+                }"
                 :disabled="total === 0"
                 show-edges
             />
