@@ -58,7 +58,9 @@ Then replace the placeholders in `DATABASE_URL` and check that `REDIS_URL` point
 | `DATABASE_URL` | Yes | PostgreSQL connection string |
 | `REDIS_URL` | Yes | Redis connection string. Without Redis no checks run, and login and registration return `503` |
 | `TRUSTED_PROXY_IP` | In production | IP address of the [reverse proxy](#reverse-proxy) in front of the app |
+| `BLOCKED_TARGET_IPS` | No | Addresses or CIDR ranges the server must not request, separated by commas. Its own interface addresses are always refused. Add its public address when it runs behind NAT or in a container. An invalid entry, including a trailing comma, stops the start |
 | `MONITORING_ROLE` | No | `all` (default) runs everything, `web` only serves the app, `worker` only runs the jobs |
+| `NUXT_PUBLIC_REGISTRATION_ENABLED` | No | `true` (default) lets anyone register, `false` [closes registration](#registration) |
 | `SMTP_URL` | For mail | SMTP server, for example `smtp://USER:PASSWORD@mail.example.com:587` |
 | `MAIL_FROM` | For mail | Sender, for example `VaxenPing <monitor@example.com>` |
 | `APP_URL` | For mail | Public address of the app, used for the links in mails |
@@ -93,7 +95,11 @@ This gives an existing account the admin role and reactivates it if it was disab
 
 The app has to run behind a reverse proxy that serves it over HTTPS, because the session cookie is marked `Secure`. The proxy must connect from `TRUSTED_PROXY_IP` and set the `X-Real-IP` header to the client's address. Without such a proxy you cannot register or log in, including through `pnpm preview`. If the proxy runs on the same machine, set `HOST=127.0.0.1` so that the app cannot be reached directly.
 
-The landing page at `/` is public, and anyone who can reach the app can register. There is no setting that closes registration.
+The landing page at `/` is public.
+
+### Registration
+
+Anyone who can reach the app can register until you close registration. Create your own account first, then set `NUXT_PUBLIC_REGISTRATION_ENABLED=false` and restart the app. You do not need to rebuild it. To add someone later, set it to `true`, restart, let them register, then set it back to `false` and restart again. Anyone can register while it is open.
 
 ### Build and start
 
@@ -123,7 +129,7 @@ $env:MONITORING_ROLE='worker'; $env:PORT='3001'; node --env-file=.env .output/se
 ```
 
 - The worker needs its own port. It answers only `/api/health`.
-- Both need the same `DATABASE_URL` and `REDIS_URL`, and both need `SMTP_URL`, `MAIL_FROM` and `APP_URL`: the web process decides whether mail is available, and the worker sends it.
+- Both need the same `DATABASE_URL` and `REDIS_URL`, and both need `SMTP_URL`, `MAIL_FROM` and `APP_URL`: the web process decides whether mail is available, and the worker sends it. If you use `BLOCKED_TARGET_IPS`, set it for both, because both send requests.
 - With `web` alone no scheduled checks run and no notifications or mail are sent, so at least one `worker` or `all` process has to run. You can run several, because they share the queue.
 - Each process opens up to 20 PostgreSQL connections, so web and worker together need up to 40.
 
@@ -198,7 +204,7 @@ Discord and Slack webhook addresses get a formatted message, and every other add
 ## Security and limits
 
 - Passwords are hashed with argon2id. The database stores only hashes of session and mail link tokens.
-- Checks and webhooks reach only public addresses on ports 80 and 443, so the app cannot be used to probe your internal network. This also means that it cannot monitor private or local services.
+- Checks and webhooks reach only public addresses on ports 80 and 443, and never the server's own addresses, so the app cannot be used to probe your internal network. This also means that it cannot monitor private or local services, or sites on its own address.
 - Each user can add 10 endpoints unless an admin changes the limit. Login, registration, manual checks and exports are rate limited.
 - Check logs are kept for 30 days unless you choose 7, 14 or 90 days on the Settings page.
 
