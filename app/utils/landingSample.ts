@@ -40,8 +40,8 @@ export const sampleEndpoints: SampleEndpoint[] = [
         name: 'Orders API',
         url: 'https://orders.example.com/health',
         status: 'OFFLINE',
-        responseTime: 212,
-        history: [186, 181, 190, 184, 188, 193, 187, 195, 201, 198, 207, 212],
+        responseTime: 5000,
+        history: [186, 181, 190, 184, 188, 193, 187, 195, 201, 198, 207, 5000],
         uptime: { online: 1428, total: 1440 },
         blocks: createBlocks(23)
     },
@@ -61,9 +61,8 @@ export const sampleAlerts: { offline: SampleAlert, recovered: SampleAlert } = {
         title: 'Orders API is down',
         request: 'GET https://orders.example.com/health',
         fields: [
-            { name: 'Reason', value: 'The server answered with HTTP 503' },
-            { name: 'Status code', value: '503' },
-            { name: 'Response time', value: '212 ms' }
+            { name: 'Reason', value: 'The request timed out' },
+            { name: 'Response time', value: '5000 ms' }
         ]
     },
     recovered: {

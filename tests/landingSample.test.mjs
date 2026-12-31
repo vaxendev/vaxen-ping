@@ -32,9 +32,9 @@ test('The sample alerts match what the server sends', () => {
         offline: ['ENDPOINT_OFFLINE', {
             status: 'OFFLINE',
             previousStatus: 'ONLINE',
-            statusCode: 503,
+            statusCode: null,
             responseTime: offline.responseTime,
-            error: getCheckErrorMessage('HTTP 503'),
+            error: getCheckErrorMessage('Request timeout'),
             checkedAt
         }],
         recovered: ['ENDPOINT_RECOVERED', {

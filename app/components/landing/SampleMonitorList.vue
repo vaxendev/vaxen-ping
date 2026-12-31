@@ -1,10 +1,10 @@
 <template>
     <div>
-        <p class="pb-3 text-sm text-muted">
+        <p id="sample-monitors-label" class="pb-3 text-sm text-muted">
             Sample data
         </p>
 
-        <ul class="divide-y divide-default border-t border-default">
+        <ul aria-labelledby="sample-monitors-label" class="divide-y divide-default border-t border-default">
             <li
                 v-for="endpoint in sampleEndpoints"
                 :key="endpoint.name"

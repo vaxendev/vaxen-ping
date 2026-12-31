@@ -15,7 +15,7 @@
             <div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
                 <BrandLink />
 
-                <div class="flex items-center gap-2">
+                <nav aria-label="Main" class="flex items-center gap-2">
                     <UButton
                         :to="repositoryUrl"
                         icon="i-lucide-github"
@@ -32,7 +32,7 @@
                         color="neutral"
                         variant="outline"
                     />
-                </div>
+                </nav>
             </div>
         </header>
 
@@ -53,7 +53,7 @@
                                 :to="appLink.to"
                                 :label="appLink.label"
                                 size="lg"
-                                class="bg-red-500 hover:bg-red-600 font-semibold text-white"
+                                class="bg-red-600 hover:bg-red-700 active:bg-red-700 dark:bg-red-600 dark:hover:bg-red-700 font-semibold text-white outline-primary outline-offset-2 focus-visible:outline-2"
                             />
 
                             <UButton
@@ -101,7 +101,15 @@
                             Sent when an endpoint goes offline, recovers or answers slowly.
                         </p>
 
-                        <div class="my-8 grid gap-8 md:grid-cols-2">
+                        <p id="sample-alerts-label" class="mt-8 text-sm text-muted">
+                            Sample data
+                        </p>
+
+                        <div
+                            role="group"
+                            aria-labelledby="sample-alerts-label"
+                            class="mt-3 mb-8 grid gap-8 border-t border-default pt-6 md:grid-cols-2"
+                        >
                             <SampleAlert :alert="sampleAlerts.offline" />
 
                             <SampleAlert
@@ -164,7 +172,7 @@
         </main>
 
         <footer class="border-t border-default">
-            <div class="mx-auto flex max-w-6xl gap-6 px-4 py-8 text-sm sm:px-6">
+            <nav aria-label="Footer" class="mx-auto flex max-w-6xl gap-6 px-4 py-8 text-sm sm:px-6">
                 <a :href="repositoryUrl" :class="linkClass">
                     GitHub
                 </a>
@@ -172,7 +180,7 @@
                 <a :href="`${repositoryUrl}/blob/main/LICENSE`" :class="linkClass">
                     MIT License
                 </a>
-            </div>
+            </nav>
         </footer>
     </div>
 </template>
@@ -218,7 +226,7 @@ const checkRows = [
     { label: 'Interval', value: `Every ${formatChoices(intervalOptions.map(({ label }) => label))}` },
     { label: 'Method', value: 'GET or HEAD' },
     { label: 'Timeout', value: formatChoices(timeoutOptions.map(({ label }) => label)) },
-    { label: 'Expected status', value: '2xx or 3xx, 2xx only, or one exact status code' }
+    { label: 'Expected status', value: '2xx or 3xx, 2xx only, or a specific code such as 401' }
 ]
 
 const historyRows = [
