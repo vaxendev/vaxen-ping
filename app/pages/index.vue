@@ -153,7 +153,7 @@
 
                     <div class="min-w-0">
                         <p class="text-highlighted">
-                            MIT licensed. You need Node.js, pnpm, PostgreSQL and Redis.
+                            MIT licensed. You need Node.js, pnpm and PostgreSQL.
                         </p>
 
                         <pre

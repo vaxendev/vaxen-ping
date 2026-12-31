@@ -49,6 +49,6 @@ Lowering an endpoint limit keeps the endpoints a user already has, but no new on
 
 - Check logs are kept for 7, 14, 30 or 90 days, as chosen on the Settings page (30 by default). A shorter retention also shortens the uptime history.
 - Webhook deliveries are kept for 30 days.
-- Expired sessions and mail links are deleted as well.
+- Expired sessions, mail links and rate limit counters are deleted as well. A counter is stored with only a SHA-256 hash of the name or address it counts.
 
 The process that runs the jobs, `worker` or `all`, deletes older entries when it starts and then every hour.

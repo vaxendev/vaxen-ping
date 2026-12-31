@@ -51,7 +51,7 @@ Requests over a [rate limit](limits.md#limits) return `429` with a `Retry-After`
 | `GET` | `/api/settings/webhook/deliveries` | List the last ten webhook deliveries |
 | `GET` | `/api/admin/users` | List users, with pagination and search |
 | `PATCH` | `/api/admin/users/:id` | Change an endpoint limit, or disable or enable an account |
-| `GET` | `/api/health` | State of the database and Redis |
+| `GET` | `/api/health` | State of the database |
 
 The CSV file is named `vaxen-ping-logs-<date>.csv`.
 

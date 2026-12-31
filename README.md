@@ -27,9 +27,8 @@ Each user sees only their own endpoints and logs.
 - Node.js `^22.22.3`, `^24.15.0` or `>=26.0.0`, as the installed Nuxt version requires
 - [pnpm](https://pnpm.io/installation) 9 or newer
 - A running PostgreSQL server with an empty database
-- A running Redis server
 
-The repository has no Docker files, so you need to provide PostgreSQL and Redis yourself.
+The repository has no Docker files, so you need to provide PostgreSQL yourself.
 
 ### 1. Install
 
@@ -51,12 +50,11 @@ cp .env.example .env
 
 In Command Prompt, use `copy .env.example .env`.
 
-Then replace the placeholders in `DATABASE_URL` and check that `REDIS_URL` points to your Redis server. That is enough for development.
+Then replace the placeholders in `DATABASE_URL`. That is enough for development.
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `DATABASE_URL` | Yes | PostgreSQL connection string |
-| `REDIS_URL` | Yes | Redis connection string. Without Redis no checks run, and login and registration return `503` |
 | `TRUSTED_PROXY_IP` | In production | IP address of the [reverse proxy](#reverse-proxy) in front of the app |
 | `BLOCKED_TARGET_IPS` | No | Addresses or CIDR ranges the server must not request, separated by commas. Its own interface addresses are always refused. Add its public address when it runs behind NAT or in a container. An invalid entry, including a trailing comma, stops the start |
 | `MONITORING_ROLE` | No | `all` (default) runs everything, `web` only serves the app, `worker` only runs the jobs |
@@ -110,7 +108,7 @@ pnpm build
 node --env-file=.env .output/server/index.mjs
 ```
 
-It listens on port 3000 unless `PORT` or `NITRO_PORT` says otherwise. `GET /api/health` tests the database and Redis and returns `200` or `503`.
+It listens on port 3000 unless `PORT` or `NITRO_PORT` says otherwise. `GET /api/health` tests the database and returns `200` or `503`.
 
 ### Web and worker
 
@@ -129,17 +127,9 @@ $env:MONITORING_ROLE='worker'; $env:PORT='3001'; node --env-file=.env .output/se
 ```
 
 - The worker needs its own port. It answers only `/api/health`.
-- Both need the same `DATABASE_URL` and `REDIS_URL`, and both need `SMTP_URL`, `MAIL_FROM` and `APP_URL`: the web process decides whether mail is available, and the worker sends it. If you use `BLOCKED_TARGET_IPS`, set it for both, because both send requests.
-- With `web` alone no scheduled checks run and no notifications or mail are sent, so at least one `worker` or `all` process has to run. You can run several, because they share the queue.
+- Both need the same `DATABASE_URL`, and both need `SMTP_URL`, `MAIL_FROM` and `APP_URL`: the web process decides whether mail is available, and the worker sends it. If you use `BLOCKED_TARGET_IPS`, set it for both, because both send requests.
+- With `web` alone no scheduled checks run and no notifications or mail are sent, so at least one `worker` or `all` process has to run. You can run several, because they share the work through the database.
 - Each process opens up to 20 PostgreSQL connections, so web and worker together need up to 40.
-
-### Redis
-
-The queue needs a Redis server that never removes keys by itself. Set this in its configuration:
-
-```text
-maxmemory-policy noeviction
-```
 
 ### Mail
 
@@ -160,13 +150,15 @@ pnpm build
 
 Then start the processes again from the new build. When you update from a version without the settings page, the first start permanently deletes check logs older than 30 days.
 
+When you update from a version that used Redis, stop the old version first, run the migration, then start the new one. Mails that were still waiting in Redis are lost, so request them again, and the rate limits start counting from zero. `REDIS_URL` is no longer needed, and Redis can be removed if nothing else uses it.
+
 ## How it works
 
 ```mermaid
 flowchart TD
-    A[Scan job runs every 5 seconds] --> B[Find endpoints that are due]
-    B --> C[Queue one check per endpoint]
-    C --> D[Worker runs up to 10 checks at once]
+    A[Worker looks every second] --> B[Find endpoints that are due]
+    B --> C[Reserve them in the database]
+    C --> D[Run up to 10 checks at once]
     D --> E[Validate URL and resolved IP addresses]
     E -- Rejected --> H[Offline]
     E -- Allowed --> F[Send GET or HEAD request]
@@ -174,14 +166,14 @@ flowchart TD
     F -- Other status, error or timeout --> H
     G --> I[Save endpoint, check log and notifications]
     H --> I
-    I --> J[Queue the notifications]
+    I --> J[Worker sends the notifications]
 ```
 
-An endpoint is due when its interval has passed since the last check, it is not paused and its owner's account is active. Because the scan runs every 5 seconds, a check can start about 5 seconds later than its interval, or later still when many checks are waiting.
+An endpoint is due when its interval has passed since the last check, it is not paused and its owner's account is active. A check starts at most about 1 second later than its interval, or later still when many checks are waiting.
 
-The jobs are [BullMQ](https://docs.bullmq.io/) queues in Redis, started by [`server/plugins/monitoring.ts`](server/plugins/monitoring.ts). An endpoint is never in the queue twice, and a lock in Redis keeps two checks of one endpoint from running at the same time.
+Checks, notifications and mails wait as rows in PostgreSQL. The workers that take them are started by [`server/plugins/monitoring.ts`](server/plugins/monitoring.ts). A worker reserves a row for a limited time, which keeps two checks of one endpoint from running at the same time. If the process crashes, the reservation ends and the job is taken again.
 
-Manual checks skip the queue and run in the process that received the request, with the same code and the same lock. Open pages with endpoint or log data refresh every 5 seconds while they are visible.
+Manual checks run at once in the process that received the request, with the same code and the same reservation. Open pages with endpoint or log data refresh every 5 seconds while they are visible.
 
 ### Expected status
 
@@ -219,9 +211,7 @@ All values are in [docs/limits.md](docs/limits.md).
 | App framework | Nuxt 4, Vue 3, TypeScript |
 | Interface | Nuxt UI 4, Tailwind CSS 4, Chart.js with vue-chartjs |
 | Server | Nitro (part of Nuxt), undici for outgoing requests, Zod for validation |
-| Database | PostgreSQL through Prisma 7 |
-| Queue | BullMQ with ioredis |
-| Rate limits and check locks | Redis |
+| Database, jobs and rate limits | PostgreSQL through Prisma 7 |
 | Mail | nodemailer |
 | Password hashing | argon2 |
 
@@ -234,6 +224,7 @@ All values are in [docs/limits.md](docs/limits.md).
 | `pnpm preview` | Serves the production build locally |
 | `pnpm generate` | Runs Nuxt static generation. The app needs its server, so use `build` instead |
 | `pnpm test` | Runs the unit tests |
+| `pnpm test:db` | Runs the database tests against `TEST_DATABASE_URL`. The name of that database must end in `_test`, and its data is deleted |
 | `pnpm typecheck` | Checks the types |
 | `pnpm admin:grant <username>` | Makes an account an admin and reactivates it |
 | `pnpm prisma generate` | Regenerates the Prisma client. Needed only after changing the schema, because the client is committed |
@@ -258,15 +249,15 @@ vaxen-ping/
 │   ├── api/              API routes
 │   ├── generated/prisma/ Generated Prisma client
 │   ├── plugins/          Starts the workers for the chosen role
-│   ├── queues/           Check, webhook and mail queues
+│   ├── queues/           Statements that claim and finish checks, webhooks and mails
 │   ├── services/         Checks, webhooks, cleanup and log statistics
-│   ├── utils/            Sessions, rate limits, URL validation, mail, database and Redis clients
-│   └── workers/          Queue workers and their jobs
+│   ├── utils/            Sessions, rate limits, URL validation, mail and the database client
+│   └── workers/          Workers and their jobs
 ├── shared/               Validation schemas and settings shared by client and server
 └── tests/                Node.js tests
 ```
 
-The [Prisma schema](prisma/schema.prisma) has seven models: `User`, `Session`, `AuthToken`, `UserSettings`, `Endpoint`, `CheckLog` and `WebhookDelivery`. Deleting a user removes everything that belongs to them, and deleting an endpoint removes its logs.
+The [Prisma schema](prisma/schema.prisma) has nine models: `User`, `Session`, `AuthToken`, `UserSettings`, `Endpoint`, `CheckLog`, `WebhookDelivery`, `MailJob` and `RateLimit`. Deleting a user removes everything that belongs to them, and deleting an endpoint removes its logs.
 
 ## License
 
