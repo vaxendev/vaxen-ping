@@ -1,13 +1,15 @@
 import ipaddr from 'ipaddr.js'
 import { resolveHostname } from './resolveHostname.ts'
+import { isAllowedAddress } from './targetAddress.ts'
 
-const isPublicAddress = (address: string) =>
-    ipaddr.process(address).range() === 'unicast'
+type AddressCheck = (address: string) => boolean
+
+const isAllowedNow: AddressCheck = address => isAllowedAddress(address)
 
 const getHostname = (target: URL) => target.hostname.replace(/^\[|\]$/g, '')
 
 // Everything that can be decided without a DNS lookup, so it can also run on save
-export function getTargetUrlProblem(target: URL): string | null {
+export function getTargetUrlProblem(target: URL, isAllowed = isAllowedNow): string | null {
     if (!['http:', 'https:'].includes(target.protocol)) {
         return 'Invalid URL protocol'
     }
@@ -27,7 +29,7 @@ export function getTargetUrlProblem(target: URL): string | null {
 
     if (
         /(^|\.)localhost\.?$/.test(hostname) ||
-        (ipaddr.isValid(hostname) && !isPublicAddress(hostname))
+        (ipaddr.isValid(hostname) && !isAllowed(hostname))
     ) {
         return 'IP address is not allowed'
     }
@@ -42,10 +44,11 @@ export const getChangedUrlProblem = (url: string, storedUrl: string | undefined)
 export async function validateTargetUrl(
     url: string,
     signal: AbortSignal,
-    resolve: typeof resolveHostname = resolveHostname
+    resolve: typeof resolveHostname = resolveHostname,
+    isAllowed = isAllowedNow
 ) {
     const target = new URL(url)
-    const problem = getTargetUrlProblem(target)
+    const problem = getTargetUrlProblem(target, isAllowed)
 
     if (problem) {
         throw new Error(problem)
@@ -58,7 +61,7 @@ export async function validateTargetUrl(
     }
 
     for (const { address } of addresses) {
-        if (!isPublicAddress(address)) {
+        if (!isAllowed(address)) {
             throw new Error('IP address is not allowed')
         }
     }

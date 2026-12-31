@@ -2,6 +2,7 @@ import { closeMonitoringQueue, refreshSchedulers } from '../queues/monitoringQue
 import { closeNotificationQueues } from '../queues/notificationsQueue'
 import { SCHEDULER_REFRESH_MS, SCHEDULER_RETRY_MS } from '../utils/monitoringLimits'
 import { getMonitoringRole } from '../utils/monitoringRole'
+import { parseBlockedTargets } from '../utils/targetAddress'
 import { createThrottledLog } from '../utils/throttledLog'
 import { startMonitoringWorker } from '../workers/monitoringWorker'
 import { startMailWorker, startWebhookWorker } from '../workers/notificationsWorker'
@@ -11,6 +12,7 @@ const logSchedulerError = createThrottledLog()
 
 export default defineNitroPlugin((nitroApp) => {
     const role = getMonitoringRole(process.env.MONITORING_ROLE)
+    parseBlockedTargets(process.env.BLOCKED_TARGET_IPS)
     const workers: RunningWorker[] = []
     let timer: NodeJS.Timeout | undefined
     let isClosing = false

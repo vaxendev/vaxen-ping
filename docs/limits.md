@@ -15,6 +15,9 @@ Reference for the fixed values in VaxenPing. For setup, see the [README](../READ
 - Only `http` and `https` URLs on ports 80 and 443 are requested. Webhooks must use `https`.
 - URLs that contain a username or password are rejected.
 - Hosts that resolve to private, loopback or other non-public IP addresses are rejected, and the request goes to the address that was checked.
+- The addresses of the server's own network interfaces are rejected too, read again at most every 5 seconds. In a container or behind NAT the server does not see its public address there, so add it to `BLOCKED_TARGET_IPS`.
+- `BLOCKED_TARGET_IPS` takes IPv4 and IPv6 addresses or CIDR ranges, separated by commas. The server does not start with an invalid entry.
+- An endpoint or webhook saved with an address that is rejected now can still be edited, but no request is sent to it.
 - Host names are resolved by asking the system's nameservers directly, so entries in the hosts file are ignored unless no nameserver can be reached.
 - Redirects are not followed.
 

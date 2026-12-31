@@ -1,0 +1,78 @@
+import { isIP } from 'node:net'
+import os from 'node:os'
+import ipaddr from 'ipaddr.js'
+
+type Address = ipaddr.IPv4 | ipaddr.IPv6
+type Range = [Address, number]
+
+const OWN_ADDRESSES_TTL_MS = 5000
+
+const alwaysBlocked: Range[] = [
+    ipaddr.parseCIDR('168.63.129.16/32'),
+    ipaddr.parseCIDR('::/96')
+]
+
+let cached = { addresses: [] as string[], expiresAt: 0 }
+
+export function getOwnAddresses(): string[] {
+    const now = performance.now()
+
+    if (now >= cached.expiresAt) {
+        cached = {
+            addresses: Object.values(os.networkInterfaces()).flatMap(entries => entries ?? []).map(entry => entry.address),
+            expiresAt: now + OWN_ADDRESSES_TTL_MS
+        }
+    }
+
+    return cached.addresses
+}
+
+const toRange = (address: Address): Range => [address, address.toByteArray().length * 8]
+
+function parseRange(entry: string): Range | null {
+    const [address = ''] = entry.split('/')
+
+    if (!isIP(address) || (entry !== address && !ipaddr.isValidCIDR(entry))) return null
+
+    const [parsed, prefix] = entry === address
+        ? toRange(ipaddr.parse(entry))
+        : ipaddr.parseCIDR(entry)
+
+    if (!(parsed instanceof ipaddr.IPv6) || !parsed.isIPv4MappedAddress()) return [parsed, prefix]
+
+    return prefix < 96 ? null : [parsed.toIPv4Address(), prefix - 96]
+}
+
+export function parseBlockedTargets(value: string | undefined): Range[] {
+    if (!value?.trim()) return []
+
+    return value.split(',').map((part) => {
+        const entry = part.trim()
+        const range = parseRange(entry)
+
+        if (!range) {
+            throw new Error(`BLOCKED_TARGET_IPS has an invalid address or range: "${entry}"`)
+        }
+
+        return range
+    })
+}
+
+const isInRange = (address: Address, [range, prefix]: Range) =>
+    address.kind() === range.kind() && address.match(range, prefix)
+
+export function isAllowedAddress(
+    address: string,
+    ownAddresses = getOwnAddresses(),
+    blockedTargets = process.env.BLOCKED_TARGET_IPS
+): boolean {
+    const target = ipaddr.process(address)
+
+    if (target.range() !== 'unicast') return false
+
+    return ![
+        ...alwaysBlocked,
+        ...ownAddresses.map(own => toRange(ipaddr.process(own))),
+        ...parseBlockedTargets(blockedTargets)
+    ].some(range => isInRange(target, range))
+}
