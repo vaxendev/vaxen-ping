@@ -1,4 +1,5 @@
 import { createError, getRequestHeader, setResponseHeader, type H3Event } from 'h3'
+import { toUnavailableError } from './limitStoreError'
 import { rateLimit } from './rateLimit'
 import { isIP } from 'node:net'
 import ipaddr from 'ipaddr.js'
@@ -11,11 +12,8 @@ export async function enforceRateLimit(
 ): Promise<void> {
     const result = await rateLimit({
         key, limit, windowSeconds
-    }).catch(() => {
-        throw createError({
-            statusCode: 503,
-            statusMessage: 'Service temporarily unavailable'
-        })
+    }).catch((error: unknown) => {
+        throw toUnavailableError(error)
     })
 
     if (!result.allowed) {
