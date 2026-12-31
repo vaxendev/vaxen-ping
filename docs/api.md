@@ -57,7 +57,7 @@ The CSV file is named `vaxen-ping-logs-<date>.csv`.
 
 [Alerts](../README.md#alerts) lists the events and when each one is sent.
 
-Addresses on `discord.com` that start with `/api/webhooks/` and addresses on `hooks.slack.com` get a message in the format of that service. Every other address gets a `POST` with this JSON and the `User-Agent` header `vaxen-ping`:
+Addresses on `discord.com` or `discordapp.com`, including subdomains, whose path starts with `/api/webhooks/`, and addresses on `hooks.slack.com`, get a message in the format of that service. Every other address gets a `POST` with this JSON and the `User-Agent` header `vaxen-ping`:
 
 ```json
 {

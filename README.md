@@ -7,17 +7,17 @@ VaxenPing is a self-hosted app that checks your HTTP endpoints on a schedule and
   <img src="docs/images/dashboard-light.png" alt="The VaxenPing dashboard with endpoint totals, a response time chart, a status chart, the endpoint list and recent activity" width="1440">
 </picture>
 
-You add the URLs you care about, and the server requests each one on its own interval. Every check records whether the endpoint was online, the HTTP status code and the response time. A webhook can tell you when an endpoint goes down or comes back. Each user sees only their own endpoints and logs.
+Each user sees only their own endpoints and logs.
 
 ## Features
 
 - **Checks:** `GET` or `HEAD` requests with an interval, a timeout and an expected status for each endpoint. You can also check one endpoint, or all of them, on demand.
 - **Alerts:** messages to Discord, Slack or any other https address when an endpoint goes offline, recovers or answers slowly.
 - **Dashboard:** endpoint totals, average response time, charts, recent activity and a search for endpoints and pages.
-- **History:** a page per endpoint with recent checks, response times for the last 1 hour, 6 hours, 24 hours or 7 days, and uptime for the last 24 hours, 7 days or 30 days.
+- **Monitoring and history:** a card for each endpoint, and a detail page with recent checks, response times for the last 1 hour, 6 hours, 24 hours or 7 days, and uptime for the last 24 hours, 7 days or 30 days.
 - **Logs:** search, status and time filters, pagination, CSV export and a retention you choose.
 - **Endpoint management:** add, edit, pause, resume and delete endpoints, one at a time or in bulk, and see how much of your endpoint limit is used.
-- **Accounts:** a "remember me" option, changes to your username, email address and password, a list of your sessions, and password reset and email verification by mail.
+- **Accounts:** a "remember me" option, changes to your username, email address and password, a list of your sessions where you can sign out the others, and password reset and email verification by mail.
 - **Administration:** admins can search users, change their endpoint limit and disable or enable accounts.
 
 ## Getting started
@@ -48,6 +48,8 @@ Copy [`.env.example`](.env.example) to `.env`:
 ```bash
 cp .env.example .env
 ```
+
+In Command Prompt, use `copy .env.example .env`.
 
 Then replace the placeholders in `DATABASE_URL` and check that `REDIS_URL` points to your Redis server. That is enough for development.
 
@@ -89,7 +91,7 @@ This gives an existing account the admin role and reactivates it if it was disab
 
 ### Reverse proxy
 
-The app has to run behind a reverse proxy that serves it over HTTPS, because the session cookie is marked `Secure`. The proxy must connect from `TRUSTED_PROXY_IP` and set the `X-Real-IP` header to the client's address. Without such a proxy you cannot register or log in, including through `pnpm preview`.
+The app has to run behind a reverse proxy that serves it over HTTPS, because the session cookie is marked `Secure`. The proxy must connect from `TRUSTED_PROXY_IP` and set the `X-Real-IP` header to the client's address. Without such a proxy you cannot register or log in, including through `pnpm preview`. If the proxy runs on the same machine, set `HOST=127.0.0.1` so that the app cannot be reached directly.
 
 The landing page at `/` is public, and anyone who can reach the app can register. There is no setting that closes registration.
 
@@ -135,7 +137,7 @@ maxmemory-policy noeviction
 
 ### Mail
 
-Password reset and email verification need `SMTP_URL`, `MAIL_FROM` and `APP_URL`. If one of them is empty, no mail is sent, and requests for a reset link or a new verification link return `503`. Everything else keeps working. In development without these variables, the link is printed in the server log instead.
+Password reset and email verification need `SMTP_URL`, `MAIL_FROM` and `APP_URL`. In production, if one of them is empty, no mail is sent, and requests for a reset link or a new verification link return `503`. Everything else keeps working. In development, if one of them is empty, the link is printed in the server log instead.
 
 ### Updating
 
