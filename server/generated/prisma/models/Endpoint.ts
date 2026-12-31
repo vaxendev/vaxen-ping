@@ -52,6 +52,8 @@ export type EndpointMinAggregateOutputType = {
   expectedStatus: string | null
   statusChangedAt: Date | null
   isSlow: boolean | null
+  checkLockToken: string | null
+  checkLockedUntil: Date | null
 }
 
 export type EndpointMaxAggregateOutputType = {
@@ -70,6 +72,8 @@ export type EndpointMaxAggregateOutputType = {
   expectedStatus: string | null
   statusChangedAt: Date | null
   isSlow: boolean | null
+  checkLockToken: string | null
+  checkLockedUntil: Date | null
 }
 
 export type EndpointCountAggregateOutputType = {
@@ -88,6 +92,8 @@ export type EndpointCountAggregateOutputType = {
   expectedStatus: number
   statusChangedAt: number
   isSlow: number
+  checkLockToken: number
+  checkLockedUntil: number
   _all: number
 }
 
@@ -118,6 +124,8 @@ export type EndpointMinAggregateInputType = {
   expectedStatus?: true
   statusChangedAt?: true
   isSlow?: true
+  checkLockToken?: true
+  checkLockedUntil?: true
 }
 
 export type EndpointMaxAggregateInputType = {
@@ -136,6 +144,8 @@ export type EndpointMaxAggregateInputType = {
   expectedStatus?: true
   statusChangedAt?: true
   isSlow?: true
+  checkLockToken?: true
+  checkLockedUntil?: true
 }
 
 export type EndpointCountAggregateInputType = {
@@ -154,6 +164,8 @@ export type EndpointCountAggregateInputType = {
   expectedStatus?: true
   statusChangedAt?: true
   isSlow?: true
+  checkLockToken?: true
+  checkLockedUntil?: true
   _all?: true
 }
 
@@ -259,6 +271,8 @@ export type EndpointGroupByOutputType = {
   expectedStatus: string
   statusChangedAt: Date | null
   isSlow: boolean
+  checkLockToken: string | null
+  checkLockedUntil: Date | null
   _count: EndpointCountAggregateOutputType | null
   _avg: EndpointAvgAggregateOutputType | null
   _sum: EndpointSumAggregateOutputType | null
@@ -300,6 +314,8 @@ export type EndpointWhereInput = {
   expectedStatus?: Prisma.StringFilter<"Endpoint"> | string
   statusChangedAt?: Prisma.DateTimeNullableFilter<"Endpoint"> | Date | string | null
   isSlow?: Prisma.BoolFilter<"Endpoint"> | boolean
+  checkLockToken?: Prisma.StringNullableFilter<"Endpoint"> | string | null
+  checkLockedUntil?: Prisma.DateTimeNullableFilter<"Endpoint"> | Date | string | null
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   logs?: Prisma.CheckLogListRelationFilter
   deliveries?: Prisma.WebhookDeliveryListRelationFilter
@@ -321,6 +337,8 @@ export type EndpointOrderByWithRelationInput = {
   expectedStatus?: Prisma.SortOrder
   statusChangedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   isSlow?: Prisma.SortOrder
+  checkLockToken?: Prisma.SortOrderInput | Prisma.SortOrder
+  checkLockedUntil?: Prisma.SortOrderInput | Prisma.SortOrder
   user?: Prisma.UserOrderByWithRelationInput
   logs?: Prisma.CheckLogOrderByRelationAggregateInput
   deliveries?: Prisma.WebhookDeliveryOrderByRelationAggregateInput
@@ -345,6 +363,8 @@ export type EndpointWhereUniqueInput = Prisma.AtLeast<{
   expectedStatus?: Prisma.StringFilter<"Endpoint"> | string
   statusChangedAt?: Prisma.DateTimeNullableFilter<"Endpoint"> | Date | string | null
   isSlow?: Prisma.BoolFilter<"Endpoint"> | boolean
+  checkLockToken?: Prisma.StringNullableFilter<"Endpoint"> | string | null
+  checkLockedUntil?: Prisma.DateTimeNullableFilter<"Endpoint"> | Date | string | null
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   logs?: Prisma.CheckLogListRelationFilter
   deliveries?: Prisma.WebhookDeliveryListRelationFilter
@@ -366,6 +386,8 @@ export type EndpointOrderByWithAggregationInput = {
   expectedStatus?: Prisma.SortOrder
   statusChangedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   isSlow?: Prisma.SortOrder
+  checkLockToken?: Prisma.SortOrderInput | Prisma.SortOrder
+  checkLockedUntil?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.EndpointCountOrderByAggregateInput
   _avg?: Prisma.EndpointAvgOrderByAggregateInput
   _max?: Prisma.EndpointMaxOrderByAggregateInput
@@ -392,6 +414,8 @@ export type EndpointScalarWhereWithAggregatesInput = {
   expectedStatus?: Prisma.StringWithAggregatesFilter<"Endpoint"> | string
   statusChangedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Endpoint"> | Date | string | null
   isSlow?: Prisma.BoolWithAggregatesFilter<"Endpoint"> | boolean
+  checkLockToken?: Prisma.StringNullableWithAggregatesFilter<"Endpoint"> | string | null
+  checkLockedUntil?: Prisma.DateTimeNullableWithAggregatesFilter<"Endpoint"> | Date | string | null
 }
 
 export type EndpointCreateInput = {
@@ -409,6 +433,8 @@ export type EndpointCreateInput = {
   expectedStatus?: string
   statusChangedAt?: Date | string | null
   isSlow?: boolean
+  checkLockToken?: string | null
+  checkLockedUntil?: Date | string | null
   user: Prisma.UserCreateNestedOneWithoutEndpointsInput
   logs?: Prisma.CheckLogCreateNestedManyWithoutEndpointInput
   deliveries?: Prisma.WebhookDeliveryCreateNestedManyWithoutEndpointInput
@@ -430,6 +456,8 @@ export type EndpointUncheckedCreateInput = {
   expectedStatus?: string
   statusChangedAt?: Date | string | null
   isSlow?: boolean
+  checkLockToken?: string | null
+  checkLockedUntil?: Date | string | null
   logs?: Prisma.CheckLogUncheckedCreateNestedManyWithoutEndpointInput
   deliveries?: Prisma.WebhookDeliveryUncheckedCreateNestedManyWithoutEndpointInput
 }
@@ -449,6 +477,8 @@ export type EndpointUpdateInput = {
   expectedStatus?: Prisma.StringFieldUpdateOperationsInput | string
   statusChangedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isSlow?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  checkLockToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  checkLockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   user?: Prisma.UserUpdateOneRequiredWithoutEndpointsNestedInput
   logs?: Prisma.CheckLogUpdateManyWithoutEndpointNestedInput
   deliveries?: Prisma.WebhookDeliveryUpdateManyWithoutEndpointNestedInput
@@ -470,6 +500,8 @@ export type EndpointUncheckedUpdateInput = {
   expectedStatus?: Prisma.StringFieldUpdateOperationsInput | string
   statusChangedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isSlow?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  checkLockToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  checkLockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   logs?: Prisma.CheckLogUncheckedUpdateManyWithoutEndpointNestedInput
   deliveries?: Prisma.WebhookDeliveryUncheckedUpdateManyWithoutEndpointNestedInput
 }
@@ -490,6 +522,8 @@ export type EndpointCreateManyInput = {
   expectedStatus?: string
   statusChangedAt?: Date | string | null
   isSlow?: boolean
+  checkLockToken?: string | null
+  checkLockedUntil?: Date | string | null
 }
 
 export type EndpointUpdateManyMutationInput = {
@@ -507,6 +541,8 @@ export type EndpointUpdateManyMutationInput = {
   expectedStatus?: Prisma.StringFieldUpdateOperationsInput | string
   statusChangedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isSlow?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  checkLockToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  checkLockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type EndpointUncheckedUpdateManyInput = {
@@ -525,6 +561,8 @@ export type EndpointUncheckedUpdateManyInput = {
   expectedStatus?: Prisma.StringFieldUpdateOperationsInput | string
   statusChangedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isSlow?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  checkLockToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  checkLockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type EndpointListRelationFilter = {
@@ -553,6 +591,8 @@ export type EndpointCountOrderByAggregateInput = {
   expectedStatus?: Prisma.SortOrder
   statusChangedAt?: Prisma.SortOrder
   isSlow?: Prisma.SortOrder
+  checkLockToken?: Prisma.SortOrder
+  checkLockedUntil?: Prisma.SortOrder
 }
 
 export type EndpointAvgOrderByAggregateInput = {
@@ -576,6 +616,8 @@ export type EndpointMaxOrderByAggregateInput = {
   expectedStatus?: Prisma.SortOrder
   statusChangedAt?: Prisma.SortOrder
   isSlow?: Prisma.SortOrder
+  checkLockToken?: Prisma.SortOrder
+  checkLockedUntil?: Prisma.SortOrder
 }
 
 export type EndpointMinOrderByAggregateInput = {
@@ -594,6 +636,8 @@ export type EndpointMinOrderByAggregateInput = {
   expectedStatus?: Prisma.SortOrder
   statusChangedAt?: Prisma.SortOrder
   isSlow?: Prisma.SortOrder
+  checkLockToken?: Prisma.SortOrder
+  checkLockedUntil?: Prisma.SortOrder
 }
 
 export type EndpointSumOrderByAggregateInput = {
@@ -706,6 +750,8 @@ export type EndpointCreateWithoutUserInput = {
   expectedStatus?: string
   statusChangedAt?: Date | string | null
   isSlow?: boolean
+  checkLockToken?: string | null
+  checkLockedUntil?: Date | string | null
   logs?: Prisma.CheckLogCreateNestedManyWithoutEndpointInput
   deliveries?: Prisma.WebhookDeliveryCreateNestedManyWithoutEndpointInput
 }
@@ -725,6 +771,8 @@ export type EndpointUncheckedCreateWithoutUserInput = {
   expectedStatus?: string
   statusChangedAt?: Date | string | null
   isSlow?: boolean
+  checkLockToken?: string | null
+  checkLockedUntil?: Date | string | null
   logs?: Prisma.CheckLogUncheckedCreateNestedManyWithoutEndpointInput
   deliveries?: Prisma.WebhookDeliveryUncheckedCreateNestedManyWithoutEndpointInput
 }
@@ -774,6 +822,8 @@ export type EndpointScalarWhereInput = {
   expectedStatus?: Prisma.StringFilter<"Endpoint"> | string
   statusChangedAt?: Prisma.DateTimeNullableFilter<"Endpoint"> | Date | string | null
   isSlow?: Prisma.BoolFilter<"Endpoint"> | boolean
+  checkLockToken?: Prisma.StringNullableFilter<"Endpoint"> | string | null
+  checkLockedUntil?: Prisma.DateTimeNullableFilter<"Endpoint"> | Date | string | null
 }
 
 export type EndpointCreateWithoutLogsInput = {
@@ -791,6 +841,8 @@ export type EndpointCreateWithoutLogsInput = {
   expectedStatus?: string
   statusChangedAt?: Date | string | null
   isSlow?: boolean
+  checkLockToken?: string | null
+  checkLockedUntil?: Date | string | null
   user: Prisma.UserCreateNestedOneWithoutEndpointsInput
   deliveries?: Prisma.WebhookDeliveryCreateNestedManyWithoutEndpointInput
 }
@@ -811,6 +863,8 @@ export type EndpointUncheckedCreateWithoutLogsInput = {
   expectedStatus?: string
   statusChangedAt?: Date | string | null
   isSlow?: boolean
+  checkLockToken?: string | null
+  checkLockedUntil?: Date | string | null
   deliveries?: Prisma.WebhookDeliveryUncheckedCreateNestedManyWithoutEndpointInput
 }
 
@@ -845,6 +899,8 @@ export type EndpointUpdateWithoutLogsInput = {
   expectedStatus?: Prisma.StringFieldUpdateOperationsInput | string
   statusChangedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isSlow?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  checkLockToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  checkLockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   user?: Prisma.UserUpdateOneRequiredWithoutEndpointsNestedInput
   deliveries?: Prisma.WebhookDeliveryUpdateManyWithoutEndpointNestedInput
 }
@@ -865,6 +921,8 @@ export type EndpointUncheckedUpdateWithoutLogsInput = {
   expectedStatus?: Prisma.StringFieldUpdateOperationsInput | string
   statusChangedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isSlow?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  checkLockToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  checkLockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deliveries?: Prisma.WebhookDeliveryUncheckedUpdateManyWithoutEndpointNestedInput
 }
 
@@ -883,6 +941,8 @@ export type EndpointCreateWithoutDeliveriesInput = {
   expectedStatus?: string
   statusChangedAt?: Date | string | null
   isSlow?: boolean
+  checkLockToken?: string | null
+  checkLockedUntil?: Date | string | null
   user: Prisma.UserCreateNestedOneWithoutEndpointsInput
   logs?: Prisma.CheckLogCreateNestedManyWithoutEndpointInput
 }
@@ -903,6 +963,8 @@ export type EndpointUncheckedCreateWithoutDeliveriesInput = {
   expectedStatus?: string
   statusChangedAt?: Date | string | null
   isSlow?: boolean
+  checkLockToken?: string | null
+  checkLockedUntil?: Date | string | null
   logs?: Prisma.CheckLogUncheckedCreateNestedManyWithoutEndpointInput
 }
 
@@ -937,6 +999,8 @@ export type EndpointUpdateWithoutDeliveriesInput = {
   expectedStatus?: Prisma.StringFieldUpdateOperationsInput | string
   statusChangedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isSlow?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  checkLockToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  checkLockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   user?: Prisma.UserUpdateOneRequiredWithoutEndpointsNestedInput
   logs?: Prisma.CheckLogUpdateManyWithoutEndpointNestedInput
 }
@@ -957,6 +1021,8 @@ export type EndpointUncheckedUpdateWithoutDeliveriesInput = {
   expectedStatus?: Prisma.StringFieldUpdateOperationsInput | string
   statusChangedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isSlow?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  checkLockToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  checkLockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   logs?: Prisma.CheckLogUncheckedUpdateManyWithoutEndpointNestedInput
 }
 
@@ -975,6 +1041,8 @@ export type EndpointCreateManyUserInput = {
   expectedStatus?: string
   statusChangedAt?: Date | string | null
   isSlow?: boolean
+  checkLockToken?: string | null
+  checkLockedUntil?: Date | string | null
 }
 
 export type EndpointUpdateWithoutUserInput = {
@@ -992,6 +1060,8 @@ export type EndpointUpdateWithoutUserInput = {
   expectedStatus?: Prisma.StringFieldUpdateOperationsInput | string
   statusChangedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isSlow?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  checkLockToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  checkLockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   logs?: Prisma.CheckLogUpdateManyWithoutEndpointNestedInput
   deliveries?: Prisma.WebhookDeliveryUpdateManyWithoutEndpointNestedInput
 }
@@ -1011,6 +1081,8 @@ export type EndpointUncheckedUpdateWithoutUserInput = {
   expectedStatus?: Prisma.StringFieldUpdateOperationsInput | string
   statusChangedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isSlow?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  checkLockToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  checkLockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   logs?: Prisma.CheckLogUncheckedUpdateManyWithoutEndpointNestedInput
   deliveries?: Prisma.WebhookDeliveryUncheckedUpdateManyWithoutEndpointNestedInput
 }
@@ -1030,6 +1102,8 @@ export type EndpointUncheckedUpdateManyWithoutUserInput = {
   expectedStatus?: Prisma.StringFieldUpdateOperationsInput | string
   statusChangedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isSlow?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  checkLockToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  checkLockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 
@@ -1088,6 +1162,8 @@ export type EndpointSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   expectedStatus?: boolean
   statusChangedAt?: boolean
   isSlow?: boolean
+  checkLockToken?: boolean
+  checkLockedUntil?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   logs?: boolean | Prisma.Endpoint$logsArgs<ExtArgs>
   deliveries?: boolean | Prisma.Endpoint$deliveriesArgs<ExtArgs>
@@ -1110,6 +1186,8 @@ export type EndpointSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exte
   expectedStatus?: boolean
   statusChangedAt?: boolean
   isSlow?: boolean
+  checkLockToken?: boolean
+  checkLockedUntil?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["endpoint"]>
 
@@ -1129,6 +1207,8 @@ export type EndpointSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exte
   expectedStatus?: boolean
   statusChangedAt?: boolean
   isSlow?: boolean
+  checkLockToken?: boolean
+  checkLockedUntil?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["endpoint"]>
 
@@ -1148,9 +1228,11 @@ export type EndpointSelectScalar = {
   expectedStatus?: boolean
   statusChangedAt?: boolean
   isSlow?: boolean
+  checkLockToken?: boolean
+  checkLockedUntil?: boolean
 }
 
-export type EndpointOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "name" | "url" | "method" | "status" | "interval" | "timeout" | "isPaused" | "lastCheckAt" | "createdAt" | "updatedAt" | "expectedStatus" | "statusChangedAt" | "isSlow", ExtArgs["result"]["endpoint"]>
+export type EndpointOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "name" | "url" | "method" | "status" | "interval" | "timeout" | "isPaused" | "lastCheckAt" | "createdAt" | "updatedAt" | "expectedStatus" | "statusChangedAt" | "isSlow" | "checkLockToken" | "checkLockedUntil", ExtArgs["result"]["endpoint"]>
 export type EndpointInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   logs?: boolean | Prisma.Endpoint$logsArgs<ExtArgs>
@@ -1187,6 +1269,8 @@ export type $EndpointPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     expectedStatus: string
     statusChangedAt: Date | null
     isSlow: boolean
+    checkLockToken: string | null
+    checkLockedUntil: Date | null
   }, ExtArgs["result"]["endpoint"]>
   composites: {}
 }
@@ -1628,6 +1712,8 @@ export interface EndpointFieldRefs {
   readonly expectedStatus: Prisma.FieldRef<"Endpoint", 'String'>
   readonly statusChangedAt: Prisma.FieldRef<"Endpoint", 'DateTime'>
   readonly isSlow: Prisma.FieldRef<"Endpoint", 'Boolean'>
+  readonly checkLockToken: Prisma.FieldRef<"Endpoint", 'String'>
+  readonly checkLockedUntil: Prisma.FieldRef<"Endpoint", 'DateTime'>
 }
     
 

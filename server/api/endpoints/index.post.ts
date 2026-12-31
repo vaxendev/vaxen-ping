@@ -1,5 +1,6 @@
 import { prisma } from "../../utils/prisma"
 import { Prisma } from '../../generated/prisma/client'
+import { omitCheckLease } from '../../utils/endpointFields'
 import { requireSession } from '../../utils/session'
 import { assertCheckableUrl, endpointSchema } from '../../utils/endpointSchema'
 
@@ -32,7 +33,8 @@ export default defineEventHandler(async (event) => {
                 data: {
                     ...body,
                     userId: session.userId
-                }
+                },
+                omit: omitCheckLease
             })
         }, {
             isolationLevel: Prisma.TransactionIsolationLevel.Serializable

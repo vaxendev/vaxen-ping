@@ -1,4 +1,5 @@
 import { prisma } from "../../utils/prisma"
+import { omitCheckLease } from '../../utils/endpointFields'
 import { requireSession } from '../../utils/session'
 
 export default defineEventHandler(async (event) => {
@@ -17,7 +18,8 @@ export default defineEventHandler(async (event) => {
         where: {
             id,
             userId: session.userId
-        }
+        },
+        omit: omitCheckLease
     })
 
     if (!endpoint) {

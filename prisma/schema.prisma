@@ -63,6 +63,7 @@ model User {
   settings   UserSettings?
   deliveries WebhookDelivery[]
   authTokens AuthToken[]
+  mailJobs   MailJob[]
 }
 
 model Session {
@@ -103,6 +104,9 @@ model Endpoint {
   expectedStatus  String    @default("2xx-3xx")
   statusChangedAt DateTime?
   isSlow          Boolean   @default(false)
+
+  checkLockToken   String?
+  checkLockedUntil DateTime?
 
   logs       CheckLog[]
   deliveries WebhookDelivery[]
@@ -155,6 +159,8 @@ model WebhookDelivery {
   errorMessage   String?
   createdAt      DateTime       @default(now())
   deliveredAt    DateTime?
+  nextAttemptAt  DateTime?
+  lockedUntil    DateTime?
 
   user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   endpoint Endpoint? @relation(fields: [endpointId], references: [id], onDelete: SetNull)
@@ -176,4 +182,24 @@ model AuthToken {
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+model MailJob {
+  id          String        @id @default(uuid())
+  type        AuthTokenType
+  userId      String
+  attempts    Int           @default(0)
+  runAt       DateTime?
+  lockedUntil DateTime?
+  createdAt   DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model RateLimit {
+  key       String   @id
+  count     Int
+  expiresAt DateTime
 }

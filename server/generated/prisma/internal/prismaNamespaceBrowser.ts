@@ -57,7 +57,9 @@ export const ModelName = {
   CheckLog: 'CheckLog',
   UserSettings: 'UserSettings',
   WebhookDelivery: 'WebhookDelivery',
-  AuthToken: 'AuthToken'
+  AuthToken: 'AuthToken',
+  MailJob: 'MailJob',
+  RateLimit: 'RateLimit'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -126,7 +128,9 @@ export const EndpointScalarFieldEnum = {
   updatedAt: 'updatedAt',
   expectedStatus: 'expectedStatus',
   statusChangedAt: 'statusChangedAt',
-  isSlow: 'isSlow'
+  isSlow: 'isSlow',
+  checkLockToken: 'checkLockToken',
+  checkLockedUntil: 'checkLockedUntil'
 } as const
 
 export type EndpointScalarFieldEnum = (typeof EndpointScalarFieldEnum)[keyof typeof EndpointScalarFieldEnum]
@@ -175,7 +179,9 @@ export const WebhookDeliveryScalarFieldEnum = {
   responseStatus: 'responseStatus',
   errorMessage: 'errorMessage',
   createdAt: 'createdAt',
-  deliveredAt: 'deliveredAt'
+  deliveredAt: 'deliveredAt',
+  nextAttemptAt: 'nextAttemptAt',
+  lockedUntil: 'lockedUntil'
 } as const
 
 export type WebhookDeliveryScalarFieldEnum = (typeof WebhookDeliveryScalarFieldEnum)[keyof typeof WebhookDeliveryScalarFieldEnum]
@@ -191,6 +197,28 @@ export const AuthTokenScalarFieldEnum = {
 } as const
 
 export type AuthTokenScalarFieldEnum = (typeof AuthTokenScalarFieldEnum)[keyof typeof AuthTokenScalarFieldEnum]
+
+
+export const MailJobScalarFieldEnum = {
+  id: 'id',
+  type: 'type',
+  userId: 'userId',
+  attempts: 'attempts',
+  runAt: 'runAt',
+  lockedUntil: 'lockedUntil',
+  createdAt: 'createdAt'
+} as const
+
+export type MailJobScalarFieldEnum = (typeof MailJobScalarFieldEnum)[keyof typeof MailJobScalarFieldEnum]
+
+
+export const RateLimitScalarFieldEnum = {
+  key: 'key',
+  count: 'count',
+  expiresAt: 'expiresAt'
+} as const
+
+export type RateLimitScalarFieldEnum = (typeof RateLimitScalarFieldEnum)[keyof typeof RateLimitScalarFieldEnum]
 
 
 export const SortOrder = {

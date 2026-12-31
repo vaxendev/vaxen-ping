@@ -52,3 +52,13 @@ export type WebhookDelivery = Prisma.WebhookDeliveryModel
  * 
  */
 export type AuthToken = Prisma.AuthTokenModel
+/**
+ * Model MailJob
+ * 
+ */
+export type MailJob = Prisma.MailJobModel
+/**
+ * Model RateLimit
+ * 
+ */
+export type RateLimit = Prisma.RateLimitModel

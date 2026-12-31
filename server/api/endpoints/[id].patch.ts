@@ -2,6 +2,7 @@ import { prisma } from "../../utils/prisma"
 import { assertCheckableUrl, updateEndpointSchema } from "../../utils/endpointSchema"
 import { shouldResetCheck } from "../../utils/checkGuard"
 import { Prisma } from "../../generated/prisma/client"
+import { omitCheckLease } from '../../utils/endpointFields'
 import { requireSession } from '../../utils/session'
 
 export default defineEventHandler(async (event) => {
@@ -62,7 +63,8 @@ export default defineEventHandler(async (event) => {
             data: {
                 ...body,
                 ...reset
-            }
+            },
+            omit: omitCheckLease
         })
 
         return endpoint

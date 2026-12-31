@@ -403,7 +403,9 @@ export const ModelName = {
   CheckLog: 'CheckLog',
   UserSettings: 'UserSettings',
   WebhookDelivery: 'WebhookDelivery',
-  AuthToken: 'AuthToken'
+  AuthToken: 'AuthToken',
+  MailJob: 'MailJob',
+  RateLimit: 'RateLimit'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -419,7 +421,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "session" | "endpoint" | "checkLog" | "userSettings" | "webhookDelivery" | "authToken"
+    modelProps: "user" | "session" | "endpoint" | "checkLog" | "userSettings" | "webhookDelivery" | "authToken" | "mailJob" | "rateLimit"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -941,6 +943,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    MailJob: {
+      payload: Prisma.$MailJobPayload<ExtArgs>
+      fields: Prisma.MailJobFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.MailJobFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MailJobPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.MailJobFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MailJobPayload>
+        }
+        findFirst: {
+          args: Prisma.MailJobFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MailJobPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.MailJobFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MailJobPayload>
+        }
+        findMany: {
+          args: Prisma.MailJobFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MailJobPayload>[]
+        }
+        create: {
+          args: Prisma.MailJobCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MailJobPayload>
+        }
+        createMany: {
+          args: Prisma.MailJobCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.MailJobCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MailJobPayload>[]
+        }
+        delete: {
+          args: Prisma.MailJobDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MailJobPayload>
+        }
+        update: {
+          args: Prisma.MailJobUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MailJobPayload>
+        }
+        deleteMany: {
+          args: Prisma.MailJobDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.MailJobUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.MailJobUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MailJobPayload>[]
+        }
+        upsert: {
+          args: Prisma.MailJobUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MailJobPayload>
+        }
+        aggregate: {
+          args: Prisma.MailJobAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateMailJob>
+        }
+        groupBy: {
+          args: Prisma.MailJobGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MailJobGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.MailJobCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MailJobCountAggregateOutputType> | number
+        }
+      }
+    }
+    RateLimit: {
+      payload: Prisma.$RateLimitPayload<ExtArgs>
+      fields: Prisma.RateLimitFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.RateLimitFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RateLimitPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.RateLimitFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RateLimitPayload>
+        }
+        findFirst: {
+          args: Prisma.RateLimitFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RateLimitPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.RateLimitFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RateLimitPayload>
+        }
+        findMany: {
+          args: Prisma.RateLimitFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RateLimitPayload>[]
+        }
+        create: {
+          args: Prisma.RateLimitCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RateLimitPayload>
+        }
+        createMany: {
+          args: Prisma.RateLimitCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.RateLimitCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RateLimitPayload>[]
+        }
+        delete: {
+          args: Prisma.RateLimitDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RateLimitPayload>
+        }
+        update: {
+          args: Prisma.RateLimitUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RateLimitPayload>
+        }
+        deleteMany: {
+          args: Prisma.RateLimitDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.RateLimitUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.RateLimitUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RateLimitPayload>[]
+        }
+        upsert: {
+          args: Prisma.RateLimitUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$RateLimitPayload>
+        }
+        aggregate: {
+          args: Prisma.RateLimitAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateRateLimit>
+        }
+        groupBy: {
+          args: Prisma.RateLimitGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.RateLimitGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.RateLimitCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.RateLimitCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -1030,7 +1180,9 @@ export const EndpointScalarFieldEnum = {
   updatedAt: 'updatedAt',
   expectedStatus: 'expectedStatus',
   statusChangedAt: 'statusChangedAt',
-  isSlow: 'isSlow'
+  isSlow: 'isSlow',
+  checkLockToken: 'checkLockToken',
+  checkLockedUntil: 'checkLockedUntil'
 } as const
 
 export type EndpointScalarFieldEnum = (typeof EndpointScalarFieldEnum)[keyof typeof EndpointScalarFieldEnum]
@@ -1079,7 +1231,9 @@ export const WebhookDeliveryScalarFieldEnum = {
   responseStatus: 'responseStatus',
   errorMessage: 'errorMessage',
   createdAt: 'createdAt',
-  deliveredAt: 'deliveredAt'
+  deliveredAt: 'deliveredAt',
+  nextAttemptAt: 'nextAttemptAt',
+  lockedUntil: 'lockedUntil'
 } as const
 
 export type WebhookDeliveryScalarFieldEnum = (typeof WebhookDeliveryScalarFieldEnum)[keyof typeof WebhookDeliveryScalarFieldEnum]
@@ -1095,6 +1249,28 @@ export const AuthTokenScalarFieldEnum = {
 } as const
 
 export type AuthTokenScalarFieldEnum = (typeof AuthTokenScalarFieldEnum)[keyof typeof AuthTokenScalarFieldEnum]
+
+
+export const MailJobScalarFieldEnum = {
+  id: 'id',
+  type: 'type',
+  userId: 'userId',
+  attempts: 'attempts',
+  runAt: 'runAt',
+  lockedUntil: 'lockedUntil',
+  createdAt: 'createdAt'
+} as const
+
+export type MailJobScalarFieldEnum = (typeof MailJobScalarFieldEnum)[keyof typeof MailJobScalarFieldEnum]
+
+
+export const RateLimitScalarFieldEnum = {
+  key: 'key',
+  count: 'count',
+  expiresAt: 'expiresAt'
+} as const
+
+export type RateLimitScalarFieldEnum = (typeof RateLimitScalarFieldEnum)[keyof typeof RateLimitScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -1461,6 +1637,8 @@ export type GlobalOmitConfig = {
   userSettings?: Prisma.UserSettingsOmit
   webhookDelivery?: Prisma.WebhookDeliveryOmit
   authToken?: Prisma.AuthTokenOmit
+  mailJob?: Prisma.MailJobOmit
+  rateLimit?: Prisma.RateLimitOmit
 }
 
 /* Types for Logging */

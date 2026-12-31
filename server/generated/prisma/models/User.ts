@@ -269,6 +269,7 @@ export type UserWhereInput = {
   settings?: Prisma.XOR<Prisma.UserSettingsNullableScalarRelationFilter, Prisma.UserSettingsWhereInput> | null
   deliveries?: Prisma.WebhookDeliveryListRelationFilter
   authTokens?: Prisma.AuthTokenListRelationFilter
+  mailJobs?: Prisma.MailJobListRelationFilter
 }
 
 export type UserOrderByWithRelationInput = {
@@ -288,6 +289,7 @@ export type UserOrderByWithRelationInput = {
   settings?: Prisma.UserSettingsOrderByWithRelationInput
   deliveries?: Prisma.WebhookDeliveryOrderByRelationAggregateInput
   authTokens?: Prisma.AuthTokenOrderByRelationAggregateInput
+  mailJobs?: Prisma.MailJobOrderByRelationAggregateInput
 }
 
 export type UserWhereUniqueInput = Prisma.AtLeast<{
@@ -310,6 +312,7 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   settings?: Prisma.XOR<Prisma.UserSettingsNullableScalarRelationFilter, Prisma.UserSettingsWhereInput> | null
   deliveries?: Prisma.WebhookDeliveryListRelationFilter
   authTokens?: Prisma.AuthTokenListRelationFilter
+  mailJobs?: Prisma.MailJobListRelationFilter
 }, "id" | "username" | "email">
 
 export type UserOrderByWithAggregationInput = {
@@ -365,6 +368,7 @@ export type UserCreateInput = {
   settings?: Prisma.UserSettingsCreateNestedOneWithoutUserInput
   deliveries?: Prisma.WebhookDeliveryCreateNestedManyWithoutUserInput
   authTokens?: Prisma.AuthTokenCreateNestedManyWithoutUserInput
+  mailJobs?: Prisma.MailJobCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateInput = {
@@ -384,6 +388,7 @@ export type UserUncheckedCreateInput = {
   settings?: Prisma.UserSettingsUncheckedCreateNestedOneWithoutUserInput
   deliveries?: Prisma.WebhookDeliveryUncheckedCreateNestedManyWithoutUserInput
   authTokens?: Prisma.AuthTokenUncheckedCreateNestedManyWithoutUserInput
+  mailJobs?: Prisma.MailJobUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserUpdateInput = {
@@ -403,6 +408,7 @@ export type UserUpdateInput = {
   settings?: Prisma.UserSettingsUpdateOneWithoutUserNestedInput
   deliveries?: Prisma.WebhookDeliveryUpdateManyWithoutUserNestedInput
   authTokens?: Prisma.AuthTokenUpdateManyWithoutUserNestedInput
+  mailJobs?: Prisma.MailJobUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateInput = {
@@ -422,6 +428,7 @@ export type UserUncheckedUpdateInput = {
   settings?: Prisma.UserSettingsUncheckedUpdateOneWithoutUserNestedInput
   deliveries?: Prisma.WebhookDeliveryUncheckedUpdateManyWithoutUserNestedInput
   authTokens?: Prisma.AuthTokenUncheckedUpdateManyWithoutUserNestedInput
+  mailJobs?: Prisma.MailJobUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateManyInput = {
@@ -619,6 +626,20 @@ export type UserUpdateOneRequiredWithoutAuthTokensNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutAuthTokensInput, Prisma.UserUpdateWithoutAuthTokensInput>, Prisma.UserUncheckedUpdateWithoutAuthTokensInput>
 }
 
+export type UserCreateNestedOneWithoutMailJobsInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutMailJobsInput, Prisma.UserUncheckedCreateWithoutMailJobsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutMailJobsInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutMailJobsNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutMailJobsInput, Prisma.UserUncheckedCreateWithoutMailJobsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutMailJobsInput
+  upsert?: Prisma.UserUpsertWithoutMailJobsInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutMailJobsInput, Prisma.UserUpdateWithoutMailJobsInput>, Prisma.UserUncheckedUpdateWithoutMailJobsInput>
+}
+
 export type UserCreateWithoutSessionsInput = {
   id?: string
   username: string
@@ -635,6 +656,7 @@ export type UserCreateWithoutSessionsInput = {
   settings?: Prisma.UserSettingsCreateNestedOneWithoutUserInput
   deliveries?: Prisma.WebhookDeliveryCreateNestedManyWithoutUserInput
   authTokens?: Prisma.AuthTokenCreateNestedManyWithoutUserInput
+  mailJobs?: Prisma.MailJobCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutSessionsInput = {
@@ -653,6 +675,7 @@ export type UserUncheckedCreateWithoutSessionsInput = {
   settings?: Prisma.UserSettingsUncheckedCreateNestedOneWithoutUserInput
   deliveries?: Prisma.WebhookDeliveryUncheckedCreateNestedManyWithoutUserInput
   authTokens?: Prisma.AuthTokenUncheckedCreateNestedManyWithoutUserInput
+  mailJobs?: Prisma.MailJobUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutSessionsInput = {
@@ -687,6 +710,7 @@ export type UserUpdateWithoutSessionsInput = {
   settings?: Prisma.UserSettingsUpdateOneWithoutUserNestedInput
   deliveries?: Prisma.WebhookDeliveryUpdateManyWithoutUserNestedInput
   authTokens?: Prisma.AuthTokenUpdateManyWithoutUserNestedInput
+  mailJobs?: Prisma.MailJobUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutSessionsInput = {
@@ -705,6 +729,7 @@ export type UserUncheckedUpdateWithoutSessionsInput = {
   settings?: Prisma.UserSettingsUncheckedUpdateOneWithoutUserNestedInput
   deliveries?: Prisma.WebhookDeliveryUncheckedUpdateManyWithoutUserNestedInput
   authTokens?: Prisma.AuthTokenUncheckedUpdateManyWithoutUserNestedInput
+  mailJobs?: Prisma.MailJobUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutEndpointsInput = {
@@ -723,6 +748,7 @@ export type UserCreateWithoutEndpointsInput = {
   settings?: Prisma.UserSettingsCreateNestedOneWithoutUserInput
   deliveries?: Prisma.WebhookDeliveryCreateNestedManyWithoutUserInput
   authTokens?: Prisma.AuthTokenCreateNestedManyWithoutUserInput
+  mailJobs?: Prisma.MailJobCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutEndpointsInput = {
@@ -741,6 +767,7 @@ export type UserUncheckedCreateWithoutEndpointsInput = {
   settings?: Prisma.UserSettingsUncheckedCreateNestedOneWithoutUserInput
   deliveries?: Prisma.WebhookDeliveryUncheckedCreateNestedManyWithoutUserInput
   authTokens?: Prisma.AuthTokenUncheckedCreateNestedManyWithoutUserInput
+  mailJobs?: Prisma.MailJobUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutEndpointsInput = {
@@ -775,6 +802,7 @@ export type UserUpdateWithoutEndpointsInput = {
   settings?: Prisma.UserSettingsUpdateOneWithoutUserNestedInput
   deliveries?: Prisma.WebhookDeliveryUpdateManyWithoutUserNestedInput
   authTokens?: Prisma.AuthTokenUpdateManyWithoutUserNestedInput
+  mailJobs?: Prisma.MailJobUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutEndpointsInput = {
@@ -793,6 +821,7 @@ export type UserUncheckedUpdateWithoutEndpointsInput = {
   settings?: Prisma.UserSettingsUncheckedUpdateOneWithoutUserNestedInput
   deliveries?: Prisma.WebhookDeliveryUncheckedUpdateManyWithoutUserNestedInput
   authTokens?: Prisma.AuthTokenUncheckedUpdateManyWithoutUserNestedInput
+  mailJobs?: Prisma.MailJobUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutSettingsInput = {
@@ -811,6 +840,7 @@ export type UserCreateWithoutSettingsInput = {
   endpoints?: Prisma.EndpointCreateNestedManyWithoutUserInput
   deliveries?: Prisma.WebhookDeliveryCreateNestedManyWithoutUserInput
   authTokens?: Prisma.AuthTokenCreateNestedManyWithoutUserInput
+  mailJobs?: Prisma.MailJobCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutSettingsInput = {
@@ -829,6 +859,7 @@ export type UserUncheckedCreateWithoutSettingsInput = {
   endpoints?: Prisma.EndpointUncheckedCreateNestedManyWithoutUserInput
   deliveries?: Prisma.WebhookDeliveryUncheckedCreateNestedManyWithoutUserInput
   authTokens?: Prisma.AuthTokenUncheckedCreateNestedManyWithoutUserInput
+  mailJobs?: Prisma.MailJobUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutSettingsInput = {
@@ -863,6 +894,7 @@ export type UserUpdateWithoutSettingsInput = {
   endpoints?: Prisma.EndpointUpdateManyWithoutUserNestedInput
   deliveries?: Prisma.WebhookDeliveryUpdateManyWithoutUserNestedInput
   authTokens?: Prisma.AuthTokenUpdateManyWithoutUserNestedInput
+  mailJobs?: Prisma.MailJobUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutSettingsInput = {
@@ -881,6 +913,7 @@ export type UserUncheckedUpdateWithoutSettingsInput = {
   endpoints?: Prisma.EndpointUncheckedUpdateManyWithoutUserNestedInput
   deliveries?: Prisma.WebhookDeliveryUncheckedUpdateManyWithoutUserNestedInput
   authTokens?: Prisma.AuthTokenUncheckedUpdateManyWithoutUserNestedInput
+  mailJobs?: Prisma.MailJobUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutDeliveriesInput = {
@@ -899,6 +932,7 @@ export type UserCreateWithoutDeliveriesInput = {
   endpoints?: Prisma.EndpointCreateNestedManyWithoutUserInput
   settings?: Prisma.UserSettingsCreateNestedOneWithoutUserInput
   authTokens?: Prisma.AuthTokenCreateNestedManyWithoutUserInput
+  mailJobs?: Prisma.MailJobCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutDeliveriesInput = {
@@ -917,6 +951,7 @@ export type UserUncheckedCreateWithoutDeliveriesInput = {
   endpoints?: Prisma.EndpointUncheckedCreateNestedManyWithoutUserInput
   settings?: Prisma.UserSettingsUncheckedCreateNestedOneWithoutUserInput
   authTokens?: Prisma.AuthTokenUncheckedCreateNestedManyWithoutUserInput
+  mailJobs?: Prisma.MailJobUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutDeliveriesInput = {
@@ -951,6 +986,7 @@ export type UserUpdateWithoutDeliveriesInput = {
   endpoints?: Prisma.EndpointUpdateManyWithoutUserNestedInput
   settings?: Prisma.UserSettingsUpdateOneWithoutUserNestedInput
   authTokens?: Prisma.AuthTokenUpdateManyWithoutUserNestedInput
+  mailJobs?: Prisma.MailJobUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutDeliveriesInput = {
@@ -969,6 +1005,7 @@ export type UserUncheckedUpdateWithoutDeliveriesInput = {
   endpoints?: Prisma.EndpointUncheckedUpdateManyWithoutUserNestedInput
   settings?: Prisma.UserSettingsUncheckedUpdateOneWithoutUserNestedInput
   authTokens?: Prisma.AuthTokenUncheckedUpdateManyWithoutUserNestedInput
+  mailJobs?: Prisma.MailJobUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutAuthTokensInput = {
@@ -987,6 +1024,7 @@ export type UserCreateWithoutAuthTokensInput = {
   endpoints?: Prisma.EndpointCreateNestedManyWithoutUserInput
   settings?: Prisma.UserSettingsCreateNestedOneWithoutUserInput
   deliveries?: Prisma.WebhookDeliveryCreateNestedManyWithoutUserInput
+  mailJobs?: Prisma.MailJobCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutAuthTokensInput = {
@@ -1005,6 +1043,7 @@ export type UserUncheckedCreateWithoutAuthTokensInput = {
   endpoints?: Prisma.EndpointUncheckedCreateNestedManyWithoutUserInput
   settings?: Prisma.UserSettingsUncheckedCreateNestedOneWithoutUserInput
   deliveries?: Prisma.WebhookDeliveryUncheckedCreateNestedManyWithoutUserInput
+  mailJobs?: Prisma.MailJobUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutAuthTokensInput = {
@@ -1039,6 +1078,7 @@ export type UserUpdateWithoutAuthTokensInput = {
   endpoints?: Prisma.EndpointUpdateManyWithoutUserNestedInput
   settings?: Prisma.UserSettingsUpdateOneWithoutUserNestedInput
   deliveries?: Prisma.WebhookDeliveryUpdateManyWithoutUserNestedInput
+  mailJobs?: Prisma.MailJobUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutAuthTokensInput = {
@@ -1057,6 +1097,99 @@ export type UserUncheckedUpdateWithoutAuthTokensInput = {
   endpoints?: Prisma.EndpointUncheckedUpdateManyWithoutUserNestedInput
   settings?: Prisma.UserSettingsUncheckedUpdateOneWithoutUserNestedInput
   deliveries?: Prisma.WebhookDeliveryUncheckedUpdateManyWithoutUserNestedInput
+  mailJobs?: Prisma.MailJobUncheckedUpdateManyWithoutUserNestedInput
+}
+
+export type UserCreateWithoutMailJobsInput = {
+  id?: string
+  username: string
+  email: string
+  passwordHash: string
+  role?: $Enums.UserRole
+  isActive?: boolean
+  endpointLimit?: number
+  emailVerifiedAt?: Date | string | null
+  lastLoginAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  sessions?: Prisma.SessionCreateNestedManyWithoutUserInput
+  endpoints?: Prisma.EndpointCreateNestedManyWithoutUserInput
+  settings?: Prisma.UserSettingsCreateNestedOneWithoutUserInput
+  deliveries?: Prisma.WebhookDeliveryCreateNestedManyWithoutUserInput
+  authTokens?: Prisma.AuthTokenCreateNestedManyWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutMailJobsInput = {
+  id?: string
+  username: string
+  email: string
+  passwordHash: string
+  role?: $Enums.UserRole
+  isActive?: boolean
+  endpointLimit?: number
+  emailVerifiedAt?: Date | string | null
+  lastLoginAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutUserInput
+  endpoints?: Prisma.EndpointUncheckedCreateNestedManyWithoutUserInput
+  settings?: Prisma.UserSettingsUncheckedCreateNestedOneWithoutUserInput
+  deliveries?: Prisma.WebhookDeliveryUncheckedCreateNestedManyWithoutUserInput
+  authTokens?: Prisma.AuthTokenUncheckedCreateNestedManyWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutMailJobsInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutMailJobsInput, Prisma.UserUncheckedCreateWithoutMailJobsInput>
+}
+
+export type UserUpsertWithoutMailJobsInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutMailJobsInput, Prisma.UserUncheckedUpdateWithoutMailJobsInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutMailJobsInput, Prisma.UserUncheckedCreateWithoutMailJobsInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutMailJobsInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutMailJobsInput, Prisma.UserUncheckedUpdateWithoutMailJobsInput>
+}
+
+export type UserUpdateWithoutMailJobsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  username?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  endpointLimit?: Prisma.IntFieldUpdateOperationsInput | number
+  emailVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  sessions?: Prisma.SessionUpdateManyWithoutUserNestedInput
+  endpoints?: Prisma.EndpointUpdateManyWithoutUserNestedInput
+  settings?: Prisma.UserSettingsUpdateOneWithoutUserNestedInput
+  deliveries?: Prisma.WebhookDeliveryUpdateManyWithoutUserNestedInput
+  authTokens?: Prisma.AuthTokenUpdateManyWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutMailJobsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  username?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  endpointLimit?: Prisma.IntFieldUpdateOperationsInput | number
+  emailVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  sessions?: Prisma.SessionUncheckedUpdateManyWithoutUserNestedInput
+  endpoints?: Prisma.EndpointUncheckedUpdateManyWithoutUserNestedInput
+  settings?: Prisma.UserSettingsUncheckedUpdateOneWithoutUserNestedInput
+  deliveries?: Prisma.WebhookDeliveryUncheckedUpdateManyWithoutUserNestedInput
+  authTokens?: Prisma.AuthTokenUncheckedUpdateManyWithoutUserNestedInput
 }
 
 
@@ -1069,6 +1202,7 @@ export type UserCountOutputType = {
   endpoints: number
   deliveries: number
   authTokens: number
+  mailJobs: number
 }
 
 export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1076,6 +1210,7 @@ export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.I
   endpoints?: boolean | UserCountOutputTypeCountEndpointsArgs
   deliveries?: boolean | UserCountOutputTypeCountDeliveriesArgs
   authTokens?: boolean | UserCountOutputTypeCountAuthTokensArgs
+  mailJobs?: boolean | UserCountOutputTypeCountMailJobsArgs
 }
 
 /**
@@ -1116,6 +1251,13 @@ export type UserCountOutputTypeCountAuthTokensArgs<ExtArgs extends runtime.Types
   where?: Prisma.AuthTokenWhereInput
 }
 
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountMailJobsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.MailJobWhereInput
+}
+
 
 export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -1134,6 +1276,7 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   settings?: boolean | Prisma.User$settingsArgs<ExtArgs>
   deliveries?: boolean | Prisma.User$deliveriesArgs<ExtArgs>
   authTokens?: boolean | Prisma.User$authTokensArgs<ExtArgs>
+  mailJobs?: boolean | Prisma.User$mailJobsArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["user"]>
 
@@ -1186,6 +1329,7 @@ export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   settings?: boolean | Prisma.User$settingsArgs<ExtArgs>
   deliveries?: boolean | Prisma.User$deliveriesArgs<ExtArgs>
   authTokens?: boolean | Prisma.User$authTokensArgs<ExtArgs>
+  mailJobs?: boolean | Prisma.User$mailJobsArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type UserIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -1199,6 +1343,7 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     settings: Prisma.$UserSettingsPayload<ExtArgs> | null
     deliveries: Prisma.$WebhookDeliveryPayload<ExtArgs>[]
     authTokens: Prisma.$AuthTokenPayload<ExtArgs>[]
+    mailJobs: Prisma.$MailJobPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1611,6 +1756,7 @@ export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Typ
   settings<T extends Prisma.User$settingsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$settingsArgs<ExtArgs>>): Prisma.Prisma__UserSettingsClient<runtime.Types.Result.GetResult<Prisma.$UserSettingsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   deliveries<T extends Prisma.User$deliveriesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$deliveriesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$WebhookDeliveryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   authTokens<T extends Prisma.User$authTokensArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$authTokensArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AuthTokenPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  mailJobs<T extends Prisma.User$mailJobsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$mailJobsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$MailJobPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -2156,6 +2302,30 @@ export type User$authTokensArgs<ExtArgs extends runtime.Types.Extensions.Interna
   take?: number
   skip?: number
   distinct?: Prisma.AuthTokenScalarFieldEnum | Prisma.AuthTokenScalarFieldEnum[]
+}
+
+/**
+ * User.mailJobs
+ */
+export type User$mailJobsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the MailJob
+   */
+  select?: Prisma.MailJobSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the MailJob
+   */
+  omit?: Prisma.MailJobOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.MailJobInclude<ExtArgs> | null
+  where?: Prisma.MailJobWhereInput
+  orderBy?: Prisma.MailJobOrderByWithRelationInput | Prisma.MailJobOrderByWithRelationInput[]
+  cursor?: Prisma.MailJobWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.MailJobScalarFieldEnum | Prisma.MailJobScalarFieldEnum[]
 }
 
 /**

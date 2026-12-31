@@ -47,6 +47,8 @@ export type WebhookDeliveryMinAggregateOutputType = {
   errorMessage: string | null
   createdAt: Date | null
   deliveredAt: Date | null
+  nextAttemptAt: Date | null
+  lockedUntil: Date | null
 }
 
 export type WebhookDeliveryMaxAggregateOutputType = {
@@ -60,6 +62,8 @@ export type WebhookDeliveryMaxAggregateOutputType = {
   errorMessage: string | null
   createdAt: Date | null
   deliveredAt: Date | null
+  nextAttemptAt: Date | null
+  lockedUntil: Date | null
 }
 
 export type WebhookDeliveryCountAggregateOutputType = {
@@ -74,6 +78,8 @@ export type WebhookDeliveryCountAggregateOutputType = {
   errorMessage: number
   createdAt: number
   deliveredAt: number
+  nextAttemptAt: number
+  lockedUntil: number
   _all: number
 }
 
@@ -99,6 +105,8 @@ export type WebhookDeliveryMinAggregateInputType = {
   errorMessage?: true
   createdAt?: true
   deliveredAt?: true
+  nextAttemptAt?: true
+  lockedUntil?: true
 }
 
 export type WebhookDeliveryMaxAggregateInputType = {
@@ -112,6 +120,8 @@ export type WebhookDeliveryMaxAggregateInputType = {
   errorMessage?: true
   createdAt?: true
   deliveredAt?: true
+  nextAttemptAt?: true
+  lockedUntil?: true
 }
 
 export type WebhookDeliveryCountAggregateInputType = {
@@ -126,6 +136,8 @@ export type WebhookDeliveryCountAggregateInputType = {
   errorMessage?: true
   createdAt?: true
   deliveredAt?: true
+  nextAttemptAt?: true
+  lockedUntil?: true
   _all?: true
 }
 
@@ -227,6 +239,8 @@ export type WebhookDeliveryGroupByOutputType = {
   errorMessage: string | null
   createdAt: Date
   deliveredAt: Date | null
+  nextAttemptAt: Date | null
+  lockedUntil: Date | null
   _count: WebhookDeliveryCountAggregateOutputType | null
   _avg: WebhookDeliveryAvgAggregateOutputType | null
   _sum: WebhookDeliverySumAggregateOutputType | null
@@ -264,6 +278,8 @@ export type WebhookDeliveryWhereInput = {
   errorMessage?: Prisma.StringNullableFilter<"WebhookDelivery"> | string | null
   createdAt?: Prisma.DateTimeFilter<"WebhookDelivery"> | Date | string
   deliveredAt?: Prisma.DateTimeNullableFilter<"WebhookDelivery"> | Date | string | null
+  nextAttemptAt?: Prisma.DateTimeNullableFilter<"WebhookDelivery"> | Date | string | null
+  lockedUntil?: Prisma.DateTimeNullableFilter<"WebhookDelivery"> | Date | string | null
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   endpoint?: Prisma.XOR<Prisma.EndpointNullableScalarRelationFilter, Prisma.EndpointWhereInput> | null
 }
@@ -280,6 +296,8 @@ export type WebhookDeliveryOrderByWithRelationInput = {
   errorMessage?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   deliveredAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  nextAttemptAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  lockedUntil?: Prisma.SortOrderInput | Prisma.SortOrder
   user?: Prisma.UserOrderByWithRelationInput
   endpoint?: Prisma.EndpointOrderByWithRelationInput
 }
@@ -299,6 +317,8 @@ export type WebhookDeliveryWhereUniqueInput = Prisma.AtLeast<{
   errorMessage?: Prisma.StringNullableFilter<"WebhookDelivery"> | string | null
   createdAt?: Prisma.DateTimeFilter<"WebhookDelivery"> | Date | string
   deliveredAt?: Prisma.DateTimeNullableFilter<"WebhookDelivery"> | Date | string | null
+  nextAttemptAt?: Prisma.DateTimeNullableFilter<"WebhookDelivery"> | Date | string | null
+  lockedUntil?: Prisma.DateTimeNullableFilter<"WebhookDelivery"> | Date | string | null
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   endpoint?: Prisma.XOR<Prisma.EndpointNullableScalarRelationFilter, Prisma.EndpointWhereInput> | null
 }, "id">
@@ -315,6 +335,8 @@ export type WebhookDeliveryOrderByWithAggregationInput = {
   errorMessage?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   deliveredAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  nextAttemptAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  lockedUntil?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.WebhookDeliveryCountOrderByAggregateInput
   _avg?: Prisma.WebhookDeliveryAvgOrderByAggregateInput
   _max?: Prisma.WebhookDeliveryMaxOrderByAggregateInput
@@ -337,6 +359,8 @@ export type WebhookDeliveryScalarWhereWithAggregatesInput = {
   errorMessage?: Prisma.StringNullableWithAggregatesFilter<"WebhookDelivery"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"WebhookDelivery"> | Date | string
   deliveredAt?: Prisma.DateTimeNullableWithAggregatesFilter<"WebhookDelivery"> | Date | string | null
+  nextAttemptAt?: Prisma.DateTimeNullableWithAggregatesFilter<"WebhookDelivery"> | Date | string | null
+  lockedUntil?: Prisma.DateTimeNullableWithAggregatesFilter<"WebhookDelivery"> | Date | string | null
 }
 
 export type WebhookDeliveryCreateInput = {
@@ -349,6 +373,8 @@ export type WebhookDeliveryCreateInput = {
   errorMessage?: string | null
   createdAt?: Date | string
   deliveredAt?: Date | string | null
+  nextAttemptAt?: Date | string | null
+  lockedUntil?: Date | string | null
   user: Prisma.UserCreateNestedOneWithoutDeliveriesInput
   endpoint?: Prisma.EndpointCreateNestedOneWithoutDeliveriesInput
 }
@@ -365,6 +391,8 @@ export type WebhookDeliveryUncheckedCreateInput = {
   errorMessage?: string | null
   createdAt?: Date | string
   deliveredAt?: Date | string | null
+  nextAttemptAt?: Date | string | null
+  lockedUntil?: Date | string | null
 }
 
 export type WebhookDeliveryUpdateInput = {
@@ -377,6 +405,8 @@ export type WebhookDeliveryUpdateInput = {
   errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   user?: Prisma.UserUpdateOneRequiredWithoutDeliveriesNestedInput
   endpoint?: Prisma.EndpointUpdateOneWithoutDeliveriesNestedInput
 }
@@ -393,6 +423,8 @@ export type WebhookDeliveryUncheckedUpdateInput = {
   errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type WebhookDeliveryCreateManyInput = {
@@ -407,6 +439,8 @@ export type WebhookDeliveryCreateManyInput = {
   errorMessage?: string | null
   createdAt?: Date | string
   deliveredAt?: Date | string | null
+  nextAttemptAt?: Date | string | null
+  lockedUntil?: Date | string | null
 }
 
 export type WebhookDeliveryUpdateManyMutationInput = {
@@ -419,6 +453,8 @@ export type WebhookDeliveryUpdateManyMutationInput = {
   errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type WebhookDeliveryUncheckedUpdateManyInput = {
@@ -433,6 +469,8 @@ export type WebhookDeliveryUncheckedUpdateManyInput = {
   errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type WebhookDeliveryListRelationFilter = {
@@ -457,6 +495,8 @@ export type WebhookDeliveryCountOrderByAggregateInput = {
   errorMessage?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   deliveredAt?: Prisma.SortOrder
+  nextAttemptAt?: Prisma.SortOrder
+  lockedUntil?: Prisma.SortOrder
 }
 
 export type WebhookDeliveryAvgOrderByAggregateInput = {
@@ -475,6 +515,8 @@ export type WebhookDeliveryMaxOrderByAggregateInput = {
   errorMessage?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   deliveredAt?: Prisma.SortOrder
+  nextAttemptAt?: Prisma.SortOrder
+  lockedUntil?: Prisma.SortOrder
 }
 
 export type WebhookDeliveryMinOrderByAggregateInput = {
@@ -488,6 +530,8 @@ export type WebhookDeliveryMinOrderByAggregateInput = {
   errorMessage?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   deliveredAt?: Prisma.SortOrder
+  nextAttemptAt?: Prisma.SortOrder
+  lockedUntil?: Prisma.SortOrder
 }
 
 export type WebhookDeliverySumOrderByAggregateInput = {
@@ -597,6 +641,8 @@ export type WebhookDeliveryCreateWithoutUserInput = {
   errorMessage?: string | null
   createdAt?: Date | string
   deliveredAt?: Date | string | null
+  nextAttemptAt?: Date | string | null
+  lockedUntil?: Date | string | null
   endpoint?: Prisma.EndpointCreateNestedOneWithoutDeliveriesInput
 }
 
@@ -611,6 +657,8 @@ export type WebhookDeliveryUncheckedCreateWithoutUserInput = {
   errorMessage?: string | null
   createdAt?: Date | string
   deliveredAt?: Date | string | null
+  nextAttemptAt?: Date | string | null
+  lockedUntil?: Date | string | null
 }
 
 export type WebhookDeliveryCreateOrConnectWithoutUserInput = {
@@ -654,6 +702,8 @@ export type WebhookDeliveryScalarWhereInput = {
   errorMessage?: Prisma.StringNullableFilter<"WebhookDelivery"> | string | null
   createdAt?: Prisma.DateTimeFilter<"WebhookDelivery"> | Date | string
   deliveredAt?: Prisma.DateTimeNullableFilter<"WebhookDelivery"> | Date | string | null
+  nextAttemptAt?: Prisma.DateTimeNullableFilter<"WebhookDelivery"> | Date | string | null
+  lockedUntil?: Prisma.DateTimeNullableFilter<"WebhookDelivery"> | Date | string | null
 }
 
 export type WebhookDeliveryCreateWithoutEndpointInput = {
@@ -666,6 +716,8 @@ export type WebhookDeliveryCreateWithoutEndpointInput = {
   errorMessage?: string | null
   createdAt?: Date | string
   deliveredAt?: Date | string | null
+  nextAttemptAt?: Date | string | null
+  lockedUntil?: Date | string | null
   user: Prisma.UserCreateNestedOneWithoutDeliveriesInput
 }
 
@@ -680,6 +732,8 @@ export type WebhookDeliveryUncheckedCreateWithoutEndpointInput = {
   errorMessage?: string | null
   createdAt?: Date | string
   deliveredAt?: Date | string | null
+  nextAttemptAt?: Date | string | null
+  lockedUntil?: Date | string | null
 }
 
 export type WebhookDeliveryCreateOrConnectWithoutEndpointInput = {
@@ -719,6 +773,8 @@ export type WebhookDeliveryCreateManyUserInput = {
   errorMessage?: string | null
   createdAt?: Date | string
   deliveredAt?: Date | string | null
+  nextAttemptAt?: Date | string | null
+  lockedUntil?: Date | string | null
 }
 
 export type WebhookDeliveryUpdateWithoutUserInput = {
@@ -731,6 +787,8 @@ export type WebhookDeliveryUpdateWithoutUserInput = {
   errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   endpoint?: Prisma.EndpointUpdateOneWithoutDeliveriesNestedInput
 }
 
@@ -745,6 +803,8 @@ export type WebhookDeliveryUncheckedUpdateWithoutUserInput = {
   errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type WebhookDeliveryUncheckedUpdateManyWithoutUserInput = {
@@ -758,6 +818,8 @@ export type WebhookDeliveryUncheckedUpdateManyWithoutUserInput = {
   errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type WebhookDeliveryCreateManyEndpointInput = {
@@ -771,6 +833,8 @@ export type WebhookDeliveryCreateManyEndpointInput = {
   errorMessage?: string | null
   createdAt?: Date | string
   deliveredAt?: Date | string | null
+  nextAttemptAt?: Date | string | null
+  lockedUntil?: Date | string | null
 }
 
 export type WebhookDeliveryUpdateWithoutEndpointInput = {
@@ -783,6 +847,8 @@ export type WebhookDeliveryUpdateWithoutEndpointInput = {
   errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   user?: Prisma.UserUpdateOneRequiredWithoutDeliveriesNestedInput
 }
 
@@ -797,6 +863,8 @@ export type WebhookDeliveryUncheckedUpdateWithoutEndpointInput = {
   errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type WebhookDeliveryUncheckedUpdateManyWithoutEndpointInput = {
@@ -810,6 +878,8 @@ export type WebhookDeliveryUncheckedUpdateManyWithoutEndpointInput = {
   errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   deliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lockedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 
@@ -826,6 +896,8 @@ export type WebhookDeliverySelect<ExtArgs extends runtime.Types.Extensions.Inter
   errorMessage?: boolean
   createdAt?: boolean
   deliveredAt?: boolean
+  nextAttemptAt?: boolean
+  lockedUntil?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   endpoint?: boolean | Prisma.WebhookDelivery$endpointArgs<ExtArgs>
 }, ExtArgs["result"]["webhookDelivery"]>
@@ -842,6 +914,8 @@ export type WebhookDeliverySelectCreateManyAndReturn<ExtArgs extends runtime.Typ
   errorMessage?: boolean
   createdAt?: boolean
   deliveredAt?: boolean
+  nextAttemptAt?: boolean
+  lockedUntil?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   endpoint?: boolean | Prisma.WebhookDelivery$endpointArgs<ExtArgs>
 }, ExtArgs["result"]["webhookDelivery"]>
@@ -858,6 +932,8 @@ export type WebhookDeliverySelectUpdateManyAndReturn<ExtArgs extends runtime.Typ
   errorMessage?: boolean
   createdAt?: boolean
   deliveredAt?: boolean
+  nextAttemptAt?: boolean
+  lockedUntil?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   endpoint?: boolean | Prisma.WebhookDelivery$endpointArgs<ExtArgs>
 }, ExtArgs["result"]["webhookDelivery"]>
@@ -874,9 +950,11 @@ export type WebhookDeliverySelectScalar = {
   errorMessage?: boolean
   createdAt?: boolean
   deliveredAt?: boolean
+  nextAttemptAt?: boolean
+  lockedUntil?: boolean
 }
 
-export type WebhookDeliveryOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "endpointId" | "event" | "payload" | "status" | "attempts" | "responseStatus" | "errorMessage" | "createdAt" | "deliveredAt", ExtArgs["result"]["webhookDelivery"]>
+export type WebhookDeliveryOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "endpointId" | "event" | "payload" | "status" | "attempts" | "responseStatus" | "errorMessage" | "createdAt" | "deliveredAt" | "nextAttemptAt" | "lockedUntil", ExtArgs["result"]["webhookDelivery"]>
 export type WebhookDeliveryInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   endpoint?: boolean | Prisma.WebhookDelivery$endpointArgs<ExtArgs>
@@ -908,6 +986,8 @@ export type $WebhookDeliveryPayload<ExtArgs extends runtime.Types.Extensions.Int
     errorMessage: string | null
     createdAt: Date
     deliveredAt: Date | null
+    nextAttemptAt: Date | null
+    lockedUntil: Date | null
   }, ExtArgs["result"]["webhookDelivery"]>
   composites: {}
 }
@@ -1344,6 +1424,8 @@ export interface WebhookDeliveryFieldRefs {
   readonly errorMessage: Prisma.FieldRef<"WebhookDelivery", 'String'>
   readonly createdAt: Prisma.FieldRef<"WebhookDelivery", 'DateTime'>
   readonly deliveredAt: Prisma.FieldRef<"WebhookDelivery", 'DateTime'>
+  readonly nextAttemptAt: Prisma.FieldRef<"WebhookDelivery", 'DateTime'>
+  readonly lockedUntil: Prisma.FieldRef<"WebhookDelivery", 'DateTime'>
 }
     
 
