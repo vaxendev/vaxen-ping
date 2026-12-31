@@ -19,7 +19,7 @@ export default defineEventHandler(async (event) => {
         
         await limitLoginAccount(event, username)
 
-        const user = await prisma.user.findUnique({
+        const user = username.includes('\0') ? null : await prisma.user.findUnique({
             where: {
                 username
             }
