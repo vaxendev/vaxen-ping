@@ -64,9 +64,8 @@ export default defineEventHandler(async (event) => {
             if (!count) throw wrongPassword()
 
             await tx.authToken.deleteMany({ where: { userId } })
+            await queueMail(tx, 'EMAIL_VERIFICATION', userId)
         })
-
-        queueMail('EMAIL_VERIFICATION', userId)
 
         return { success: true }
     } catch (error: unknown) {

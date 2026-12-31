@@ -1,9 +1,8 @@
-import nodemailer from 'nodemailer'
-import { addMail } from '../queues/notificationsQueue'
+import { addMail } from '../queues/mailQueue'
 import type { MailType } from './authTokens'
 import { buildMail, getMailConfig, getMailLink, normalizeAppUrl } from './mailContent'
-
-const SMTP_TIMEOUT_MS = 15_000
+import { sendSmtpMail } from './smtpSend'
+import type { SqlDb } from './sqlDb'
 
 export function isMailAvailable(): boolean {
     return process.env.NODE_ENV === 'development' || getMailConfig(process.env) !== null
@@ -30,23 +29,13 @@ export async function sendMail(
 
     const link = getMailLink(type, config.appUrl, token)
 
-    await nodemailer.createTransport({
-        url: config.smtpUrl,
-        connectionTimeout: SMTP_TIMEOUT_MS,
-        greetingTimeout: SMTP_TIMEOUT_MS,
-        socketTimeout: SMTP_TIMEOUT_MS
-    }).sendMail({
+    await sendSmtpMail(config.smtpUrl, {
         from: config.from,
         to: user.email,
         ...buildMail(type, { username: user.username, link })
     })
 }
 
-// For requests that must not wait for the queue or fail with it
-export function queueMail(type: MailType, userId: string): void {
-    if (!isMailAvailable()) return
-
-    addMail({ type, userId }).catch(() => {
-        console.error(`[Mail] Could not queue ${type}`)
-    })
+export async function queueMail(db: SqlDb, type: MailType, userId: string): Promise<void> {
+    if (isMailAvailable()) await addMail(db, type, userId)
 }

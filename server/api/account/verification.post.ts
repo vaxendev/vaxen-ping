@@ -1,7 +1,11 @@
-import { addMail } from '../../queues/notificationsQueue'
+import { addMail } from '../../queues/mailQueue'
+import { abortable } from '../../utils/abortable'
 import { limitVerificationMail } from '../../utils/accountRateLimit'
 import { isMailAvailable } from '../../utils/mailer'
+import { prisma } from '../../utils/prisma'
 import { requireSession } from '../../utils/session'
+
+const QUEUE_MAIL_TIMEOUT_MS = 2000
 
 export default defineEventHandler(async (event) => {
     try {
@@ -23,7 +27,10 @@ export default defineEventHandler(async (event) => {
 
         await limitVerificationMail(event, userId)
 
-        await addMail({ type: 'EMAIL_VERIFICATION', userId }).catch(() => {
+        await abortable(
+            addMail(prisma, 'EMAIL_VERIFICATION', userId),
+            AbortSignal.timeout(QUEUE_MAIL_TIMEOUT_MS)
+        ).catch(() => {
             throw createError({
                 statusCode: 503,
                 statusMessage: 'The email could not be sent. Please try again later.'

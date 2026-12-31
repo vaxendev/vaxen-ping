@@ -28,7 +28,11 @@ export default defineEventHandler(async (event) => {
             select: { id: true }
         })
 
-        for (const user of users) queueMail('PASSWORD_RESET', user.id)
+        for (const user of users) {
+            queueMail(prisma, 'PASSWORD_RESET', user.id).catch(() => {
+                console.error('[Mail] Could not queue PASSWORD_RESET')
+            })
+        }
 
         return { success: true }
     } catch (error: unknown) {
