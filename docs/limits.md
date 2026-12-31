@@ -1,0 +1,51 @@
+# Security and limits
+
+Reference for the fixed values in VaxenPing. For setup, see the [README](../README.md).
+
+## Accounts and sessions
+
+- Passwords are hashed with argon2id.
+- The session token is random. The database stores only its SHA-256 hash, and the browser receives it in an `httpOnly`, `SameSite=Lax` cookie, which is also `Secure` in production.
+- A session lasts up to 24 hours, or 30 days with "remember me". Without "remember me" the cookie also ends with the browser session.
+- A password reset link works once within 30 minutes, a verification link once within 24 hours. The database stores only the SHA-256 hash of their tokens.
+- Changing the password signs out all other sessions, and resetting it signs out all of them. Disabling an account also signs out all of its sessions.
+
+## Outgoing requests
+
+- Only `http` and `https` URLs on ports 80 and 443 are requested. Webhooks must use `https`.
+- URLs that contain a username or password are rejected.
+- Hosts that resolve to private, loopback or other non-public IP addresses are rejected, and the request goes to the address that was checked.
+- Host names are resolved by asking the system's nameservers directly, so entries in the hosts file are ignored unless no nameserver can be reached.
+- Redirects are not followed.
+
+## Limits
+
+| Limit | Value |
+| --- | --- |
+| Endpoints per user | 10 by default, 0 to 1,000 set by an admin |
+| Endpoints per bulk request | 100 |
+| Check interval | 5 to 86,400 seconds (the form offers 30 seconds, 1, 5 and 30 minutes) |
+| Request timeout | 1,000 to 30,000 ms (the form offers 5, 10, 15 and 30 seconds) |
+| Exact expected status | 200 to 599 (the form offers 200, 201, 204, 301, 302, 401 and 403) |
+| Login attempts | 20 per 5 minutes per IP address, 5 per 5 minutes per username |
+| Registration attempts | 3 per 15 minutes per IP address |
+| Password reset requests | 5 per 15 minutes per IP address, 3 per hour per email address |
+| Setting a new password with a reset link | 10 per 15 minutes per IP address |
+| Email verification attempts | 20 per 15 minutes per IP address |
+| Current password attempts in the account pages | 5 per 5 minutes per user |
+| Verification emails, including email address changes | 3 per hour per user, the one sent at registration not counted |
+| Manual checks | 30 per minute per user for one endpoint, 6 per minute per user for all |
+| Webhook tests | 5 per minute per user |
+| Waiting webhook deliveries | 50 per user, further ones are marked as failed |
+| Log exports | 5 per 5 minutes per user |
+| Concurrent password operations | 4 per process |
+
+Lowering an endpoint limit keeps the endpoints a user already has, but no new ones can be added.
+
+## Retention
+
+- Check logs are kept for 7, 14, 30 or 90 days, as chosen on the Settings page (30 by default). A shorter retention also shortens the uptime history.
+- Webhook deliveries are kept for 30 days.
+- Expired sessions and mail links are deleted as well.
+
+The process that runs the jobs, `worker` or `all`, deletes older entries when it starts and then every hour.
