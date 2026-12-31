@@ -8,6 +8,11 @@ export default defineNuxtConfig({
         link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }]
     }
   },
+  runtimeConfig: {
+    public: {
+        registrationEnabled: true
+    }
+  },
   css: ['~/assets/css/main.css'],
   components: [
     {
