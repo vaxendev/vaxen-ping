@@ -75,7 +75,7 @@ test('Two claimers at once never get the same delivery', async () => {
     assert.equal(new Set(claimed).size, 300)
 })
 
-test('A locked row is skipped without waiting', async () => {
+test('A locked row is skipped without waiting', { timeout: 5000 }, async () => {
     const userId = await addReceiver()
     const locked = await addDelivery(db, { userId })
     const others = [await addDelivery(db, { userId }), await addDelivery(db, { userId })]

@@ -95,7 +95,7 @@ test('An edited interval counts at once', async () => {
     assert.deepEqual(getIds(await claimDueChecks(db, 10, [])), [id])
 })
 
-test('A locked row is skipped without waiting', async () => {
+test('A locked row is skipped without waiting', { timeout: 5000 }, async () => {
     const locked = await addEndpoint(db)
     const others = [await addEndpoint(db), await addEndpoint(db)]
     const client = await pool.connect()

@@ -79,7 +79,7 @@ test('Two claimers at once never get the same mail', async () => {
     assert.equal(ids.length + rest.length, 40)
 })
 
-test('A locked row is skipped without waiting', async (t) => {
+test('A locked row is skipped without waiting', { timeout: 5000 }, async (t) => {
     await addMails(3)
     const [locked] = await readRows()
     const { client, rollback } = await openTransaction(t)
