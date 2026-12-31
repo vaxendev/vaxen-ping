@@ -6,6 +6,8 @@ Reference for the HTTP routes and for the messages that VaxenPing sends. For set
 
 All routes require a valid session cookie, except `/api/health` and the register, login, logout, forgot password, reset password and verify email routes. `POST /api/auth/login` sets the cookie. There are no API keys.
 
+`POST /api/auth/register` returns `403` with the message `Registration is closed` when `NUXT_PUBLIC_REGISTRATION_ENABLED` is set to anything other than `true`.
+
 The `/api/admin` routes also require the admin role.
 
 Requests over a [rate limit](limits.md#limits) return `429` with a `Retry-After` header.
@@ -14,7 +16,7 @@ Requests over a [rate limit](limits.md#limits) return `429` with a `Retry-After`
 
 | Method | Route | Description |
 | --- | --- | --- |
-| `POST` | `/api/auth/register` | Create an account |
+| `POST` | `/api/auth/register` | Create an account, or `403` when registration is closed |
 | `POST` | `/api/auth/login` | Log in and set the session cookie |
 | `POST` | `/api/auth/logout` | End the current session |
 | `GET` | `/api/auth/session` | Get the current user and session |

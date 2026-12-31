@@ -60,7 +60,7 @@
                     class="cursor-pointer bg-red-600 hover:bg-red-700 active:bg-red-700 disabled:bg-red-600 aria-disabled:bg-red-600 dark:bg-red-600 dark:hover:bg-red-700 font-semibold text-white outline-primary outline-offset-2 focus-visible:outline-2"
                 />
 
-                <p class="text-center text-sm text-muted">
+                <p v-if="registrationEnabled" class="text-center text-sm text-muted">
                     Don't have an account?
 
                     <NuxtLink
@@ -78,6 +78,7 @@
 <script setup lang="ts">
 import { useToast } from '#imports'
 import { loginSchema, type LoginSchema } from '#shared/schemas/auth'
+import { isRegistrationEnabled } from '#shared/utils/registration'
 import type { FormSubmitEvent } from '@nuxt/ui'
 
 definePageMeta({
@@ -86,6 +87,8 @@ definePageMeta({
 })
 
 useHead({ title: 'Log in' })
+
+const registrationEnabled = isRegistrationEnabled(useRuntimeConfig().public.registrationEnabled)
 
 const { login, pending, isAuthenticated } = useAuth()
 
