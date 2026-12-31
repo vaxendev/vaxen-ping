@@ -2,6 +2,7 @@ import { defaultSettings, retentionDays } from '#shared/utils/settings'
 import { getErrorName } from '../utils/errorName'
 import { getRetentionCutoff } from '../utils/logRetention'
 import { prisma } from '../utils/prisma'
+import { deleteExpiredRateLimits } from '../utils/rateLimitStore'
 
 const DELIVERY_RETENTION_DAYS = 30
 
@@ -25,7 +26,8 @@ export async function runCleanup(now: Date): Promise<void> {
             where: { createdAt: { lt: getRetentionCutoff(now, DELIVERY_RETENTION_DAYS) } }
         })],
         ['expired sessions', () => prisma.session.deleteMany({ where: { expiresAt: { lt: now } } })],
-        ['expired tokens', () => prisma.authToken.deleteMany({ where: { expiresAt: { lt: now } } })]
+        ['expired tokens', () => prisma.authToken.deleteMany({ where: { expiresAt: { lt: now } } })],
+        ['expired rate limits', async () => ({ count: await deleteExpiredRateLimits(prisma) })]
     ]
 
     for (const [name, run] of steps) {
