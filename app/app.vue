@@ -8,6 +8,6 @@
 
 <script setup lang="ts">
 useHead({
-    titleTemplate: title => title ? `${title} - API Monitor` : 'API Monitor'
+    titleTemplate: title => title ? `${title} - VaxenPing` : 'VaxenPing'
 })
 </script>

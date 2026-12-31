@@ -21,7 +21,7 @@ async function post(url: string, body: string, request: typeof publicFetch): Pro
             method: 'POST',
             timeoutMs: WEBHOOK_TIMEOUT_MS,
             httpsOnly: true,
-            headers: { 'Content-Type': 'application/json', 'User-Agent': 'api-monitor' },
+            headers: { 'Content-Type': 'application/json', 'User-Agent': 'vaxen-ping' },
             body
         })
     } catch (error: unknown) {

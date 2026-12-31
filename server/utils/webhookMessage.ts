@@ -18,7 +18,7 @@ export interface WebhookPayload {
     }
 }
 
-const TEST_TITLE = 'API Monitor test message'
+const TEST_TITLE = 'VaxenPing test message'
 const TEST_DESCRIPTION = 'Webhook notifications are working.'
 
 const events = {

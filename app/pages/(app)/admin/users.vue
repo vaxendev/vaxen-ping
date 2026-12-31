@@ -131,7 +131,7 @@
     <UModal
         v-model:open="disableOpen"
         :title="`Disable ${selected?.username}?`"
-        description="They are signed out everywhere and cannot sign in. Their endpoints are not checked until you enable the account again."
+        description="They are signed out everywhere and cannot log in. Their endpoints are not checked until you enable the account again."
         :content="{ onCloseAutoFocus: focusActions }"
     >
         <template #footer>

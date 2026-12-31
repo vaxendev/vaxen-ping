@@ -36,6 +36,6 @@ const content = computed(() => props.error.statusCode === 404
 )
 
 useHead({
-    title: () => `${content.value.title} - API Monitor`
+    title: () => `${content.value.title} - VaxenPing`
 })
 </script>

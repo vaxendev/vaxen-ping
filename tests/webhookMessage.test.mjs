@@ -105,8 +105,8 @@ test('The test message works without an endpoint', () => {
     assert.deepEqual(buildWebhookMessage('generic', 'TEST', null, sentAt), {
         event: 'test', endpoint: null, check: null, sentAt: '2026-12-30T10:00:01.000Z'
     })
-    assert.equal(buildWebhookMessage('discord', 'TEST', null, sentAt).embeds[0].title, 'API Monitor test message')
-    assert.equal(buildWebhookMessage('slack', 'TEST', null, sentAt).text, 'API Monitor test message')
+    assert.equal(buildWebhookMessage('discord', 'TEST', null, sentAt).embeds[0].title, 'VaxenPing test message')
+    assert.equal(buildWebhookMessage('slack', 'TEST', null, sentAt).text, 'VaxenPing test message')
 })
 
 test('Markup and very long values stay within the limits of Discord and Slack', () => {

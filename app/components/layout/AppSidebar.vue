@@ -9,13 +9,10 @@
     >
         <template #header>
             <div class="flex items-center gap-3">
-                <UIcon 
-                    name="i-lucide-activity"
-                    class="size-7 text-red-500"
-                />
+                <BrandMark class="size-7 shrink-0 text-red-500" />
 
                 <span class="text-xl font-semibold whitespace-nowrap">
-                    API Monitor
+                    VaxenPing
                 </span>
             </div>
         </template>
@@ -40,7 +37,7 @@
                 <UserMenu @navigate="close" />
 
                 <span class="text-xs text-muted">
-                    API Monitor v0.1.0
+                    VaxenPing v0.1.0
                 </span>
             </div>
         </template>

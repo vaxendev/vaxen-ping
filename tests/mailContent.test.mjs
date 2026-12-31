@@ -43,3 +43,14 @@ test('The verification mail names 24 hours', () => {
     assert.ok(mail.text.includes(link))
     assert.ok(mail.text.includes('24 hours'))
 })
+
+test('The mails name the product', () => {
+    const input = { username: 'x', link: 'https://m.example/#token=abc' }
+    const reset = buildMail('PASSWORD_RESET', input)
+    const verification = buildMail('EMAIL_VERIFICATION', input)
+
+    assert.equal(reset.subject, 'Reset your VaxenPing password')
+    assert.equal(verification.subject, 'Verify your email address for VaxenPing')
+    assert.doesNotMatch(reset.text, /API Monitor/)
+    assert.doesNotMatch(verification.text, /API Monitor/)
+})
