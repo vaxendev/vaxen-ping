@@ -1,13 +1,13 @@
 <template>
-    <UCard class="w-full max-w-md" :ui="{ body: 'p-6 sm:p-8' }">
+    <UCard class="w-full max-w-md" :ui="{ root: 'rounded-md', body: 'p-6 sm:p-8' }">
         <div class="flex flex-col gap-8">
             <div class="flex flex-col items-center">
-                <h1 class="text-3xl font-bold">
+                <h1 class="text-3xl font-semibold">
                     Create Account
                 </h1>
 
                 <p class="mt-2 text-sm text-muted">
-                    Get started with API Monitor.
+                    Get started with VaxenPing.
                 </p>
             </div>
 
@@ -62,7 +62,7 @@
                     size="xl"
                     :loading="pending"
                     block
-                    class="cursor-pointer bg-red-500 hover:bg-red-600 font-semibold text-white"
+                    class="cursor-pointer bg-red-600 hover:bg-red-700 active:bg-red-700 disabled:bg-red-600 aria-disabled:bg-red-600 dark:bg-red-600 dark:hover:bg-red-700 font-semibold text-white outline-primary outline-offset-2 focus-visible:outline-2"
                 />
 
                 <p class="text-center text-sm text-muted">
@@ -70,9 +70,9 @@
 
                     <NuxtLink
                         to="/login"
-                        class="font-medium text-primary hover:underline"
+                        class="font-medium text-primary hover:underline rounded-sm outline-primary outline-offset-2 focus-visible:outline-2"
                     >
-                        Sign in
+                        Log in
                     </NuxtLink>
                 </p>
             </UForm>

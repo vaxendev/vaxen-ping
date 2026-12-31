@@ -1,13 +1,13 @@
 <template>
-    <UCard class="w-full max-w-md" :ui="{ body: 'p-6 sm:p-8' }">
+    <UCard class="w-full max-w-md" :ui="{ root: 'rounded-md', body: 'p-6 sm:p-8' }">
         <div class="flex flex-col gap-8">
             <div class="flex flex-col items-center">
-                <h1 class="text-3xl font-bold">
+                <h1 class="text-3xl font-semibold">
                     Welcome back
                 </h1>
 
                 <p class="mt-2 text-sm text-muted">
-                    Sign in to your account to continue.
+                    Log in to your account to continue.
                 </p>
             </div>
 
@@ -37,11 +37,15 @@
                 </UFormField>
 
                 <div class="flex items-center justify-between">
-                    <UCheckbox v-model="state.rememberMe" label="Remember me" />
+                    <UCheckbox
+                        v-model="state.rememberMe"
+                        label="Remember me"
+                        :ui="{ base: 'outline-primary outline-offset-2 focus-visible:outline-2' }"
+                    />
 
                     <NuxtLink 
                         to="/forgot-password"
-                        class="text-sm text-primary hover:underline"
+                        class="text-sm text-primary hover:underline rounded-sm outline-primary outline-offset-2 focus-visible:outline-2"
                     >
                         Forgot password?
                     </NuxtLink>
@@ -49,11 +53,11 @@
 
                 <UButton
                     type="submit"
-                    label="Sign in"
+                    label="Log in"
                     size="xl"
                     :loading="pending"
                     block
-                    class="cursor-pointer bg-red-500 hover:bg-red-600 font-semibold text-white"
+                    class="cursor-pointer bg-red-600 hover:bg-red-700 active:bg-red-700 disabled:bg-red-600 aria-disabled:bg-red-600 dark:bg-red-600 dark:hover:bg-red-700 font-semibold text-white outline-primary outline-offset-2 focus-visible:outline-2"
                 />
 
                 <p class="text-center text-sm text-muted">
@@ -61,9 +65,9 @@
 
                     <NuxtLink
                         to="/register"
-                        class="font-medium text-primary hover:underline"
+                        class="font-medium text-primary hover:underline rounded-sm outline-primary outline-offset-2 focus-visible:outline-2"
                     >
-                        Create account
+                        Register
                     </NuxtLink>
                 </p>
             </UForm>
@@ -81,7 +85,7 @@ definePageMeta({
     middleware: 'guest'
 })
 
-useHead({ title: 'Sign in' })
+useHead({ title: 'Log in' })
 
 const { login, pending, isAuthenticated } = useAuth()
 
