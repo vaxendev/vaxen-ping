@@ -4,7 +4,6 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { startPoller } from '../server/workers/poller.ts'
 import { waitUntil } from './helpers/waitUntil.mjs'
 
-// AbortSignal.timeout does not keep the process alive
 const keepAlive = setInterval(() => {}, 1000)
 test.after(() => clearInterval(keepAlive))
 
@@ -274,6 +273,37 @@ test('No claim is made while late jobs exceed the concurrency', async (t) => {
     blocker.resolve()
     await waitUntil(() => limits.length > 2)
     assert.ok(limits.every(limit => limit > 0))
+})
+
+test('At most two claims without an answer are open', async (t) => {
+    const claims = []
+    const ran = []
+
+    const { poller } = start(t, {
+        claimTimeoutMs: 5,
+        claim: () => {
+            const claim = Promise.withResolvers()
+            claims.push(claim)
+            return claim.promise
+        },
+        run: async ({ id }) => {
+            ran.push(id)
+        }
+    })
+    await sleep(80)
+    assert.equal(claims.length, 2)
+
+    claims[0].resolve(jobs('a'))
+    await waitUntil(() => claims.length === 3)
+    await sleep(40)
+    assert.equal(claims.length, 3)
+    assert.deepEqual(ran, ['a'])
+
+    claims[1].reject(new Error('secret'))
+    await waitUntil(() => claims.length === 4)
+    claims[3].resolve(jobs('b'))
+    await waitUntil(() => ran.length === 2)
+    await poller.close()
 })
 
 test('The jobs of a late claim are not run while the poller closes', async (t) => {

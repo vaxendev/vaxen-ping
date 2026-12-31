@@ -3,12 +3,14 @@ import { getErrorName } from './errorName.ts'
 import { SAVE_RETRY_MS } from './monitoringLimits.ts'
 import { createThrottledLog } from './throttledLog.ts'
 
+const logSaveError = createThrottledLog(undefined, message => console.error(message))
+
 export async function saveUntilDone(
     save: () => Promise<unknown>,
     options: { retryMs?: number, log?: (message: string) => void } = {}
 ): Promise<void> {
     const { retryMs = SAVE_RETRY_MS, log } = options
-    const logError = createThrottledLog(undefined, log)
+    const logError = log ? createThrottledLog(undefined, log) : logSaveError
 
     while (true) {
         try {

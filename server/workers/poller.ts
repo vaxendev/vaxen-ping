@@ -3,6 +3,8 @@ import { getErrorName } from '../utils/errorName.ts'
 import { CLAIM_TIMEOUT_MS, CLOSE_TIMEOUT_MS, POLL_RETRY_MS } from '../utils/monitoringLimits.ts'
 import { createThrottledLog } from '../utils/throttledLog.ts'
 
+const MAX_ABANDONED_CLAIMS = 2
+
 export interface RunningWorker {
     close(): Promise<void>
 }
@@ -34,6 +36,7 @@ export function startPoller<T extends { id: string }>({
     const running = new Map<string, Promise<void>>()
     let claiming: Promise<void> | undefined
     let timer: NodeJS.Timeout | undefined
+    let abandonedClaims = 0
     let isClosing = false
 
     const runJob = async (job: T) => {
@@ -68,16 +71,21 @@ export function startPoller<T extends { id: string }>({
         } catch (error: unknown) {
             logClaimError(`[${name}] Could not claim jobs (${getErrorName(error)})`)
 
+            abandonedClaims++
             claimed.then((jobs) => {
                 if (!isClosing) start(jobs)
-            }, () => {})
+            }, () => {}).finally(() => {
+                abandonedClaims--
+                next()
+            })
 
             return retryMs
         }
     }
 
     const next = () => {
-        if (isClosing || claiming || timer || running.size >= concurrency) return
+        if (isClosing || claiming || timer) return
+        if (running.size >= concurrency || abandonedClaims >= MAX_ABANDONED_CLAIMS) return
 
         claiming = claimJobs().then((delay) => {
             claiming = undefined

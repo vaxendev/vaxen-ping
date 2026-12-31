@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import net from 'node:net'
+import { devNull } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import pg from 'pg'
@@ -22,11 +23,20 @@ export function getTestUrl(url = process.env.TEST_DATABASE_URL) {
     return url
 }
 
+export const getPrismaEnv = url => ({
+    ...process.env,
+    DATABASE_URL: getTestUrl(url),
+    DOTENV_PATH: devNull,
+    DOTENV_CONFIG_PATH: devNull,
+    DOTENV_OVERRIDE: 'false',
+    DOTENV_CONFIG_OVERRIDE: 'false'
+})
+
 export async function runPrisma(args, url) {
     try {
         await promisify(execFile)(process.execPath, [prismaCli, ...args], {
             cwd: root,
-            env: { ...process.env, DATABASE_URL: getTestUrl(url) }
+            env: getPrismaEnv(url)
         })
     } catch (error) {
         const output = `${error.stdout}\n${error.stderr}`.replaceAll(url, '<database>')
@@ -40,7 +50,6 @@ export function connect(url, timezone) {
         connectionString: getTestUrl(url),
         options: timezone && `-c TimeZone=${timezone}`,
         types: {
-            // Prisma also reads these columns as UTC
             getTypeParser: (oid, format) => oid === TIMESTAMP_OID
                 ? value => new Date(`${value.replace(' ', 'T')}Z`)
                 : pg.types.getTypeParser(oid, format)
