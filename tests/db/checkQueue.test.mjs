@@ -70,7 +70,7 @@ test('Two claimers at once never get the same endpoint', async () => {
     do {
         batches = await Promise.all(Array.from({ length: 8 }, () => claimDueChecks(db, 10, [])))
         claimed.push(...getIds(batches.flat()))
-    } while (batches.some(batch => batch.length))
+    } while (batches.some(batch => batch.length) && claimed.length <= 40)
 
     assert.equal(claimed.length, 40)
     assert.equal(new Set(claimed).size, 40)

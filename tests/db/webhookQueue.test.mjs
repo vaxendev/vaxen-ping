@@ -69,7 +69,7 @@ test('Two claimers at once never get the same delivery', async () => {
     do {
         batches = await Promise.all(Array.from({ length: 8 }, () => claimDeliveries(db, 50, [])))
         claimed.push(...getIds(batches.flat()))
-    } while (batches.some(batch => batch.length))
+    } while (batches.some(batch => batch.length) && claimed.length <= 300)
 
     assert.equal(claimed.length, 300)
     assert.equal(new Set(claimed).size, 300)
