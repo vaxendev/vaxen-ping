@@ -74,7 +74,8 @@ test('An unset or blank list blocks nothing', () => {
 test('An invalid entry is refused by name', () => {
     for (const entry of [
         'example.com', '1.2.3', '1.2.3.4/33', '1.2.3.4/', '1.2.3.4/-1', '1.2/8', '1.2.3.4/8/8', '2a01::/129',
-        '::ffff:1.2.3.4/64', '1.2.3.4 5.6.7.8'
+        '::ffff:1.2.3.4/64', '1.2.3.4 5.6.7.8',
+        'fe80::1%eth0', 'fe80::1%eth0.100', 'fe80::1%br-abc', 'fe80::1%eth0/64', 'fe80::1%br-abc/64'
     ]) {
         assert.throws(() => parseBlockedTargets(`8.8.8.8, ${entry}`), {
             message: `BLOCKED_TARGET_IPS has an invalid address or range: "${entry}"`
@@ -99,7 +100,34 @@ test('Interfaces are read again after a few seconds', (t) => {
     now += 5000
     assert.deepEqual(getOwnAddresses(), ['93.184.215.20'])
     assert.equal(isAllowedAddress('93.184.215.20'), false)
+})
 
+test('A failing interface read has a clear message and refuses every request', async (t) => {
+    const cause = new Error('uv_interface_addresses returned Unknown system error 13')
+    const failure = { message: 'Could not read the network interfaces of this machine', cause }
+    let now = 2_000_000
+    let fails = true
+
+    t.mock.method(performance, 'now', () => now)
+    t.mock.method(os, 'networkInterfaces', () => {
+        if (fails) throw cause
+
+        return { eth0: [{ address: '93.184.215.14' }] }
+    })
+
+    assert.throws(() => getOwnAddresses(), failure)
+
+    fails = false
+    assert.deepEqual(getOwnAddresses(), ['93.184.215.14'])
+
+    fails = true
+    now += 5000
+    assert.throws(() => isAllowedAddress('8.8.8.8'), failure)
+    await assert.rejects(validateTargetUrl(
+        'https://monitor.example.com/',
+        AbortSignal.timeout(1000),
+        async () => [{ address: '8.8.8.8', family: 4 }]
+    ), failure)
 })
 
 test('Own addresses in a URL are a problem in every notation', () => {
@@ -123,6 +151,22 @@ test('Every DNS answer is compared with the own addresses', async () => {
     await assert.rejects(validate(['8.8.8.8', '93.184.215.14']), refused)
     await assert.rejects(validate(['8.8.8.8', '2606:4700:10::ac42:abcd']), refused)
     assert.equal((await validate(['8.8.8.8'])).addresses[0].address, '8.8.8.8')
+})
+
+test('DNS answers are compared with the interfaces and the list by default', async (t) => {
+    blockTargets(t, '203.0.114.0/24')
+    t.mock.method(performance, 'now', () => 3_000_000)
+    t.mock.method(os, 'networkInterfaces', () => ({ eth0: [{ address: '93.184.215.14' }] }))
+
+    const validate = address => validateTargetUrl(
+        'https://monitor.example.com/',
+        AbortSignal.timeout(1000),
+        async () => [{ address, family: 4 }]
+    )
+
+    await assert.rejects(validate('93.184.215.14'), refused)
+    await assert.rejects(validate('203.0.114.7'), refused)
+    assert.equal((await validate('8.8.8.8')).addresses[0].address, '8.8.8.8')
 })
 
 test('Saving, checking and webhooks all refuse a listed address', async (t) => {

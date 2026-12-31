@@ -14,12 +14,20 @@ const alwaysBlocked: Range[] = [
 
 let cached = { addresses: [] as string[], expiresAt: 0 }
 
+function readInterfaces() {
+    try {
+        return os.networkInterfaces()
+    } catch (cause) {
+        throw new Error('Could not read the network interfaces of this machine', { cause })
+    }
+}
+
 export function getOwnAddresses(): string[] {
     const now = performance.now()
 
     if (now >= cached.expiresAt) {
         cached = {
-            addresses: Object.values(os.networkInterfaces()).flatMap(entries => entries ?? []).map(entry => entry.address),
+            addresses: Object.values(readInterfaces()).flatMap(entries => entries ?? []).map(entry => entry.address),
             expiresAt: now + OWN_ADDRESSES_TTL_MS
         }
     }
@@ -32,7 +40,7 @@ const toRange = (address: Address): Range => [address, address.toByteArray().len
 function parseRange(entry: string): Range | null {
     const [address = ''] = entry.split('/')
 
-    if (!isIP(address) || (entry !== address && !ipaddr.isValidCIDR(entry))) return null
+    if (!isIP(address) || address.includes('%') || (entry !== address && !ipaddr.isValidCIDR(entry))) return null
 
     const [parsed, prefix] = entry === address
         ? toRange(ipaddr.parse(entry))
