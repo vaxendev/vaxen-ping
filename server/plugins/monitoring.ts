@@ -4,9 +4,11 @@ import { SCHEDULER_REFRESH_MS, SCHEDULER_RETRY_MS } from '../utils/monitoringLim
 import { getMonitoringRole } from '../utils/monitoringRole'
 import { getOwnAddresses, parseBlockedTargets } from '../utils/targetAddress'
 import { createThrottledLog } from '../utils/throttledLog'
+import { startCleanupWorker } from '../workers/cleanupWorker'
+import { startMailWorker } from '../workers/mailWorker'
 import { startMonitoringWorker } from '../workers/monitoringWorker'
-import { startMailWorker, startWebhookWorker } from '../workers/notificationsWorker'
-import type { RunningWorker } from '../workers/startWorker'
+import type { RunningWorker } from '../workers/poller'
+import { startWebhookWorker } from '../workers/webhookWorker'
 
 const logSchedulerError = createThrottledLog()
 
@@ -33,7 +35,7 @@ export default defineNitroPlugin((nitroApp) => {
     }
 
     if (role !== 'web') {
-        workers.push(startMonitoringWorker(), startWebhookWorker(), startMailWorker())
+        workers.push(startMonitoringWorker(), startWebhookWorker(), startMailWorker(), startCleanupWorker())
         void schedule()
     }
 

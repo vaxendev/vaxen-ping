@@ -1,6 +1,5 @@
 import { addChecks, MONITORING_QUEUE } from '../queues/monitoringQueue'
 import { addWebhooks } from '../queues/notificationsQueue'
-import { runCleanup } from '../services/cleanup'
 import { monitorEndpoint } from '../services/monitoring'
 import { getErrorName } from '../utils/errorName'
 import { CHECK_CONCURRENCY, isDue } from '../utils/monitoringLimits'
@@ -85,5 +84,4 @@ export const startMonitoringWorker = () =>
     startWorker(MONITORING_QUEUE, CHECK_CONCURRENCY, async (job) => {
         if (job.name === 'scan') await runScan()
         else if (job.name === 'check') await runCheck(job.data.endpointId)
-        else if (job.name === 'cleanup') await runCleanup(new Date())
     })

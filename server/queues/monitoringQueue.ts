@@ -1,13 +1,12 @@
 import { Queue } from 'bullmq'
 import { abortable } from '../utils/abortable'
-import { CLEANUP_INTERVAL_MS, QUEUE_TIMEOUT_MS, SCAN_INTERVAL_MS } from '../utils/monitoringLimits'
+import { QUEUE_TIMEOUT_MS, SCAN_INTERVAL_MS } from '../utils/monitoringLimits'
 import { createQueueConnection, logQueueError } from './connection'
 
 export const MONITORING_QUEUE = 'api-monitor-checks'
 
 const jobOptions = { removeOnComplete: true, removeOnFail: true }
 
-let hasStarted = false
 let current: { queue: Queue, connection: ReturnType<typeof createQueueConnection> } | null = null
 
 function getQueue() {
@@ -53,16 +52,6 @@ export async function refreshSchedulers(): Promise<void> {
         { every: SCAN_INTERVAL_MS },
         { name: 'scan', opts: jobOptions }
     ))
-    await withTimeout(queue.upsertJobScheduler(
-        'cleanup',
-        { every: CLEANUP_INTERVAL_MS },
-        { name: 'cleanup', opts: jobOptions }
-    ))
-
-    if (!hasStarted) {
-        await withTimeout(queue.add('cleanup', {}, { ...jobOptions, jobId: 'cleanup-start' }))
-        hasStarted = true
-    }
 }
 
 export async function closeMonitoringQueue(): Promise<void> {

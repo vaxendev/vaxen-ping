@@ -1,12 +1,8 @@
 import { Worker, type Job, type WorkerOptions } from 'bullmq'
 import { createQueueConnection, logQueueError } from '../queues/connection'
 import { abortable } from '../utils/abortable'
-
-const CLOSE_TIMEOUT_MS = 10_000
-
-export interface RunningWorker {
-    close(): Promise<void>
-}
+import { CLOSE_TIMEOUT_MS } from '../utils/monitoringLimits'
+import type { RunningWorker } from './poller'
 
 export function startWorker(
     queueName: string,
