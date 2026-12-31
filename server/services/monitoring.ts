@@ -1,20 +1,15 @@
 import type { Endpoint, Prisma, WebhookEvent } from '../generated/prisma/client'
-import { addWebhooks } from '../queues/notificationsQueue'
+import type { CheckClaim } from '../queues/checkQueue'
 import { prisma } from '../utils/prisma'
 import { checkEndpointV2 } from '../utils/checkEndpointV2'
 import { getCheckErrorMessage } from '../utils/checkErrorMessage'
-import { getCheckGuard } from '../utils/checkGuard'
-import { acquireCheckLock, releaseCheckLock } from '../utils/checkLock'
-import { LOCK_GRACE_MS } from '../utils/monitoringLimits'
 import { getStatusEvents } from '../utils/statusEvents'
-import { createThrottledLog } from '../utils/throttledLog'
 import { getUserSettings } from '../utils/userSettings'
 import { getNewDeliveries } from '../utils/webhookDelivery'
 import type { WebhookPayload } from '../utils/webhookMessage'
+import { claimAndRun, runWithLease, saveCheck } from './checkLease'
 
 type CheckResult = Awaited<ReturnType<typeof checkEndpointV2>>
-
-const logQueueingError = createThrottledLog()
 
 async function getEndpoint(id: string, userId?: string) {
     const endpoint = await prisma.endpoint.findUnique({
@@ -62,118 +57,90 @@ function getPayload(
     }
 }
 
-async function queueDeliveries(ids: string[]) {
-    try {
-        await addWebhooks(ids)
-    } catch {
-        // The scan queues pending deliveries again
-        logQueueingError('[Webhook] Could not queue a delivery')
-    }
-}
+async function runCheck(claim: CheckClaim, userId?: string): Promise<CheckResult> {
+    // The endpoint may have changed, or another check may have finished, before the lease was taken
+    const endpoint = await getEndpoint(claim.id, userId)
 
-export async function monitorEndpoint(id: string, userId?: string) {
-    const { timeout } = await getEndpoint(id, userId)
-
-    const lock = await acquireCheckLock(id, timeout + LOCK_GRACE_MS).catch(() => {
-        throw createError({
-            statusCode: 503,
-            statusMessage: 'Service temporarily unavailable'
-        })
-    })
-
-    if (!lock) {
+    if (endpoint.isPaused) {
         throw createError({
             statusCode: 409,
-            statusMessage: 'Endpoint is already being checked'
+            statusMessage: 'Endpoint is paused'
         })
     }
 
-    try {
-        // The endpoint may have changed, or another check may have finished, before the lock was taken
-        const endpoint = await getEndpoint(id, userId)
+    if (!endpoint.user.isActive) {
+        throw createError({
+            statusCode: 409,
+            statusMessage: 'Account is disabled'
+        })
+    }
 
-        if (endpoint.isPaused) {
-            throw createError({
-                statusCode: 409,
-                statusMessage: 'Endpoint is paused'
-            })
-        }
+    const result = await checkEndpointV2({
+        url: endpoint.url,
+        method: endpoint.method,
+        timeout: claim.timeout,
+        expectedStatus: endpoint.expectedStatus
+    })
 
-        if (!endpoint.user.isActive) {
-            throw createError({
-                statusCode: 409,
-                statusMessage: 'Account is disabled'
-            })
-        }
-
-        const result = await checkEndpointV2({
-            url: endpoint.url,
-            method: endpoint.method,
-            timeout: endpoint.timeout,
-            expectedStatus: endpoint.expectedStatus
+    const isSaved = await prisma.$transaction(async (tx) => {
+        const settings = await getUserSettings(endpoint.userId, tx)
+        const { events, isSlow } = getStatusEvents({
+            previousStatus: endpoint.status,
+            status: result.status,
+            wasSlow: endpoint.isSlow,
+            responseTime: result.responseTime,
+            settings
         })
 
-        const deliveryIds = await prisma.$transaction(async (tx) => {
-            const settings = await getUserSettings(endpoint.userId, tx)
-            const { events, isSlow } = getStatusEvents({
-                previousStatus: endpoint.status,
-                status: result.status,
-                wasSlow: endpoint.isSlow,
-                responseTime: result.responseTime,
-                settings
-            })
+        if (!await saveCheck(tx, claim, endpoint, {
+            status: result.status,
+            isSlow,
+            checkedAt: result.checkedAt
+        })) return false
 
-            const { count } = await tx.endpoint.updateMany({
-                where: getCheckGuard(endpoint),
-                data: {
-                    status: result.status,
-                    lastCheckAt: result.checkedAt,
-                    isSlow,
-                    ...(result.status !== endpoint.status ? { statusChangedAt: result.checkedAt } : {})
-                }
-            })
-
-            if (count === 0) return null
-
-            await tx.checkLog.create({
-                data: {
-                    endpointId: endpoint.id,
-                    ...result
-                }
-            })
-
-            if (!events.length) return []
-
-            const pendingCount = await tx.webhookDelivery.count({
-                where: { userId: endpoint.userId, status: 'PENDING' }
-            })
-            const deliveries = await tx.webhookDelivery.createManyAndReturn({
-                data: getNewDeliveries(events, pendingCount).map(delivery => ({
-                    ...delivery,
-                    userId: endpoint.userId,
-                    endpointId: endpoint.id,
-                    payload: getPayload(delivery.event, endpoint, result, settings.slowThresholdMs) as unknown as Prisma.InputJsonObject
-                })),
-                select: { id: true, status: true }
-            })
-
-            return deliveries.filter(({ status }) => status === 'PENDING').map(({ id }) => id)
+        await tx.checkLog.create({
+            data: {
+                endpointId: endpoint.id,
+                ...result
+            }
         })
 
-        if (!deliveryIds) {
-            throw createError({
-                statusCode: 409,
-                statusMessage: 'Endpoint changed during the check. Please try again.'
-            })
-        }
+        if (!events.length) return true
 
-        await queueDeliveries(deliveryIds)
+        const pendingCount = await tx.webhookDelivery.count({
+            where: { userId: endpoint.userId, status: 'PENDING' }
+        })
 
-        return {
-            ...result,
-            errorMessage: getCheckErrorMessage(result.errorMessage)
-        }
-    } finally {
-        await releaseCheckLock(id, lock)
+        await tx.webhookDelivery.createMany({
+            data: getNewDeliveries(events, pendingCount).map(delivery => ({
+                ...delivery,
+                userId: endpoint.userId,
+                endpointId: endpoint.id,
+                payload: getPayload(delivery.event, endpoint, result, settings.slowThresholdMs) as unknown as Prisma.InputJsonObject
+            }))
+        })
+
+        return true
+    })
+
+    if (!isSaved) {
+        throw createError({
+            statusCode: 409,
+            statusMessage: 'Endpoint changed during the check. Please try again.'
+        })
+    }
+
+    return {
+        ...result,
+        errorMessage: getCheckErrorMessage(result.errorMessage)
     }
 }
+
+export async function monitorEndpoint(id: string, userId: string): Promise<CheckResult> {
+    await getEndpoint(id, userId)
+
+    return claimAndRun(prisma, id, claim => runCheck(claim, userId))
+}
+
+export const runClaimedCheck = (claim: CheckClaim, userId?: string): Promise<CheckResult> =>
+    runWithLease(prisma, claim, claim => runCheck(claim, userId))

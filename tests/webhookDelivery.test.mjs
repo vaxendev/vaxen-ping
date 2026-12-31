@@ -11,45 +11,33 @@ import {
 import { sendWebhook } from '../server/services/webhooks.ts'
 
 const url = 'https://example.com/hook/secret'
-const attempt = (number, isLast = number === 5) => ({ number, isLast })
 
 const delivered = { outcome: 'delivered', statusCode: 204, error: null }
 const refused = { outcome: 'retry', statusCode: 500, error: 'The webhook answered with HTTP 500' }
 const rejected = { outcome: 'failed', statusCode: 404, error: 'The webhook answered with HTTP 404' }
 
-function setup({ row = {}, results = [delivered] } = {}) {
-    const state = {
-        row: row && { status: 'PENDING', attempts: 0, event: 'ENDPOINT_OFFLINE', payload: {}, webhookUrl: url, ...row },
-        sent: 0,
-        failingSaves: 0,
-        failingFinds: 0
-    }
+async function deliver({ result, attempts = 1, failingSaves = 0 }) {
+    const delivery = { id: 'd1', attempts, event: 'ENDPOINT_OFFLINE', payload: {}, webhookUrl: url }
+    const sent = []
+    const saves = []
 
-    const run = createDeliveryProcessor({
-        store: {
-            async find() {
-                if (state.failingFinds-- > 0) throw new Error('Database is down')
-                return state.row && { ...state.row }
-            },
-            async claim(_id, attempts) {
-                if (state.row.status !== 'PENDING' || state.row.attempts !== attempts) return false
-                state.row.attempts++
-                return true
-            },
-            async save(_id, result) {
-                if (state.failingSaves-- > 0) throw new Error('Database is down')
-                if (state.row?.status === 'PENDING') Object.assign(state.row, result)
-            }
-        },
-        async send() {
-            const result = results[Math.min(state.sent++, results.length - 1)]
-
+    await createDeliveryProcessor({
+        async send(...args) {
+            sent.push(args)
             if (result instanceof Error) throw result
             return result
-        }
-    })
+        },
+        async save(saved, update) {
+            assert.equal(saved, delivery)
+            saves.push(update)
+            if (saves.length <= failingSaves) throw new Error('Database is down')
+        },
+        saveRetryMs: 1
+    })(delivery)
 
-    return { state, run: attempt => run('d1', attempt) }
+    assert.deepEqual(sent, [[url, 'ENDPOINT_OFFLINE', {}]])
+
+    return saves
 }
 
 test('The answer decides between delivered, retry and failed', () => {
@@ -137,130 +125,45 @@ test('Local, private and http targets are blocked by the real request function',
     }
 })
 
-test('A delivered webhook is sent once', async () => {
-    const { state, run } = setup()
-
-    await run(attempt(1))
-    await run(attempt(1))
-
-    assert.equal(state.sent, 1)
-    assert.equal(state.row.status, 'DELIVERED')
-    assert.equal(state.row.attempts, 1)
-    assert.equal(state.row.responseStatus, 204)
-    assert.equal(state.row.errorMessage, null)
-    assert.ok(state.row.deliveredAt instanceof Date)
+test('A delivered webhook is saved as delivered', async () => {
+    assert.deepEqual(await deliver({ result: delivered }), [
+        { status: 'DELIVERED', responseStatus: 204, errorMessage: null, retryInMs: null }
+    ])
 })
 
-test('Five failed tries end as FAILED', async () => {
-    const { state, run } = setup({ results: [refused] })
-
-    for (let number = 1; number <= 4; number++) {
-        await assert.rejects(run(attempt(number)))
-        assert.equal(state.row.status, 'PENDING')
-        assert.equal(state.row.attempts, number)
-        assert.equal(state.row.errorMessage, refused.error)
+test('A failed try waits 10, 20, 40 and 80 seconds, the fifth ends', async () => {
+    for (const [index, retryInMs] of [10_000, 20_000, 40_000, 80_000].entries()) {
+        assert.deepEqual(await deliver({ result: refused, attempts: index + 1 }), [
+            { status: 'PENDING', responseStatus: 500, errorMessage: refused.error, retryInMs }
+        ])
     }
 
-    await run(attempt(5))
-
-    assert.equal(state.row.status, 'FAILED')
-    assert.equal(state.row.attempts, 5)
-    assert.equal(state.row.responseStatus, 500)
-    assert.equal(state.row.deliveredAt, null)
-    assert.equal(state.sent, 5)
+    assert.deepEqual(await deliver({ result: refused, attempts: 5 }), [
+        { status: 'FAILED', responseStatus: 500, errorMessage: refused.error, retryInMs: null }
+    ])
 })
 
 test('A final answer fails after one try', async () => {
-    const { state, run } = setup({ results: [rejected] })
-
-    await run(attempt(1))
-
-    assert.equal(state.row.status, 'FAILED')
-    assert.equal(state.row.attempts, 1)
-    assert.equal(state.row.responseStatus, 404)
+    assert.deepEqual(await deliver({ result: rejected }), [
+        { status: 'FAILED', responseStatus: 404, errorMessage: rejected.error, retryInMs: null }
+    ])
 })
 
-test('A webhook that was turned off fails without a request', async () => {
-    const { state, run } = setup({ row: { webhookUrl: null } })
+test('An unexpected error counts as unreachable', async (t) => {
+    const log = t.mock.method(console, 'error', () => {})
 
-    await run(attempt(1))
-
-    assert.equal(state.sent, 0)
-    assert.equal(state.row.status, 'FAILED')
-    assert.equal(state.row.errorMessage, 'Webhook is turned off')
+    assert.deepEqual(await deliver({ result: new Error(`boom ${url}`) }), [
+        { status: 'PENDING', responseStatus: null, errorMessage: 'Could not reach the webhook', retryInMs: 10_000 }
+    ])
+    assert.equal(log.mock.callCount(), 0)
 })
 
-test('A missing or finished delivery is ignored', async () => {
-    for (const row of [null, { status: 'DELIVERED' }, { status: 'FAILED' }]) {
-        const { state, run } = setup({ row })
+test('A result that could not be saved is saved later, not sent again', async (t) => {
+    t.mock.method(console, 'error', () => {})
 
-        await run(attempt(1))
-        assert.equal(state.sent, 0)
-    }
-})
+    const update = { status: 'DELIVERED', responseStatus: 204, errorMessage: null, retryInMs: null }
 
-test('Tries are counted across jobs, so a delivery that is queued again still ends', async () => {
-    const { state, run } = setup({ row: { attempts: 4 }, results: [refused] })
-
-    await run(attempt(1))
-    assert.equal(state.row.status, 'FAILED')
-
-    const crashed = setup({ row: { attempts: 5 } })
-
-    await crashed.run(attempt(1))
-    assert.equal(crashed.state.sent, 0)
-    assert.equal(crashed.state.row.status, 'FAILED')
-})
-
-test('An unexpected error on the last try ends as FAILED', async () => {
-    const sending = setup({ row: { attempts: 2 }, results: [new Error(`boom ${url}`)] })
-
-    await sending.run(attempt(5))
-    assert.equal(sending.state.row.status, 'FAILED')
-    assert.equal(sending.state.row.errorMessage, 'Could not reach the webhook')
-
-    const reading = setup()
-
-    reading.state.failingFinds = 1
-    await reading.run(attempt(5))
-    assert.equal(reading.state.row.status, 'FAILED')
-})
-
-test('A sent webhook whose result could not be saved is saved later, not sent again', async () => {
-    const { state, run } = setup()
-
-    state.failingSaves = 2
-    await assert.rejects(run(attempt(4)))
-    await assert.rejects(run(attempt(5)))
-    assert.equal(state.row.status, 'PENDING')
-
-    await run(attempt(1))
-    assert.equal(state.sent, 1)
-    assert.equal(state.row.status, 'DELIVERED')
-})
-
-test('The same delivery processed twice at the same time is sent once', async () => {
-    const { state, run } = setup()
-
-    await Promise.all([run(attempt(1)), run(attempt(1))])
-    assert.equal(state.sent, 1)
-    assert.equal(state.row.status, 'DELIVERED')
-})
-
-test('A delivery that no try could read or save is really sent once the database is back', async () => {
-    const { state, run } = setup()
-
-    state.failingFinds = 5
-    state.failingSaves = 1
-    for (let number = 1; number <= 5; number++) {
-        await assert.rejects(run(attempt(number)))
-    }
-    assert.equal(state.sent, 0)
-    assert.equal(state.row.status, 'PENDING')
-
-    await run(attempt(1))
-    assert.equal(state.sent, 1)
-    assert.equal(state.row.status, 'DELIVERED')
+    assert.deepEqual(await deliver({ result: delivered, failingSaves: 2 }), [update, update, update])
 })
 
 test('Retry-After is read as seconds or as an HTTP date', () => {
@@ -281,14 +184,12 @@ test('Retry-After is read as seconds or as an HTTP date', () => {
 })
 
 test('The next try waits for the larger of the backoff and Retry-After', async () => {
-    const { run } = setup({ results: [{ ...refused, statusCode: 429, retryAfterMs: 60_000 }] })
-    const error = await run(attempt(1)).catch(error => error)
+    assert.equal(getRetryDelay(1, 60_000), 60_000)
+    assert.equal(getRetryDelay(4, 60_000), 80_000)
 
-    assert.equal(getRetryDelay(1, error), 60_000)
-    assert.equal(getRetryDelay(4, error), 80_000)
-    assert.deepEqual([1, 2, 3, 4].map(tries => getRetryDelay(tries, new Error('Database is down'))), [
-        10_000, 20_000, 40_000, 80_000
-    ])
+    const [update] = await deliver({ result: { ...refused, statusCode: 429, retryAfterMs: 60_000 } })
+
+    assert.equal(update.retryInMs, 60_000)
 })
 
 test('Retry-After counts only for HTTP 429', async () => {

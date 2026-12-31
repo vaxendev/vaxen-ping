@@ -1,4 +1,5 @@
 import type { DeliveryStatus, WebhookEvent } from '../generated/prisma/client'
+import type { ClaimedDelivery } from '../queues/webhookQueue'
 import type { WebhookPayload } from './webhookMessage'
 import { getCheckErrorMessage } from './checkErrorMessage.ts'
 import {
@@ -7,6 +8,7 @@ import {
     WEBHOOK_ATTEMPTS,
     WEBHOOK_RETRY_DELAY_MS
 } from './monitoringLimits.ts'
+import { saveUntilDone } from './saveUntilDone.ts'
 
 export type DeliveryOutcome = 'delivered' | 'retry' | 'failed'
 
@@ -19,34 +21,20 @@ export interface WebhookResult {
 
 export type WebhookAttempt = { statusCode: number, retryAfter?: string | null } | { error: string }
 
-interface DeliveryUpdate {
+export interface DeliveryUpdate {
     status: DeliveryStatus
     responseStatus: number | null
     errorMessage: string | null
-    deliveredAt: Date | null
-}
-
-interface DeliveryStore {
-    // webhookUrl is null when the webhook is turned off
-    find(id: string): Promise<{
-        status: DeliveryStatus
-        attempts: number
-        event: WebhookEvent
-        payload: WebhookPayload
-        webhookUrl: string | null
-    } | null>
-    // Counts a try, and is false when another worker was faster
-    claim(id: string, attempts: number): Promise<boolean>
-    // Changes only a pending delivery
-    save(id: string, update: DeliveryUpdate): Promise<void>
+    retryInMs: number | null
 }
 
 interface DeliveryProcessorOptions {
-    store: DeliveryStore
     send(url: string, event: WebhookEvent, payload: WebhookPayload): Promise<WebhookResult>
+    save(delivery: ClaimedDelivery, update: DeliveryUpdate): Promise<unknown>
+    saveRetryMs?: number
 }
 
-const UNREACHABLE = 'Could not reach the webhook'
+export const UNREACHABLE = 'Could not reach the webhook'
 
 const permanentErrors = new Set([
     'Invalid URL',
@@ -91,20 +79,8 @@ export function getRetryAfterMs(header: string | null | undefined, now: number):
     return Math.min(Math.max(delay || 0, 0), MAX_RETRY_AFTER_MS)
 }
 
-class RetryError extends Error {
-    retryAfterMs: number
-
-    constructor(retryAfterMs = 0) {
-        super('The webhook will be tried again')
-        this.retryAfterMs = retryAfterMs
-    }
-}
-
-export function getRetryDelay(attemptsMade: number, error: unknown): number {
-    const backoff = WEBHOOK_RETRY_DELAY_MS * 2 ** (attemptsMade - 1)
-
-    return error instanceof RetryError ? Math.max(backoff, error.retryAfterMs) : backoff
-}
+export const getRetryDelay = (attempts: number, retryAfterMs = 0): number =>
+    Math.max(WEBHOOK_RETRY_DELAY_MS * 2 ** (attempts - 1), retryAfterMs)
 
 // A receiver that never answers must not fill the queue for everyone else
 export const getNewDeliveries = (events: WebhookEvent[], pendingCount: number) =>
@@ -112,62 +88,33 @@ export const getNewDeliveries = (events: WebhookEvent[], pendingCount: number) =
         ? { event, status: 'PENDING' as const, errorMessage: null }
         : { event, status: 'FAILED' as const, errorMessage: 'Too many notifications are waiting' })
 
-const failed = (errorMessage: string, responseStatus: number | null = null): DeliveryUpdate =>
-    ({ status: 'FAILED', responseStatus, errorMessage, deliveredAt: null })
-
-export function createDeliveryProcessor({ store, send }: DeliveryProcessorOptions) {
-    // Final results of real requests that the database did not accept yet. The next try saves them instead of sending again.
-    const unsaved = new Map<string, DeliveryUpdate>()
-
-    async function finish(id: string, update: DeliveryUpdate) {
-        unsaved.set(id, update)
-        await store.save(id, update)
-        unsaved.delete(id)
+function getUpdate(attempts: number, { outcome, statusCode, error, retryAfterMs }: WebhookResult): DeliveryUpdate {
+    if (outcome === 'delivered') {
+        return { status: 'DELIVERED', responseStatus: statusCode, errorMessage: null, retryInMs: null }
     }
 
-    async function deliver(id: string, isLastJobAttempt: boolean) {
-        const delivery = await store.find(id)
+    const willRetry = outcome === 'retry' && attempts < WEBHOOK_ATTEMPTS
 
-        if (delivery?.status !== 'PENDING') return
-
-        const { attempts, event, payload, webhookUrl } = delivery
-
-        if (!webhookUrl) return store.save(id, failed('Webhook is turned off'))
-        if (attempts >= WEBHOOK_ATTEMPTS) return store.save(id, failed(UNREACHABLE))
-        if (!await store.claim(id, attempts)) return
-
-        const { outcome, statusCode, error, retryAfterMs } = await send(webhookUrl, event, payload)
-
-        if (outcome === 'delivered') {
-            return finish(id, {
-                status: 'DELIVERED',
-                responseStatus: statusCode,
-                errorMessage: null,
-                deliveredAt: new Date()
-            })
-        }
-
-        const update = failed(error ?? UNREACHABLE, statusCode)
-
-        if (outcome === 'failed' || isLastJobAttempt || attempts + 1 >= WEBHOOK_ATTEMPTS) return finish(id, update)
-
-        await store.save(id, { ...update, status: 'PENDING' })
-
-        throw new RetryError(retryAfterMs)
+    return {
+        status: willRetry ? 'PENDING' : 'FAILED',
+        responseStatus: statusCode,
+        errorMessage: error ?? UNREACHABLE,
+        retryInMs: willRetry ? getRetryDelay(attempts, retryAfterMs) : null
     }
+}
 
-    return async (id: string, { isLast }: { isLast: boolean }): Promise<void> => {
-        const result = unsaved.get(id)
-
-        if (result) return finish(id, result)
-
+export function createDeliveryProcessor({ send, save, saveRetryMs }: DeliveryProcessorOptions) {
+    const trySend = async ({ webhookUrl, event, payload }: ClaimedDelivery): Promise<WebhookResult> => {
         try {
-            await deliver(id, isLast)
-        } catch (error: unknown) {
-            // Left pending, the scan would queue the delivery again
-            if (!isLast || unsaved.has(id)) throw error
-
-            await store.save(id, failed(UNREACHABLE))
+            return await send(webhookUrl, event, payload)
+        } catch {
+            return { outcome: 'retry', statusCode: null, error: UNREACHABLE }
         }
+    }
+
+    return async (delivery: ClaimedDelivery): Promise<void> => {
+        const update = getUpdate(delivery.attempts, await trySend(delivery))
+
+        await saveUntilDone(() => save(delivery, update), { retryMs: saveRetryMs })
     }
 }
