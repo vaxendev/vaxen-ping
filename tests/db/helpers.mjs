@@ -146,8 +146,17 @@ export async function addDelivery(db, values = {}) {
 export async function startDatabaseProxy(targetUrl) {
     const target = new URL(targetUrl)
     const sockets = new Set()
+    let isSilent = false
 
     const server = net.createServer((client) => {
+        if (isSilent) {
+            sockets.add(client)
+            client.on('error', () => {})
+            client.on('close', () => sockets.delete(client))
+            client.resume()
+            return
+        }
+
         const upstream = net.connect(Number(target.port || 5432), target.hostname)
 
         for (const [socket, other] of [[client, upstream], [upstream, client]]) {
@@ -176,6 +185,19 @@ export async function startDatabaseProxy(targetUrl) {
         await closed
     }
 
+    const silence = () => {
+        isSilent = true
+
+        for (const socket of sockets) {
+            socket.unpipe()
+            socket.resume()
+        }
+    }
+
+    const answerNewConnections = () => {
+        isSilent = false
+    }
+
     await listen(0)
 
     const { port } = server.address()
@@ -184,5 +206,5 @@ export async function startDatabaseProxy(targetUrl) {
     url.hostname = '127.0.0.1'
     url.port = String(port)
 
-    return { url: url.href, stop, start: () => listen(port), close: stop }
+    return { url: url.href, stop, start: () => listen(port), silence, answerNewConnections, close: stop }
 }
