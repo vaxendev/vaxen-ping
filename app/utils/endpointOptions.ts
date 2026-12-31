@@ -1,21 +1,13 @@
+import { formatDuration } from '../../shared/utils/duration.ts'
 import { defaultSettings } from '../../shared/utils/settings.ts'
 import type { EndpointFormState } from '../types/endpoint'
 
 type Option<T> = { label: string, value: T }
 
-const formatUnit = (count: number, unit: string) => `${count} ${unit}${count === 1 ? '' : 's'}`
-
-export const formatInterval = (seconds: number) => {
-    if (seconds % 3600 === 0) return formatUnit(seconds / 3600, 'hour')
-    if (seconds % 60 === 0) return formatUnit(seconds / 60, 'minute')
-
-    return formatUnit(seconds, 'second')
-}
-
-export const formatTimeout = (milliseconds: number) => formatUnit(milliseconds / 1000, 'second')
+export const formatTimeout = (milliseconds: number) => formatDuration(milliseconds / 1000)
 
 export const intervalOptions: Option<number>[] = [30, 60, 300, 1800]
-    .map(value => ({ label: formatInterval(value), value }))
+    .map(value => ({ label: formatDuration(value), value }))
 
 export const timeoutOptions: Option<number>[] = [5000, 10000, 15000, 30000]
     .map(value => ({ label: formatTimeout(value), value }))

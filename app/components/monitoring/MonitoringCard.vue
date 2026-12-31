@@ -60,7 +60,7 @@
 
                 <div v-else class="flex h-full items-center justify-center">
                     <span class="text-xs text-muted">
-                        {{ emptyChartLabel }}
+                        {{ getNoChartReason(displayStatus, statusCode) }}
                     </span>
                 </div>
             </div>
@@ -105,6 +105,7 @@ const props = defineProps<{
     name: string
     url: string
     status: 'ONLINE' | 'OFFLINE' | 'PENDING'
+    statusCode: number | null
     responseTime: number | null
     history: number[]
     nextCheckIn: number
@@ -122,18 +123,11 @@ const { getMenuItems } = useEndpointActions()
 
 const displayStatus = computed(() => getDisplayStatus(props))
 
-const emptyChartLabel = computed(() => {
-    if (displayStatus.value === 'PAUSED') return 'Not checked while paused'
-    if (displayStatus.value === 'PENDING') return 'Waiting for check'
-
-    return 'No response'
-})
-
 const countdownLabel = computed(() => {
     if (props.isPaused) return 'Paused'
 
     if (props.nextCheckIn === 0) return 'Waiting for check...'
 
-    return `Next check in ${props.nextCheckIn}s`
+    return `Next check in ${formatDuration(props.nextCheckIn)}`
 })
 </script>

@@ -9,8 +9,10 @@ const GRACE_MS = 60_000
 
 export function getMonitoringState(
     endpoints: MonitoredEndpoint[],
-    now: number
-): 'empty' | 'paused' | 'delayed' | 'active' {
+    fetchedAt: number,
+    hasFailed = false
+): 'unreachable' | 'empty' | 'paused' | 'delayed' | 'active' {
+    if (hasFailed) return 'unreachable'
     if (!endpoints.length) return 'empty'
 
     const active = endpoints.filter(endpoint => !endpoint.isPaused)
@@ -21,7 +23,7 @@ export function getMonitoringState(
         // After a pause the last check is old, but the endpoint has only just become due
         const since = Math.max(Date.parse(lastCheckAt ?? updatedAt), Date.parse(updatedAt))
 
-        return now - since > interval * 1000 + GRACE_MS
+        return fetchedAt - since > interval * 1000 + GRACE_MS
     })
 
     return isDelayed ? 'delayed' : 'active'

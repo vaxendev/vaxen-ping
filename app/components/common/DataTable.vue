@@ -69,7 +69,7 @@
         </template>
 
         <template #name-cell="{ row }">
-            <div class="max-w-44 sm:max-w-xs 2xl:max-w-sm">
+            <div :class="['sm:max-w-xs 2xl:max-w-sm', mode === 'logs' ? 'max-w-28' : 'max-w-44']">
                 <NuxtLink
                     v-if="mode === 'endpoints'"
                     :to="`/monitoring/${row.original.id}`"
@@ -104,7 +104,8 @@
 
             <p
                 v-if="row.original.errorMessage"
-                class="mt-1 w-40 whitespace-normal text-xs text-muted sm:w-56"
+                :title="row.original.errorMessage"
+                class="mt-1 line-clamp-3 w-32 whitespace-normal text-xs text-muted sm:w-56"
             >
                 {{ row.original.errorMessage }}
             </p>
@@ -364,7 +365,9 @@ const selectColumn: TableColumn<MonitorRecord> = {
 
 const tableColumns = computed(() => {
     const visibleColumns = props.mode === 'logs'
-        ? columns.filter(column => column.id !== 'actions')
+        ? columns
+            .filter(column => column.id !== 'actions')
+            .map(column => column.id === 'lastCheck' ? { ...column, header: 'Time' } : column)
         : columns
 
     return props.selectable && props.mode === 'endpoints'

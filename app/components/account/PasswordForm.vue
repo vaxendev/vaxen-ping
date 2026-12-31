@@ -30,9 +30,9 @@
                 :label="field.label"
                 :name="field.name"
             >
-                <UInput
+                <PasswordInput
                     v-model="state[field.name]"
-                    type="password"
+                    :label="field.toggleLabel"
                     :autocomplete="field.autocomplete"
                     size="lg"
                     class="w-full max-w-md"
@@ -66,9 +66,9 @@ const form = useTemplateRef('form')
 const saving = ref(false)
 
 const fields = [
-    { name: 'currentPassword', label: 'Current password', autocomplete: 'current-password' },
-    { name: 'password', label: 'New password', autocomplete: 'new-password' },
-    { name: 'confirmPassword', label: 'Confirm new password', autocomplete: 'new-password' }
+    { name: 'currentPassword', label: 'Current password', toggleLabel: 'current password', autocomplete: 'current-password' },
+    { name: 'password', label: 'New password', toggleLabel: 'new password', autocomplete: 'new-password' },
+    { name: 'confirmPassword', label: 'Confirm new password', toggleLabel: 'password confirmation', autocomplete: 'new-password' }
 ] as const
 
 const emptyState = { currentPassword: '', password: '', confirmPassword: '' }

@@ -11,7 +11,7 @@
 API Monitor is a self-hosted web app that checks whether your HTTP and HTTPS endpoints are up. You register, add the URLs you care about, and the server requests each one on its own interval. Every check records online/offline, the HTTP status code and the response time. The results appear on a dashboard, and a webhook can tell you when an endpoint goes down or comes back. Each user sees only their own endpoints and logs.
 
 > [!WARNING]
-> **This project is under active development.** API routes and the database schema may change between versions. Back up your database before you update.
+> **This project is under active development and is not ready for production.** API routes and the database schema may change between versions. Back up your database before you update.
 
 ## Contents
 
@@ -150,9 +150,16 @@ MONITORING_ROLE=web PORT=3000 node --env-file=.env .output/server/index.mjs
 MONITORING_ROLE=worker PORT=3001 node --env-file=.env .output/server/index.mjs
 ```
 
+In PowerShell, start each one in its own window:
+
+```powershell
+$env:MONITORING_ROLE='web'; $env:PORT='3000'; node --env-file=.env .output/server/index.mjs
+$env:MONITORING_ROLE='worker'; $env:PORT='3001'; node --env-file=.env .output/server/index.mjs
+```
+
 - The worker needs its own port. It answers only `/api/health`.
 - Both need the same `DATABASE_URL` and `REDIS_URL`, and both need `SMTP_URL`, `MAIL_FROM` and `APP_URL`: the web process decides whether mail is available, and the worker sends it.
-- With `web` alone nothing is checked, so at least one `worker` or `all` process has to run. You can run several, because they share the queue.
+- With `web` alone no scheduled checks run and no notifications or mail are sent, so at least one `worker` or `all` process has to run. You can run several, because they share the queue.
 - Each process opens up to 20 PostgreSQL connections, so web and worker together need up to 40.
 
 ### Redis
@@ -348,7 +355,7 @@ The [Prisma schema](prisma/schema.prisma) has seven models: `User`, `Session`, `
 
 - Only `http` and `https` URLs on ports 80 and 443 are requested. Webhooks must use `https`.
 - Hosts that resolve to private, loopback or other non-public IP addresses are rejected, and the request goes to the address that was checked.
-- Host names are resolved by asking the system's nameservers directly, so entries in the hosts file are ignored.
+- Host names are resolved by asking the system's nameservers directly, so entries in the hosts file are ignored unless no nameserver can be reached.
 
 **Limits**
 
@@ -361,6 +368,8 @@ The [Prisma schema](prisma/schema.prisma) has seven models: `User`, `Session`, `
 | Login attempts | 20 per 5 minutes per IP address, 5 per 5 minutes per username |
 | Registration attempts | 3 per 15 minutes per IP address |
 | Password reset requests | 5 per 15 minutes per IP address, 3 per hour per email address |
+| Setting a new password with a reset link | 10 per 15 minutes per IP address |
+| Email verification attempts | 20 per 15 minutes per IP address |
 | Current password attempts in the account pages | 5 per 5 minutes per user |
 | Verification emails, including email address changes | 3 per hour per user |
 | Manual checks | 30 per minute per user for one endpoint, 6 per minute per user for all |

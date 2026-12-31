@@ -57,7 +57,7 @@
                     title="Uptime (24h)"
                     :value="uptime"
                     icon="i-lucide-activity"
-                    icon-color="text-green-500"
+                    :icon-color="uptimeColor"
                 />
 
                 <StatsCard
@@ -75,8 +75,8 @@
                 <StatsCard
                     title="HTTP Status"
                     :value="latestCheck?.statusCode ?? '—'"
-                    icon="i-lucide-circle-check"
-                    :icon-color="statusColor"
+                    :icon="httpStatus.icon"
+                    :icon-color="httpStatus.color"
                 />
             </div>
 
@@ -116,15 +116,6 @@ const endpoint = computed(() => {
     return data.value?.find(item => item.id === id.value)
 })
 
-const statusColor = computed(() => {
-    const status = endpoint.value && getDisplayStatus(endpoint.value)
-
-    if (status === 'ONLINE') return 'text-green-500'
-    if (status === 'OFFLINE') return 'text-red-500'
-
-    return 'text-muted'
-})
-
 const statsKey = computed(() => getLogKeys(user.value?.id, id.value).endpointStats)
 
 const { data: stats, status: statsStatus, error: statsError, refresh: refreshStats } = useFetch(
@@ -137,7 +128,16 @@ const { data: stats, status: statsStatus, error: statsError, refresh: refreshSta
 )
 
 const latestCheck = computed(() => {
-    return stats.value?.latest ?? null
+    return getLatestCheck(endpoint.value?.status ?? 'PENDING', stats.value?.latest)
+})
+
+const httpStatus = computed(() => {
+    const status = latestCheck.value?.status
+
+    if (status === 'ONLINE') return { icon: 'i-lucide-circle-check', color: 'text-green-500' }
+    if (status === 'OFFLINE') return { icon: 'i-lucide-circle-x', color: 'text-red-500' }
+
+    return { icon: 'i-lucide-circle-dashed', color: 'text-muted' }
 })
 
 const lastCheck = computed(() => {
@@ -151,6 +151,8 @@ const avgResponse = computed(() => {
 
     return average != null ? `${average} ms` : '—'
 })
+
+const uptimeColor = computed(() => getUptimeColor(stats.value?.uptime24h ?? { online: 0, total: 0 }))
 
 const uptime = computed(() => {
     const { online, total } = stats.value?.uptime24h ?? { online: 0, total: 0 }

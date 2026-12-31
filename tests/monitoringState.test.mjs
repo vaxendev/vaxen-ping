@@ -38,3 +38,9 @@ test('An endpoint that was never checked counts from its last change', () => {
 test('An endpoint that was just resumed is not late', () => {
     assert.equal(getMonitoringState([endpoint({ checked: 9999, updated: 2 })], now), 'active')
 })
+
+test('A failed fetch hides what the kept data would say', () => {
+    assert.equal(getMonitoringState([endpoint()], now, true), 'unreachable')
+    assert.equal(getMonitoringState([endpoint({ isPaused: true })], now, true), 'unreachable')
+    assert.equal(getMonitoringState([endpoint()], now, false), 'active')
+})

@@ -1,4 +1,5 @@
 import type { WebhookEvent } from '../generated/prisma/client'
+import { formatDuration } from '../../shared/utils/duration.ts'
 
 export type WebhookProvider = 'discord' | 'slack' | 'generic'
 export type WebhookMessageEvent = WebhookEvent | 'TEST'
@@ -53,23 +54,7 @@ function slackText(value: string, max: number) {
         : truncate(escaped, max).replace(/&[a-z]*…$/, '…')
 }
 
-function formatDuration(ms: number) {
-    const seconds = Math.max(0, Math.floor(ms / 1000))
-    const parts: [number, string][] = [
-        [Math.floor(seconds / 86_400), 'd'],
-        [Math.floor(seconds / 3600) % 24, 'h'],
-        [Math.floor(seconds / 60) % 60, 'm'],
-        [seconds % 60, 's']
-    ]
-    const first = parts.findIndex(([value]) => value > 0)
-
-    if (first === -1) return '0s'
-
-    return parts.slice(first, first + 2)
-        .filter(([value]) => value > 0)
-        .map(([value, unit]) => `${value}${unit}`)
-        .join(' ')
-}
+const formatDowntime = (ms: number) => formatDuration(Math.max(0, Math.floor(ms / 1000)), 2)
 
 function getFields({ error, statusCode, responseTime, thresholdMs, downtimeMs }: WebhookPayload['check']) {
     const fields: { name: string, value: string }[] = []
@@ -81,7 +66,7 @@ function getFields({ error, statusCode, responseTime, thresholdMs, downtimeMs }:
 
         fields.push({ name: 'Response time', value: `${responseTime} ms${threshold}` })
     }
-    if (downtimeMs !== undefined) fields.push({ name: 'Downtime', value: formatDuration(downtimeMs) })
+    if (downtimeMs !== undefined) fields.push({ name: 'Downtime', value: formatDowntime(downtimeMs) })
 
     return fields
 }

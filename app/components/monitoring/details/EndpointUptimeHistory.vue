@@ -15,7 +15,7 @@
                 v-model="selectedRange"
                 :items="ranges"
                 value-key="hours"
-                aria-label="Time range"
+                aria-label="Uptime range"
                 class="w-40"
             />
         </div>
@@ -30,24 +30,42 @@
             </span>
         </div>
 
+        <p id="uptime-summary" class="sr-only">
+            {{ summary }}
+        </p>
+
         <div
-            class="mt-4 flex gap-px sm:gap-1"
-            role="img"
-            :aria-label="summary"
+            ref="bar"
+            class="mt-4 flex gap-px rounded-sm outline-offset-4 outline-inverted focus-visible:outline-2 sm:gap-1"
+            tabindex="0"
+            role="slider"
+            aria-label="Uptime by period"
+            aria-describedby="uptime-summary"
+            aria-valuemin="1"
+            :aria-valuemax="blocks.length"
+            :aria-valuenow="position + 1"
+            :aria-valuetext="positionText"
+            @focus="onFocus"
+            @blur="openIndex = null"
+            @keydown="onKeydown"
         >
             <UTooltip
                 v-for="(block, index) in blocks"
                 :key="index"
+                :open="openIndex === index"
                 :delay-duration="0"
                 :content="{ side: 'top', sideOffset: 10 }"
                 :ui="{
                     content: 'h-auto p-3 rounded-lg bg-default ring-1 ring-default shadow-xl'
                 }"
                 arrow
+                @update:open="open => onOpenChange(index, open)"
             >
                 <div
                     :class="getBlockColor(block)"
-                    class="h-7 min-w-0 flex-1 rounded-xs transition-opacity hover:opacity-70 sm:rounded-sm"
+                    class="h-7 min-w-0 flex-1 data-active:opacity-70 rounded-xs transition-opacity sm:rounded-sm"
+                    :data-active="openIndex === index || undefined"
+                    @click="show(index)"
                 />
 
                 <template #content>
@@ -179,6 +197,61 @@ const summary = computed(() => {
 
     return `${blocks.value.length} periods: ${count('Operational')} operational, ${count('Downtime')} with downtime, ${count('No data')} without data`
 })
+
+const bar = useTemplateRef('bar')
+const openIndex = ref<number | null>(null)
+const lastIndex = ref<number | null>(null)
+
+const position = computed(() => Math.min(lastIndex.value ?? Infinity, blocks.value.length - 1))
+
+const positionText = computed(() => {
+    const block = blocks.value[position.value]
+
+    if (!block) return undefined
+
+    const period = `${getBlockStatus(block)}, ${formatDate(block.start)} to ${formatDate(block.end)}`
+    const total = block.online + block.offline
+
+    return total ? `${period}, ${getBlockUptime(block)} uptime, ${block.offline} of ${total} checks failed` : period
+})
+
+watch(selectedRange, () => {
+    openIndex.value = null
+    lastIndex.value = null
+})
+
+const show = (index: number) => {
+    openIndex.value = index
+    lastIndex.value = index
+}
+
+const onOpenChange = (index: number, open: boolean) => {
+    if (open) show(index)
+    else if (openIndex.value === index) openIndex.value = null
+}
+
+// A click also focuses the bar, and then opens the period under the pointer
+const onFocus = () => {
+    if (bar.value?.matches(':focus-visible')) show(position.value)
+}
+
+const onKeydown = (event: KeyboardEvent) => {
+    const last = blocks.value.length - 1
+    const targets: Record<string, number> = {
+        ArrowLeft: position.value - 1,
+        ArrowDown: position.value - 1,
+        ArrowRight: position.value + 1,
+        ArrowUp: position.value + 1,
+        Home: 0,
+        End: last
+    }
+    const target = targets[event.key]
+
+    if (target === undefined) return
+
+    event.preventDefault()
+    show(Math.min(Math.max(target, 0), last))
+}
 
 const getBlockColor = (block: UptimeBlock) => {
     if (block.offline > 0) return 'bg-red-500'

@@ -42,13 +42,17 @@
             }"
         >
             <template #username-cell="{ row }">
-                <div class="max-w-44 sm:max-w-xs">
+                <div class="w-36 sm:w-auto sm:max-w-xs">
                     <p class="truncate font-medium text-highlighted">
                         {{ row.original.username }}<span v-if="isSelf(row.original)" class="font-normal text-muted"> (you)</span>
                     </p>
 
                     <p :title="row.original.email" class="truncate text-xs text-muted">
                         {{ row.original.email }}
+                    </p>
+
+                    <p v-if="row.original.role === 'ADMIN'" class="text-xs text-muted sm:hidden">
+                        Admin
                     </p>
                 </div>
             </template>
@@ -214,7 +218,11 @@ watch(error, error => error && leaveIfNotAllowed(error))
 
 const columns: TableColumn<AdminUser>[] = [
     { accessorKey: 'username', header: 'User' },
-    { accessorKey: 'role', header: 'Role' },
+    {
+        accessorKey: 'role',
+        header: 'Role',
+        meta: { class: { th: 'hidden sm:table-cell', td: 'hidden sm:table-cell' } }
+    },
     { accessorKey: 'isActive', header: 'Status' },
     { accessorKey: 'endpointCount', header: 'Endpoints' },
     { accessorKey: 'lastLoginAt', header: 'Last login' },

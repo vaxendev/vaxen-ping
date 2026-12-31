@@ -62,11 +62,11 @@ test('The downtime is shown when it is known', () => {
     const fields = check => buildWebhookMessage('discord', 'ENDPOINT_RECOVERED', payload({}, check), sentAt).embeds[0].fields
     const downtime = downtimeMs => fields({ downtimeMs }).find(({ name }) => name === 'Downtime')
 
-    assert.deepEqual(downtime(3_720_000), { name: 'Downtime', value: '1h 2m', inline: true })
-    assert.equal(downtime(45_000).value, '45s')
-    assert.equal(downtime(3_600_000).value, '1h')
-    assert.equal(downtime(90_061_000).value, '1d 1h')
-    assert.equal(downtime(0).value, '0s')
+    assert.deepEqual(downtime(3_720_000), { name: 'Downtime', value: '1 h 2 min', inline: true })
+    assert.equal(downtime(45_000).value, '45 s')
+    assert.equal(downtime(3_600_000).value, '1 h')
+    assert.equal(downtime(90_061_000).value, '1 d 1 h')
+    assert.equal(downtime(0).value, '0 s')
     assert.equal(fields({}).some(({ name }) => name === 'Downtime'), false)
 })
 

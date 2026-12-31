@@ -81,7 +81,7 @@
                         class="w-full py-2.5 cursor-pointer"
                         block
                         :ui="{ label: 'flex-1 text-left' }"
-                        @click="open = false"
+                        @click="close"
                     />
 
                     <UButton
@@ -94,7 +94,7 @@
                         class="w-full py-2.5 cursor-pointer"
                         block
                         :ui="{ label: 'flex-1 text-left' }"
-                        @click="open = false"
+                        @click="close"
                     />
 
                     <UButton
@@ -107,7 +107,7 @@
                         class="w-full py-2.5 cursor-pointer"
                         block
                         :ui="{ label: 'flex-1 text-left' }"
-                        @click="open = false"
+                        @click="close"
                     />
                 </div>
 
@@ -139,6 +139,15 @@ const endpointCount = computed(() => data.value?.length)
 const toast = useToast()
 
 const open = ref(false)
+
+const emit = defineEmits<{
+    navigate: []
+}>()
+
+const close = () => {
+    open.value = false
+    emit('navigate')
+}
 
 const initials = computed(() =>
     user.value?.username.slice(0, 2).toUpperCase() || 'U'

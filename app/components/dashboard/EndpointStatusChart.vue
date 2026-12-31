@@ -1,6 +1,6 @@
 <template>
-    <p v-if="!totalEndpoints" class="py-12 text-center text-sm text-muted">
-        Not enough data yet
+    <p v-if="!activeEndpoints" class="py-12 text-center text-sm text-muted">
+        No active results
     </p>
 
     <div v-else class="mt-4 flex flex-col items-center gap-6 2xl:flex-row">
@@ -9,16 +9,16 @@
                 <Doughnut
                     :data="chartData"
                     :options="chartOptions"
-                    :aria-label="`${props.online} online, ${props.offline} offline`"
+                    :aria-label="`${props.total} ${label.toLowerCase()}: ${props.online} online, ${props.offline} offline`"
                 />
             </ClientOnly>
             <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                 <span class="text-3xl font-semibold">
-                    {{ totalEndpoints }}
+                    {{ props.total }}
                 </span>
 
                 <span class="text-sm text-muted">
-                    Endpoints
+                    {{ label }}
                 </span>
             </div>
         </div>
@@ -67,6 +67,7 @@ import {
 ChartJS.register(ArcElement, Tooltip, Legend)
 
 const props = defineProps<{
+    total: number
     online: number
     offline: number
 }>()
@@ -93,21 +94,23 @@ const chartOptions = {
     }
 }
 
-const totalEndpoints = computed(() => props.online + props.offline)
+const activeEndpoints = computed(() => props.online + props.offline)
+
+const label = computed(() => props.total === 1 ? 'Endpoint' : 'Endpoints')
 
 const onlinePercentage = computed(() => {
-    if (totalEndpoints.value === 0) return 0
+    if (activeEndpoints.value === 0) return 0
 
     return Math.round(
-        (props.online / totalEndpoints.value) * 100
+        (props.online / activeEndpoints.value) * 100
     )
 })
 
 const offlinePercentage = computed(() => {
-    if (totalEndpoints.value === 0) return 0
+    if (activeEndpoints.value === 0) return 0
 
     return Math.round(
-        (props.offline / totalEndpoints.value) * 100
+        (props.offline / activeEndpoints.value) * 100
     )
 })
 </script>

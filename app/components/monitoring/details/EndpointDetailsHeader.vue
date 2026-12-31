@@ -50,11 +50,11 @@
                 </span>
 
                 <span class="text-muted">
-                    Interval: <span class="text-default font-medium">{{ interval }}s</span>
+                    Interval: <span class="text-default font-medium">{{ formatDuration(interval) }}</span>
                 </span>
 
                 <span class="text-muted">
-                    Timeout: <span class="text-default font-medium">{{ timeout / 1000 }}s</span>
+                    Timeout: <span class="text-default font-medium">{{ formatTimeout(timeout) }}</span>
                 </span>
             </div>
 
