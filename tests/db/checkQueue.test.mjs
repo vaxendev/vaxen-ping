@@ -125,6 +125,23 @@ test('The oldest due endpoint comes first', async () => {
     assert.deepEqual(getIds(await claimDueChecks(db, 1, [])), [longestDue])
 })
 
+test('Endpoints that come out of a hold do not go before a healthy overdue one', async () => {
+    const neverChecked = await addEndpoint(db)
+    const longOverdue = await addEndpoint(db, { interval: 10, lastCheckAt: { secondsAgo: 1000 } })
+
+    for (const id of [neverChecked, longOverdue]) {
+        await releaseCheck(db, await claimCheck(db, id), 5000)
+        await expire(id)
+    }
+
+    const healthy = await addEndpoint(db, { interval: 10, lastCheckAt: { secondsAgo: 20 } })
+    const added = await addEndpoint(db)
+
+    assert.deepEqual(getIds(await claimDueChecks(db, 1, [])), [added])
+    assert.deepEqual(getIds(await claimDueChecks(db, 1, [])), [healthy])
+    assert.deepEqual(getIds(await claimDueChecks(db, 10, [])), [neverChecked, longOverdue].sort())
+})
+
 test('The lease lasts the timeout plus 15 seconds', () => assertLease(db))
 
 test('An expired lease is claimed again with another token', async () => {

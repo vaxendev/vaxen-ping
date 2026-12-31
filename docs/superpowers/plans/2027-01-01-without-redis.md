@@ -286,7 +286,7 @@ WITH due AS MATERIALIZED (
         )
         AND (e."checkLockedUntil" IS NULL OR e."checkLockedUntil" <= now() AT TIME ZONE 'UTC')
         AND e."id" <> ALL($runningIds::text[])
-    ORDER BY e."lastCheckAt" + e."interval" * interval '1 second' ASC NULLS FIRST
+    ORDER BY GREATEST(e."lastCheckAt" + e."interval" * interval '1 second', e."checkLockedUntil") ASC NULLS FIRST
     LIMIT $limit::int
     FOR NO KEY UPDATE OF e SKIP LOCKED
 )
