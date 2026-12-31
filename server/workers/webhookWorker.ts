@@ -1,12 +1,18 @@
-import { WEBHOOK_QUEUE } from '../queues/notificationsQueue'
-import { WEBHOOK_CONCURRENCY } from '../utils/monitoringLimits'
-import { getRetryDelay } from '../utils/webhookDelivery'
-import { processWebhook } from './processors/webhook'
-import { startWorker } from './startWorker'
+import { claimDeliveries, saveDelivery } from '../queues/webhookQueue'
+import { sendWebhook } from '../services/webhooks'
+import { WEBHOOK_CONCURRENCY, WEBHOOK_POLL_MS } from '../utils/monitoringLimits'
+import { prisma } from '../utils/prisma'
+import { createDeliveryProcessor } from '../utils/webhookDelivery'
+import { startPoller } from './poller'
 
 export const startWebhookWorker = () =>
-    startWorker(WEBHOOK_QUEUE, WEBHOOK_CONCURRENCY, async (job) => {
-        await processWebhook(job.data, { isLast: job.attemptsMade + 1 >= (job.opts.attempts ?? 1) })
-    }, {
-        backoffStrategy: (attemptsMade, _type, error) => getRetryDelay(attemptsMade, error)
+    startPoller({
+        name: 'Webhook',
+        concurrency: WEBHOOK_CONCURRENCY,
+        intervalMs: WEBHOOK_POLL_MS,
+        claim: (limit, runningIds) => claimDeliveries(prisma, limit, runningIds),
+        run: createDeliveryProcessor({
+            send: sendWebhook,
+            save: (delivery, update) => saveDelivery(prisma, delivery, update)
+        })
     })
