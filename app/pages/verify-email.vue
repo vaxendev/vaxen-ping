@@ -1,8 +1,8 @@
 <template>
-    <UCard class="w-full max-w-md" :ui="{ body: 'p-6 sm:p-8' }">
+    <UCard class="w-full max-w-md" :ui="{ root: 'rounded-md', body: 'p-6 sm:p-8' }">
         <div class="flex flex-col gap-8">
             <div class="flex flex-col items-center text-center" role="status">
-                <h1 class="text-3xl font-bold">
+                <h1 class="text-3xl font-semibold">
                     {{ content.title }}
                 </h1>
 
@@ -16,7 +16,7 @@
                 label="Try again"
                 size="xl"
                 block
-                class="cursor-pointer bg-red-500 hover:bg-red-600 font-semibold text-white"
+                class="cursor-pointer bg-red-600 hover:bg-red-700 active:bg-red-700 disabled:bg-red-600 aria-disabled:bg-red-600 dark:bg-red-600 dark:hover:bg-red-700 font-semibold text-white outline-primary outline-offset-2 focus-visible:outline-2"
                 @click="verify"
             />
 
@@ -27,7 +27,7 @@
                 size="xl"
                 :loading="status === 'checking'"
                 block
-                class="bg-red-500 hover:bg-red-600 font-semibold text-white"
+                class="bg-red-600 hover:bg-red-700 active:bg-red-700 disabled:bg-red-600 aria-disabled:bg-red-600 dark:bg-red-600 dark:hover:bg-red-700 font-semibold text-white outline-primary outline-offset-2 focus-visible:outline-2"
             />
         </div>
     </UCard>
@@ -70,12 +70,12 @@ const content = computed(() => {
         title: 'Link not valid',
         text: isAuthenticated.value
             ? 'This link is incomplete, expired or already used. You can send a new one from your account.'
-            : 'This link is incomplete, expired or already used. Sign in to send a new one.'
+            : 'This link is incomplete, expired or already used. Log in to send a new one.'
     }
 })
 
 const target = computed(() => {
-    if (!isAuthenticated.value) return { to: '/login', label: 'Sign in' }
+    if (!isAuthenticated.value) return { to: '/login', label: 'Log in' }
 
     return status.value === 'invalid' && !user.value?.emailVerifiedAt
         ? { to: '/account', label: 'Go to my account' }
