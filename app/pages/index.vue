@@ -194,7 +194,7 @@ definePageMeta({
 
 const title = 'VaxenPing - Know when your API goes down'
 const description = 'VaxenPing checks your HTTP endpoints on a schedule, records the status and response time of every check, and posts to Discord, Slack or your own webhook when something breaks.'
-const repositoryUrl = 'https://github.com/vaxendev/VaxenPing'
+const repositoryUrl = 'https://github.com/vaxendev/vaxen-ping'
 
 useHead({ titleTemplate: null })
 
@@ -236,8 +236,8 @@ const historyRows = [
     { label: 'Download', value: 'CSV export' }
 ]
 
-const setupCommands = `git clone https://github.com/vaxendev/VaxenPing.git
-cd VaxenPing
+const setupCommands = `git clone https://github.com/vaxendev/vaxen-ping.git
+cd vaxen-ping
 pnpm install
 cp .env.example .env`
 

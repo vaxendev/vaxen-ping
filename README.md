@@ -34,8 +34,8 @@ The repository has no Docker files, so you need to provide PostgreSQL and Redis 
 ### 1. Install
 
 ```bash
-git clone https://github.com/vaxendev/VaxenPing.git
-cd VaxenPing
+git clone https://github.com/vaxendev/vaxen-ping.git
+cd vaxen-ping
 pnpm install
 ```
 
@@ -237,7 +237,7 @@ All values are in [docs/limits.md](docs/limits.md).
 ### Project structure
 
 ```text
-VaxenPing/
+vaxen-ping/
 ├── app/                  Client application
 │   ├── components/       UI components grouped by feature
 │   ├── composables/      Data fetching, auth state, filters and polling
