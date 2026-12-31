@@ -48,15 +48,19 @@ export default defineEventHandler(async (event) => {
             })
         )
     
-        const user = await prisma.user.create({
-            data: {
-                username,
-                email,
-                passwordHash
-            }
-        })
+        const user = await prisma.$transaction(async (tx) => {
+            const user = await tx.user.create({
+                data: {
+                    username,
+                    email,
+                    passwordHash
+                }
+            })
 
-        queueMail('EMAIL_VERIFICATION', user.id)
+            await queueMail(tx, 'EMAIL_VERIFICATION', user.id)
+
+            return user
+        })
 
         setResponseStatus(event, 201)
     

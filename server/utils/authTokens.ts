@@ -1,8 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
-import type { Prisma } from '../generated/prisma/client'
-import type { MailJob } from '../queues/notificationsQueue'
+import type { AuthTokenType, Prisma } from '../generated/prisma/client'
 
-export type MailType = MailJob['type']
+export type MailType = AuthTokenType
 
 const lifetimeMinutes: Record<MailType, number> = {
     PASSWORD_RESET: 30,
