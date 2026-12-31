@@ -5,6 +5,7 @@ export const useLogSummary = () => {
 
     const { data, status, error, refresh } = useFetch('/api/logs/summary', {
         key,
+        enabled: () => !!user.value,
         cache: 'no-store',
         default: useKeptData(key)
     })

@@ -55,6 +55,7 @@ export const useLogList = () => {
             range: selectedRange,
             search: debouncedSearch
         },
+        enabled: () => !!user.value,
         cache: 'no-store',
         transform: (response) => {
             lastResponse.value = response

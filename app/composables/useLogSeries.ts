@@ -21,6 +21,7 @@ export const useLogSeries = (range: Ref<number>, endpointId?: string) => {
             range,
             endpointId
         },
+        enabled: () => !!user.value,
         cache: 'no-store',
         transform: (response: FetchResult<'/api/logs/series', 'get'>) => {
             loadedRanges.value[key.value] = range.value
