@@ -19,6 +19,26 @@ function Write-NextStep([string]$start) {
   }
 }
 
+function Get-InstallState {
+  if (Test-Path -LiteralPath (Join-Path $program 'settings.json')) { return 'installed' }
+  foreach ($path in $program, $previous, $next, (Join-Path $root 'Durum.cmd')) {
+    if (Test-Path -LiteralPath $path) { return 'unfinished' }
+  }
+  if (Test-Path -LiteralPath $databaseData) { 'removed' } else { 'missing' }
+}
+
+function Write-BackupState {
+  $limit = (Get-Date).AddHours(-49)
+  $backup = Get-ChildItem -LiteralPath $backups -File -Filter 'gece-*.dump' -ErrorAction SilentlyContinue |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  if ($backup) {
+    Write-Result 'Son gece yedeği' $backup.LastWriteTime.ToString('dd.MM.yyyy HH:mm') ($backup.LastWriteTime -gt $limit)
+  } else {
+    $isNew = (Test-Path -LiteralPath $healthyMark) -and (Get-Item -LiteralPath $healthyMark).LastWriteTime -gt $limit
+    Write-Result 'Son gece yedeği' 'henüz yok, her gece 04:15 civarında alınır' $isNew
+  }
+}
+
 function Read-Address([string]$text) {
   $address = $null
   if ($text -match '^(\d+\.\d+\.\d+\.\d+|[0-9a-f:.]*:[0-9a-f:.]*)$' -and [Net.IPAddress]::TryParse($text, [ref]$address)) {
@@ -82,7 +102,15 @@ if (-not (Test-Administrator)) {
 
 $isGood = $false
 try {
-  if (-not (Test-Path -LiteralPath (Join-Path $program 'settings.json'))) {
+  Assert-OurFolder
+  $state = Get-InstallState
+  if ($state -eq 'unfinished') {
+    Write-Host "Kurulum, güncelleme veya kaldırma yarım kalmış.$(if (Test-Path -LiteralPath $databaseData) { ' Kayıtlar duruyor.' })" -ForegroundColor Yellow
+    Write-NextStep 'Başka bir pencerede hâlâ sürmüyorsa'
+  } elseif ($state -eq 'removed') {
+    Write-Host "VaxenPing bu bilgisayardan kaldırılmış. Kayıtlar ve ayarlar duruyor: $data" -ForegroundColor Yellow
+    Write-NextStep 'Aynı kayıtlarla yeniden kurmak için'
+  } elseif ($state -eq 'missing') {
     Write-Host 'VaxenPing bu bilgisayarda kurulu değil.' -ForegroundColor Yellow
     Write-NextStep 'Kurmak için'
   } else {
@@ -103,13 +131,7 @@ try {
     $publicText = if ($isPublic) { 'cevap veriyor' } else { 'bu bilgisayardan cevap gelmedi' }
     Write-Result 'İnternet adresi' "$($settings.publicOrigin): $publicText" $isPublic
 
-    $backup = Get-ChildItem -LiteralPath $backups -File -Filter '*.dump' -ErrorAction SilentlyContinue |
-      Sort-Object LastWriteTime -Descending | Select-Object -First 1
-    if ($backup) {
-      Write-Result 'Son yedek' $backup.LastWriteTime.ToString('dd.MM.yyyy HH:mm') ($backup.LastWriteTime -gt (Get-Date).AddHours(-49))
-    } else {
-      Write-Result 'Son yedek' 'henüz yok, her gece 04:15 civarında alınır' $false
-    }
+    Write-BackupState
     Write-SettingsState $settings
 
     if (-not $isGood -or -not $isAutomatic) {

@@ -10,6 +10,7 @@ import {
     realpathSync,
     rmSync,
     symlinkSync,
+    utimesSync,
     writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -567,7 +568,9 @@ describe('the functions of the Windows scripts', { skip: SKIP, concurrency: 6 },
             import { readSettings } from './connection.mjs'
             console.log(JSON.stringify([readSettings().DATABASE_URL, process.env.PGHOST ?? null, ...process.argv.slice(2)]))`)
         const [argument] = await succeed(place, 'Get-NightlyArgument')
-        const { status, output, stderr } = await run(process.execPath, [argument], {
+        const node = join(program, 'node.exe')
+        copyFileSync(process.execPath, node)
+        const { status, output, stderr } = await run('cmd.exe', ['/d', '/s', '/c', `""${node}" ${argument}"`], {
             env: { ...process.env, DATABASE_URL: 'outer', PGHOST: 'outer' },
             windowsVerbatimArguments: true
         })
@@ -659,7 +662,6 @@ describe('the functions of the Windows scripts', { skip: SKIP, concurrency: 6 },
             function Reset-Checks {
                 Remove-Folder $data
                 New-Item -ItemType Directory $data | Out-Null
-                function script:Test-TrustedOwner { $true }
                 function script:Get-FreeSpace { 5GB }
                 function script:Get-Listener {}
                 function script:Get-OwnProcess {}
@@ -674,7 +676,6 @@ describe('the functions of the Windows scripts', { skip: SKIP, concurrency: 6 },
             }
             function Show-Answer { try { Assert-Ready $settings; 'ready' } catch { "$_" } }
             Reset-Checks; Show-Answer
-            Reset-Checks; function Test-TrustedOwner { $false }; Show-Answer
             Reset-Checks; function Get-FreeSpace { 2GB }; Show-Answer
             foreach ($number in 4100, 5440) {
                 Reset-Checks
@@ -690,7 +691,7 @@ describe('the functions of the Windows scripts', { skip: SKIP, concurrency: 6 },
             Reset-Checks; function Get-DatabaseService { @{} }; Show-Answer
             $source = $root; try { Assert-Source } catch { "$_" }`)
         const expected = [
-            /^ready$/, /bu kurulum açmamış/, /3 GB/, /4100 numaralı/, /^ready$/, /5440 numaralı/, /^ready$/,
+            /^ready$/, /3 GB/, /4100 numaralı/, /^ready$/, /5440 numaralı/, /^ready$/,
             /PostgreSQL 17/, /yonetici\.env/, /^ready$/, /VaxenPingDB/, /içinden değil/
         ]
         assert.equal(output.length, expected.length, output.join('\n'))
@@ -994,6 +995,153 @@ describe('the functions of the Windows scripts', { skip: SKIP, concurrency: 6 },
     test('delete the data only for the exact word', async (t) => {
         const output = await succeed(makeFolder(t), "foreach ($word in 'SIL', 'SİL', 'sil', '', 'EVET', 'Sil', 'SILME', ' SIL') { Test-DeleteWord $word }")
         assert.deepEqual(output, ['True', 'True', 'True', 'False', 'False', 'False', 'False', 'False'])
+    })
+
+    test('trust our folder only without links and with a trusted owner', async (t) => {
+        const place = makeFolder(t)
+        const script = `
+            function Test-TrustedOwner($path) { (Split-Path $path -Leaf) -ne $env:UNTRUSTED }
+            try { Assert-OurFolder; 'ours' } catch { "$_" }`
+        const ask = async (untrusted = '') => (await succeed(place, script, { UNTRUSTED: untrusted })).join('\n')
+
+        assert.equal(await ask('program'), 'ours')
+        for (const name of ['program', 'program-eski', 'program-yeni']) mkdirSync(join(place.root, name))
+        assert.equal(await ask(), 'ours')
+        for (const name of ['VaxenPing', 'program', 'program-eski', 'program-yeni']) assert.match(await ask(name), /bu kurulum açmamış.*hiçbir şey değiştirilmedi/)
+
+        for (const name of ['program', 'program-eski', 'program-yeni']) {
+            rmSync(join(place.root, name), { recursive: true })
+            symlinkSync(place.folder, join(place.root, name), 'junction')
+            assert.match(await ask(), /yönlendiriyor.*[Hh]içbir şey değiştirilmedi/)
+            rmSync(join(place.root, name), { recursive: true })
+            mkdirSync(join(place.root, name))
+        }
+
+        rmSync(place.root, { recursive: true })
+        assert.equal(await ask(), 'ours')
+        symlinkSync(place.folder, place.root, 'junction')
+        assert.match(await ask(), /yönlendiriyor/)
+    })
+
+    const MAIN = `
+        function Read-Host { throw 'asked' }
+        function Test-Administrator { $true }
+        function Get-FreeLock { $lock = [pscustomobject]@{}; $lock | Add-Member ScriptMethod ReleaseMutex { Write-Host 'unlock' }; $lock }
+        function Enter-Setup { Write-Host 'lock'; if ($env:FAILS -eq 'lock') { throw 'stopped' }; Get-FreeLock }
+        foreach ($name in 'Assert-OurFolder', 'Assert-Finished', 'Assert-Source', 'Assert-Ready', 'Install-Package', 'Remove-Installation', 'Remove-Folder', 'Set-SettingsAccess', 'Stop-Tasks', 'Start-ScheduledTask', 'Grant-Admin', 'Get-InstallState') {
+            Set-Item "function:$name" ([scriptblock]::Create("Write-Host '$name'; if (\`$env:FAILS -eq '$name') { throw 'stopped' }"))
+        }
+        function Read-Settings { [pscustomobject]@{ version = '1' } }
+        function Wait-Healthy { $true }
+        $Quiet = $true
+        $DeleteData = $true
+        $Username = 'ali'
+        [IO.File]::WriteAllText($settingsFile, '')
+        $tree = [Management.Automation.Language.Parser]::ParseFile((Join-Path $env:SCRIPTS $env:SCRIPT), [ref]$null, [ref]$null)
+        $main = @($tree.EndBlock.Statements | Where-Object { $_ -isnot [Management.Automation.Language.FunctionDefinitionAst] -and $_.Extent.Text -notmatch '^(\\. |\\$source =)' } | ForEach-Object { $_.Extent.Text }) -join "\`n"
+        . ([scriptblock]::Create($main))`
+
+    for (const [script, guards, actions] of [
+        ['install.ps1', ['lock', 'Assert-OurFolder', 'Assert-Source', 'Assert-Ready'], ['Install-Package']],
+        ['settings.ps1', ['lock', 'Assert-OurFolder', 'Assert-Finished'], ['Set-SettingsAccess', 'Stop-Tasks', 'Start-ScheduledTask']],
+        ['admin.ps1', ['lock', 'Assert-OurFolder', 'Assert-Finished'], ['Grant-Admin']],
+        ['uninstall.ps1', ['lock', 'Assert-OurFolder'], ['Remove-Installation', 'Remove-Folder']],
+        ['status.ps1', ['Assert-OurFolder'], ['Get-InstallState']]
+    ]) {
+        test(`${script} checks everything before it acts`, async (t) => {
+            const known = [...guards, ...actions, 'unlock']
+            const start = async (fails) => {
+                const { status, output } = await powershell(makeFolder(t), MAIN, { SCRIPT: script, FAILS: fails })
+                return { status, calls: lines(output).filter(line => known.includes(line)), output }
+            }
+            const isLocked = guards[0] === 'lock'
+            const complete = await start('')
+
+            assert.deepEqual(complete.calls, [...guards, ...actions, ...(isLocked ? ['unlock'] : [])], complete.output)
+            if (isLocked) assert.equal(complete.status, 0, complete.output)
+
+            for (const [index, guard] of guards.entries()) {
+                const { status, calls, output } = await start(guard)
+                assert.equal(status, 1, output)
+                assert.deepEqual(calls, [...guards.slice(0, index + 1), ...(isLocked && index > 0 ? ['unlock'] : [])])
+            }
+        })
+    }
+
+    test('tell an unfinished installation from a removal that kept the data', async (t) => {
+        const place = makeFolder(t)
+        const state = async () => (await succeed(place, 'Get-InstallState'))[0]
+
+        rmSync(join(place.root, 'veri'), { recursive: true })
+        assert.equal(await state(), 'missing')
+        mkdirSync(join(place.root, 'veri/postgres'), { recursive: true })
+        assert.equal(await state(), 'removed')
+        for (const name of ['program-eski', 'program-yeni']) {
+            mkdirSync(join(place.root, name))
+            assert.equal(await state(), 'unfinished', name)
+            rmSync(join(place.root, name), { recursive: true })
+        }
+        writeFileSync(join(place.root, 'Durum.cmd'), '')
+        assert.equal(await state(), 'unfinished')
+        mkdirSync(join(place.root, 'program'))
+        assert.equal(await state(), 'unfinished')
+        writeFileSync(join(place.root, 'program/settings.json'), '{}')
+        assert.equal(await state(), 'installed')
+    })
+
+    test('judge only the nightly backups, and not before the first night', async (t) => {
+        const place = makeFolder(t)
+        const old = new Date(Date.now() - 50 * 3_600_000)
+        const mark = join(place.root, 'program/saglam.txt')
+        const backups = join(place.root, 'veri/yedek')
+        const show = async () => (await succeed(place, `
+            function Write-Result($name, $text, $isGood) { "$isGood $text" }
+            Write-BackupState`))[0]
+
+        mkdirSync(backups)
+        put(mark, '')
+        assert.match(await show(), /^True henüz yok/)
+        writeFileSync(join(backups, 'guncelleme-1.dump'), '')
+        assert.match(await show(), /^True henüz yok/)
+        utimesSync(mark, old, old)
+        assert.match(await show(), /^False henüz yok/)
+        writeFileSync(join(backups, 'gece-1.dump'), '')
+        assert.match(await show(), /^True \d\d\./)
+        utimesSync(join(backups, 'gece-1.dump'), old, old)
+        assert.match(await show(), /^False \d\d\./)
+    })
+
+    test('blame an older package only for its own answer', async (t) => {
+        const output = await succeed(makeFolder(t), `${SIMULATE}
+            Install-Old
+            New-Package new 3
+            $open = \${function:Start-Database}
+            function Start-Database { throw 'port is gone' }
+            (Try-Install).Split("\`n")[0]
+            Show-World
+            Set-Item function:Start-Database $open
+            New-Package same 1
+            Try-Install
+            Show-World`)
+        assert.match(output[0], /Güncelleme başlayamadı.*Kurulu sürüm.*ekran görüntüsünü gönder/)
+        assert.doesNotMatch(output[0], /eski bir paket/)
+        assert.equal(output[1], 'old marked=True app=True tasks=full rows=m1,user lost=0 twice=False noted=False wrong=')
+        assert.deepEqual(output.slice(2), ['done', 'same marked=True app=True tasks=full rows=m1,user lost=0 twice=False noted=False wrong='])
+    })
+
+    test('promise nothing that is not there when a first installation fails', async (t) => {
+        const output = await succeed(makeFolder(t), `${SIMULATE}
+            New-Package new 3 bad
+            Try-Install
+            Reset-World
+            Install-Old
+            Remove-Installation
+            [IO.File]::WriteAllText((Join-Path $logs 'sunucu.log'), '')
+            New-Package new 3 bad
+            Try-Install`)
+        assert.match(output[0], /^Kurulum geri alındı\..*ekran görüntüsünü gönder/)
+        assert.doesNotMatch(output[0], /duruyor|sunucu\.log/)
+        assert.match(output[1], /^Kurulum geri alındı\. Kayıtlar duruyor: .*veri.*ekran görüntüsünü gönder.*sunucu\.log$/)
     })
 
     test('refuse settings and administrators while an installation is unfinished', async (t) => {

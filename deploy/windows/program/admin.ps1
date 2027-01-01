@@ -23,6 +23,7 @@ $exitCode = 0
 $lock = $null
 try {
   $lock = Enter-Setup
+  Assert-OurFolder
   Assert-Finished
   if (-not $Username -and -not $Quiet) { $Username = Read-Host 'Yönetici yapılacak kullanıcının adı' }
   Grant-Admin $Username

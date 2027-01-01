@@ -14,10 +14,6 @@ function Test-Package([string]$folder) {
   return $true
 }
 
-function Test-TrustedOwner([string]$path) {
-  (Get-Acl -LiteralPath $path).GetOwner([Security.Principal.SecurityIdentifier]).Value -in 'S-1-5-32-544', 'S-1-5-18'
-}
-
 function Get-FreeSpace {
   (New-Object IO.DriveInfo $root).AvailableFreeSpace
 }
@@ -43,10 +39,6 @@ function Assert-Ready($settings) {
   if (-not [Environment]::Is64BitOperatingSystem) {
     throw 'VaxenPing yalnızca 64 bit Windows üzerinde çalışır. Hiçbir şey değiştirilmedi. Başka bir bilgisayar kullan.'
   }
-  if ((Test-Path -LiteralPath $root) -and -not (Test-TrustedOwner $root)) {
-    throw "$root klasörü zaten var ama onu bu kurulum açmamış. Güvenlik için kurulum durdu, hiçbir şey değiştirilmedi. O klasörün adını değiştir ve Kur.cmd dosyasına yeniden çift tıkla. Emin değilsen bu pencerenin ekran görüntüsünü gönder."
-  }
-  foreach ($path in $root, $program, $previous, $next, $data, $databaseData, $backups, $logs) { Assert-NoLink $path }
   if ((Get-FreeSpace) -lt 3GB) {
     throw 'Diskte en az 3 GB boş yer gerekiyor. Hiçbir şey değiştirilmedi. Yer aç ve Kur.cmd dosyasına yeniden çift tıkla.'
   }
@@ -324,9 +316,11 @@ function Remove-Program {
 }
 
 function Read-UpdateSize($settings) {
+  $problem = 'Güncelleme başlayamadı, çünkü veritabanı açılmadı. Kurulu sürüm ve kayıtlar yerinde duruyor. Bu pencerenin ekran görüntüsünü gönder.'
   try {
     Open-Database
     Invoke-Tool $program 'setup.mjs' -Admin | Out-Null
+    $problem = 'Bu paket kurulu sürümün yerine geçemiyor, büyük olasılıkla daha eski bir paket. Güncelleme yapılmadı, kurulu sürüm ve kayıtlar yerinde duruyor. En yeni klasördeki Kur.cmd dosyasına çift tıkla. Zaten en yenisiyse bu pencerenin ekran görüntüsünü gönder.'
     Get-PendingCount $next
   } catch {
     $reason = $_
@@ -334,7 +328,7 @@ function Read-UpdateSize($settings) {
       Register-Tasks
       Start-Server
     }
-    throw "Bu paket kurulu sürümün yerine geçemiyor, büyük olasılıkla daha eski bir paket. Güncelleme yapılmadı, kurulu sürüm ve kayıtlar yerinde duruyor. En yeni klasördeki Kur.cmd dosyasına çift tıkla. Zaten en yenisiyse bu pencerenin ekran görüntüsünü gönder.`nTeknik bilgi: $reason"
+    throw "$problem`nTeknik bilgi: $reason"
   }
 }
 
@@ -368,7 +362,9 @@ function Install-Program($settings) {
     if (-not $isUpdate) {
       Remove-Program
       Remove-Folder $next
-      throw "Kurulum geri alındı. Kayıtlar duruyor: $data Ayrıntılar: $logs\sunucu.log"
+      $kept = if ($hadData) { " Kayıtlar duruyor: $data." }
+      $log = if (Test-Path -LiteralPath "$logs\sunucu.log") { " Ayrıntılar: $logs\sunucu.log" }
+      throw "Kurulum geri alındı.$kept Bu pencerenin ekran görüntüsünü gönder.$log"
     }
     Restore-OldVersion
     if (Wait-Healthy (Read-Settings $program)) {
@@ -406,13 +402,14 @@ $lock = $null
 $state = 'Hiçbir şey değiştirilmedi.'
 try {
   $lock = Enter-Setup
+  Assert-OurFolder
   Assert-Source
   $settings = Read-Settings $PSScriptRoot
   Assert-Ready $settings
 
   Write-Host "VaxenPing $($settings.version) kuruluyor. Birkaç dakika sürebilir."
   Write-Host 'Bu pencereyi kapatma.' -ForegroundColor Cyan
-  $state = 'Kurulum yarım kaldı, kayıtlar duruyor. Kur.cmd dosyasına yeniden çift tıklayabilirsin.'
+  $state = 'Kurulum yarım kaldı, hiçbir kayıt silinmedi. Kur.cmd dosyasına yeniden çift tıklayabilirsin.'
   Install-Package $settings
 
   Write-Host ''

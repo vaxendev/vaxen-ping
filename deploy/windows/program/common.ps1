@@ -75,7 +75,20 @@ function Remove-File([string]$path) {
 function Assert-NoLink([string]$path) {
   if (-not (Test-Path -LiteralPath $path)) { return }
   if ((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
-    throw "$path başka bir yere yönlendiriyor. İşlem güvenlik için durdu, o yere dokunulmadı. Bu pencerenin ekran görüntüsünü gönder."
+    throw "$path başka bir yere yönlendiriyor. İşlem güvenlik için durdu, hiçbir şey değiştirilmedi. Bu pencerenin ekran görüntüsünü gönder."
+  }
+}
+
+function Test-TrustedOwner([string]$path) {
+  (Get-Acl -LiteralPath $path).GetOwner([Security.Principal.SecurityIdentifier]).Value -in 'S-1-5-32-544', 'S-1-5-18'
+}
+
+function Assert-OurFolder {
+  foreach ($path in $root, $program, $previous, $next, $data, $databaseData, $backups, $logs) { Assert-NoLink $path }
+  foreach ($path in $root, $program, $previous, $next) {
+    if ((Test-Path -LiteralPath $path) -and -not (Test-TrustedOwner $path)) {
+      throw "$path klasörü zaten var ama onu bu kurulum açmamış. Güvenlik için işlem durdu, hiçbir şey değiştirilmedi. Bu pencerenin ekran görüntüsünü gönder."
+    }
   }
 }
 

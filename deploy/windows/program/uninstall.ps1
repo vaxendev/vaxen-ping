@@ -29,6 +29,7 @@ $lock = $null
 $state = 'Hiçbir şey değiştirilmedi.'
 try {
   $lock = Enter-Setup
+  Assert-OurFolder
   if (-not (Test-Path -LiteralPath $root)) { throw 'VaxenPing bu bilgisayarda kurulu değil. Yapılacak bir şey yok.' }
   if (-not $Quiet) {
     Write-Host 'VaxenPing bu bilgisayardan kaldırılacak.'

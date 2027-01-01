@@ -23,6 +23,7 @@ $lock = $null
 $state = 'Hiçbir şey değiştirilmedi.'
 try {
   $lock = Enter-Setup
+  Assert-OurFolder
   Assert-Finished
   if (-not (Test-Path -LiteralPath $settingsFile)) {
     throw "$settingsFile dosyası yok. Sana verilen klasördeki Kur.cmd dosyasına çift tıkla, dosya yeniden oluşturulur."
