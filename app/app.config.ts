@@ -20,6 +20,14 @@ export default defineAppConfig({
                 color: 'neutral'
             }
         },
+        switch: {
+            slots: {
+                thumb: 'dark:data-[state=unchecked]:bg-white'
+            },
+            defaultVariants: {
+                color: 'neutral'
+            }
+        },
         textarea: {
             slots: {
                 base: 'focus-visible:outline-0! focus-visible:ring-2!'

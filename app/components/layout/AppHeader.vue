@@ -1,6 +1,6 @@
 <template>
     <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex min-w-0 items-start gap-2">
+        <div class="flex min-w-0 grow basis-60 items-start gap-2">
             <UDashboardSidebarToggle
                 size="lg"
                 class="-ms-2 cursor-pointer"
@@ -40,6 +40,7 @@
             />
 
             <UButton
+                v-if="!isEmpty"
                 icon="i-lucide-play"
                 label="Check now"
                 size="lg"
@@ -67,6 +68,7 @@
             />
 
             <UButton
+                v-if="!isEmpty"
                 icon="i-lucide-play"
                 label="Check now"
                 size="lg"
@@ -93,7 +95,7 @@
                 :loading="pending"
             />
 
-            <AddEndpointModal />
+            <AddEndpointModal v-if="!isEmpty" />
         </div>
     </div>
 </template>
@@ -157,7 +159,9 @@ useHead({
     title: () => currentPage.value.title
 })
 
-const { data: endpoints } = useEndpoints()
+const { data: endpoints, error: endpointsError } = useEndpoints()
+
+const isEmpty = computed(() => !endpointsError.value && endpoints.value?.length === 0)
 
 const canCheck = computed(() => (endpoints.value ?? []).some(endpoint =>
     !endpoint.isPaused && (!route.params.id || endpoint.id === route.params.id)

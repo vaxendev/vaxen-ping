@@ -20,7 +20,7 @@
                 <USwitch
                     v-model="form.webhookEnabled"
                     size="lg"
-                    :ui="{ base: 'cursor-pointer', thumb: 'bg-white' }"
+                    :ui="{ base: 'cursor-pointer' }"
                 />
             </UFormField>
 
