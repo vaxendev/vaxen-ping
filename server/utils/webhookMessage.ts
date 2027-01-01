@@ -99,6 +99,7 @@ export function buildWebhookMessage(
 
     if (provider === 'discord') {
         return {
+            username: 'VaxenPing',
             embeds: [{
                 title: getTitle(truncate, 256),
                 description: truncate(description, 4096),

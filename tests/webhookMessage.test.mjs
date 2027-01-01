@@ -148,3 +148,16 @@ test('The Discord address limit counts the encoded characters', () => {
 
     assert.equal(buildWebhookMessage('discord', 'ENDPOINT_OFFLINE', long, sentAt).embeds[0].url, undefined)
 })
+
+test('Only Discord messages carry the name of the sender', () => {
+    for (const [event, body] of [
+        ['ENDPOINT_OFFLINE', payload()],
+        ['ENDPOINT_RECOVERED', payload()],
+        ['ENDPOINT_SLOW', payload()],
+        ['TEST', null]
+    ]) {
+        assert.equal(buildWebhookMessage('discord', event, body, sentAt).username, 'VaxenPing', event)
+        assert.equal('username' in buildWebhookMessage('slack', event, body, sentAt), false, event)
+        assert.equal('username' in buildWebhookMessage('generic', event, body, sentAt), false, event)
+    }
+})
