@@ -132,12 +132,12 @@ ${standIn}`)
         const outerUrl = `postgresql://outer:outer@127.0.0.1:${outer.address().port}/outer`
 
         return new Promise((done, fail) => {
+            let isLate = false
             const child = execFile(file, args, {
                 cwd,
                 encoding: 'utf8',
                 windowsHide: true,
                 maxBuffer: 1 << 26,
-                timeout: TIMEOUT_MINUTES * 60_000,
                 env: {
                     ...process.env,
                     DATABASE_URL: outerUrl,
@@ -153,10 +153,19 @@ ${standIn}`)
             }, (error, stdout, stderr) => {
                 const output = stdout.trim() + stderr
 
+                clearTimeout(limit)
                 place.outputs.push(output)
-                if (error?.killed) fail(new Error(`${file} ${args.join(' ')} was stopped, it may take ${TIMEOUT_MINUTES} minutes\n${output}`))
+                if (isLate) fail(new Error(`${file} ${args.join(' ')} or a process that holds its output did not end in ${TIMEOUT_MINUTES} minutes\n${output}`))
+                else if (error?.killed) fail(new Error(`${file} ${args.join(' ')} was stopped: ${error.message}\n${output}`))
                 else done({ status: child.exitCode, output })
             })
+
+            const limit = setTimeout(() => {
+                isLate = true
+                child.kill()
+                child.stdout.destroy()
+                child.stderr.destroy()
+            }, TIMEOUT_MINUTES * 60_000)
 
             place.child = child
             child.stdin.on('error', () => {})
