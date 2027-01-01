@@ -53,7 +53,7 @@ After the first installation: add [the HTTPS entry](#the-https-entry), register 
 > [!IMPORTANT]
 > `NETWORK SERVICE` is an account of Windows that other programs can use too. Any other program that runs as `NETWORK SERVICE` on this machine could read `veri\ayarlar.env`, and with it the password of the VaxenPing database and of the mail server.
 
-A `NODE_OPTIONS` variable set for the whole machine reaches the server and backup tasks, because Node.js reads it at its own start. All other variables that could lead to another database are ignored.
+A `NODE_OPTIONS` variable set for the whole machine reaches the nightly backup and the supervisor, the process that starts the app and keeps it running, because Node.js reads it at its own start. The app itself does not get it: the supervisor gives it only the variables it needs. All other variables that could lead to another database are ignored.
 
 It adds no firewall rule, opens no port to the outside, changes no PATH, installs no runtime for the whole machine and touches no other program. If one of the two ports is taken, a file of the package is missing or something else is not as expected, the installation stops before it changes anything.
 
