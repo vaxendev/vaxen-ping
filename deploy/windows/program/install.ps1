@@ -328,10 +328,13 @@ function Read-UpdateSize($settings) {
   try {
     Open-Database
     Invoke-Tool $program 'setup.mjs' -Admin | Out-Null
-    $problem = 'Bu paket kurulu sürümün yerine geçemiyor, büyük olasılıkla daha eski bir paket. Güncelleme yapılmadı, kurulu sürüm ve kayıtlar yerinde duruyor. En yeni klasördeki Kur.cmd dosyasına çift tıkla. Zaten en yenisiyse bu pencerenin ekran görüntüsünü gönder.'
+    $problem = 'Güncelleme başlayamadı, çünkü paket veritabanının durumunu okuyamadı. Kurulu sürüm ve kayıtlar yerinde duruyor. Bu pencerenin ekran görüntüsünü gönder.'
     Get-PendingCount $next
   } catch {
     $reason = $_
+    if ("$reason".Contains('which this version does not know')) {
+      $problem = 'Bu paket kurulu sürümün yerine geçemiyor, çünkü daha eski bir paket. Güncelleme yapılmadı, kurulu sürüm ve kayıtlar yerinde duruyor. En yeni klasördeki Kur.cmd dosyasına çift tıkla. Zaten en yenisiyse bu pencerenin ekran görüntüsünü gönder.'
+    }
     if (-not (Read-LocalHealth $settings.port) -or -not (Test-Task $databaseTask)) {
       Register-Tasks
       Start-Server

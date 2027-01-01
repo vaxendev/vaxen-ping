@@ -168,7 +168,7 @@ function Invoke-Tool([string]$folder, [string]$name, [string[]]$arguments, [swit
   if ($name -eq 'migrate.mjs') {
     if ($arguments[0] -ne (Join-Path $folder 'migrations')) { throw 'wrong migrations' }
     $pending = $package.migrations - $script:db.applied
-    if ($pending -lt 0) { throw 'The database is newer' }
+    if ($pending -lt 0) { throw 'The database has the migration m, which this version does not know' }
     if ($arguments -contains '--pending') { $script:calls.Add('pending') | Out-Null; return "$pending" }
     $script:calls.Add('migrate') | Out-Null
     if ($script:isAppUp) { Note-Wrong 'migrated under a running app' }
@@ -1174,13 +1174,33 @@ describe('the functions of the Windows scripts', { skip: SKIP, concurrency: 6 },
             (Try-Install).Split("\`n")[0]
             Show-World
             Set-Item function:Start-Database $open
+            $tool = \${function:Invoke-Tool}
+            function Invoke-Tool($folder, $name, $arguments, [switch]$Admin) {
+              if ($arguments -contains '--pending') { throw 'The database answered with an error (53300)' }
+              & $tool $folder $name $arguments -Admin:$Admin
+            }
+            (Try-Install) -replace '\\n', ' '
+            Show-World
+            Set-Item function:Invoke-Tool $tool
             New-Package same 1
             Try-Install
             Show-World`)
+        const old = 'old marked=True app=True tasks=full rows=m1,user lost=0 twice=False noted=False wrong='
         assert.match(output[0], /Güncelleme başlayamadı.*Kurulu sürüm.*ekran görüntüsünü gönder/)
         assert.doesNotMatch(output[0], /eski bir paket/)
-        assert.equal(output[1], 'old marked=True app=True tasks=full rows=m1,user lost=0 twice=False noted=False wrong=')
-        assert.deepEqual(output.slice(2), ['done', 'same marked=True app=True tasks=full rows=m1,user lost=0 twice=False noted=False wrong='])
+        assert.equal(output[1], old)
+        assert.match(output[2], /^Güncelleme başlayamadı.*Kurulu sürüm.*ekran görüntüsünü gönder.*Teknik bilgi: The database answered with an error \(53300\)$/)
+        assert.doesNotMatch(output[2], /eski bir paket|veritabanı açılmadı/)
+        assert.equal(output[3], old)
+        assert.deepEqual(output.slice(4), ['done', 'same marked=True app=True tasks=full rows=m1,user lost=0 twice=False noted=False wrong='])
+    })
+
+    test('know an older package by the words of the migration tool', () => {
+        const words = 'which this version does not know'
+
+        for (const name of ['install.ps1', 'tools/migrate.mjs']) {
+            assert.ok(readFileSync(join(SCRIPTS, name), 'utf8').includes(words), name)
+        }
     })
 
     test('promise nothing that is not there when a first installation fails', async (t) => {
