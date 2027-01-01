@@ -19,6 +19,26 @@ const PROGRAM_FILES = [
 const TOOLS = ['connection', 'setup', 'migrate', 'backup', 'restore', 'describe-settings']
 const VCRUNTIME = ['vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll']
 const POSTGRES_PROGRAMS = ['postgres', 'initdb', 'pg_ctl', 'pg_dump', 'pg_restore', 'psql']
+const POSTGRES_PARTS = [
+    ...POSTGRES_PROGRAMS.map(name => `bin/${name}.exe`),
+    'lib/dict_snowball.dll',
+    'lib/plpgsql.dll',
+    'share/extension/plpgsql--1.0.sql',
+    'share/extension/plpgsql.control',
+    'share/information_schema.sql',
+    'share/pg_hba.conf.sample',
+    'share/pg_ident.conf.sample',
+    'share/postgres.bki',
+    'share/postgresql.conf.sample',
+    'share/snowball_create.sql',
+    'share/sql_features.txt',
+    'share/system_constraints.sql',
+    'share/system_functions.sql',
+    'share/system_views.sql',
+    'share/timezone/UTC',
+    'share/timezonesets/Default',
+    'share/tsearch_data/english.stop'
+]
 const USAGE = 'Usage: pnpm package:server https://ping.example.com --postgres <folder> --vcruntime <folder>'
 
 export function isPublicOrigin(value) {
@@ -99,6 +119,10 @@ export function isWantedPostgresFile(path) {
     return folder === 'share' && !['locale', 'doc', 'man'].includes(rest[0])
 }
 
+export function findMissingPostgresParts(folder) {
+    return POSTGRES_PARTS.filter(name => !existsSync(join(folder, name)))
+}
+
 function checkMigration(name, sql) {
     const statements = sql
         .replace(/--.*|\/\*[\s\S]*?\*\/|\$(\w*)\$[\s\S]*?\$\1\$|'(?:[^']|'')*'|"[^"]*"/g, ' ')
@@ -167,10 +191,13 @@ function checkMachine({ postgres, vcruntime }) {
         throw new Error(`Node.js ${process.versions.node} is not supported, see README.md`)
     }
 
-    for (const path of [
-        ...['bin', 'lib', 'share'].map(name => join(postgres, name)),
-        ...VCRUNTIME.map(name => join(vcruntime, name))
-    ]) {
+    const missing = findMissingPostgresParts(postgres)
+
+    if (missing.length > 0) {
+        throw new Error(`The PostgreSQL folder ${postgres} is incomplete, missing: ${missing.join(', ')}`)
+    }
+
+    for (const path of VCRUNTIME.map(name => join(vcruntime, name))) {
         if (!existsSync(path)) throw new Error(`${path} is missing`)
     }
 }

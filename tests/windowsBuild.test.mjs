@@ -10,6 +10,7 @@ import {
     findLicenses,
     findLinks,
     findLongPaths,
+    findMissingPostgresParts,
     isPublicOrigin,
     isSupportedNode,
     isWantedPostgresFile,
@@ -142,6 +143,43 @@ test('Only the needed files of PostgreSQL are taken', () => {
     ]) {
         assert.equal(isWantedPostgresFile(path), false, path)
     }
+})
+
+test('An incomplete folder of PostgreSQL is noticed', (t) => {
+    const files = [
+        ...['postgres', 'initdb', 'pg_ctl', 'pg_dump', 'pg_restore', 'psql'].map(name => `bin/${name}.exe`),
+        'lib/dict_snowball.dll',
+        'lib/plpgsql.dll',
+        'share/extension/plpgsql--1.0.sql',
+        'share/extension/plpgsql.control',
+        'share/information_schema.sql',
+        'share/pg_hba.conf.sample',
+        'share/pg_ident.conf.sample',
+        'share/postgres.bki',
+        'share/postgresql.conf.sample',
+        'share/snowball_create.sql',
+        'share/sql_features.txt',
+        'share/system_constraints.sql',
+        'share/system_functions.sql',
+        'share/system_views.sql',
+        'share/timezone/UTC',
+        'share/timezonesets/Default',
+        'share/tsearch_data/english.stop'
+    ]
+    const folder = createFolder(t, Object.fromEntries(files.map(name => [name, 'x'])))
+
+    assert.deepEqual(findMissingPostgresParts(folder), [])
+
+    for (const name of files) {
+        rmSync(join(folder, name))
+        assert.deepEqual(findMissingPostgresParts(folder), [name])
+        writeFileSync(join(folder, name), 'x')
+    }
+
+    rmSync(join(folder, 'share/postgres.bki'))
+    rmSync(join(folder, 'share/timezonesets'), { recursive: true })
+    assert.deepEqual(findMissingPostgresParts(folder), ['share/postgres.bki', 'share/timezonesets/Default'])
+    assert.equal(findMissingPostgresParts(createFolder(t)).length, files.length)
 })
 
 test('Migrations are copied with LF and without the lock file', (t) => {
