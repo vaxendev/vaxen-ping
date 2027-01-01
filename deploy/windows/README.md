@@ -2,7 +2,7 @@
 
 For a Windows Server 2022 machine that already runs other programs. The result is one folder that brings its own Node.js and PostgreSQL and is installed with a double click. For any other machine see [Running in production](../../README.md#running-in-production).
 
-After the installation the app answers only on the machine itself. [The HTTPS entry](#the-https-entry) is a separate step by hand.
+After the installation the app answers only on the machine itself. [The HTTPS entry](#the-https-entry) is a separate step by hand. The whole way is in [First installation on the server](#first-installation-on-the-server).
 
 ## Build
 
@@ -20,11 +20,26 @@ pnpm package:server https://ping.vaxen.space --postgres C:\path\pgsql --vcruntim
 
 The result is `release/windows-server` and the same as `release/VaxenPing-<version>.zip`. The build prints the SHA-256 of the zip. The version is the date and the commit, with `-dirty` if there were changes without a commit.
 
-The build stops if a migration has its own `BEGIN`, `COMMIT`, `END`, `ROLLBACK`, `ABORT` or `START TRANSACTION`, or uses `CONCURRENTLY`, because each migration runs in one transaction. It copies the license of Node.js if a file `LICENSE` lies next to the `node.exe` that runs the build, as in the zip archive of nodejs.org, and says so if it does not.
+The build stops and names the missing files if the PostgreSQL folder is incomplete. It also stops if a migration has its own `BEGIN`, `COMMIT`, `END`, `ROLLBACK`, `ABORT` or `START TRANSACTION`, or uses `CONCURRENTLY`, because each migration runs in one transaction. It copies the license of Node.js if a file `LICENSE` lies next to the `node.exe` that runs the build, as in the zip archive of nodejs.org, and says so if it does not.
 
 The package contains the `node.exe` that ran the build and the PostgreSQL of the given folder. Nothing is updated on the server by itself, so **security fixes of Node.js and PostgreSQL arrive only with a new package**. Take a new 18.x archive for it. A package with another major version of PostgreSQL cannot use the existing data.
 
+## First installation on the server
+
+1. Check that nothing on the machine blocks the package: see [Before the installation](#before-the-installation).
+2. Add the DNS record and wait until the name resolves to the server: see [The HTTPS entry](#the-https-entry).
+3. Copy the zip to the server and compare the output of `Get-FileHash <zip>` with the SHA-256 that the build printed. Unblock the zip (Properties > Unblock, or `Unblock-File <zip>`), then extract it.
+4. Start `Kur.cmd`, then `Durum.cmd`. The server and the database have to run. The public address does not answer yet.
+5. Back up the Caddyfile, add the block of `caddy.txt`, validate, reload, and check the other applications and `/api/health`: see [The HTTPS entry](#the-https-entry).
+6. Register your own account right away and make it an admin with `Yonetici.cmd`. Until registration is closed, anyone can register.
+7. Open `Ayarlar.cmd`: close registration if nobody else shall register, and set `SMTP_URL`, `MAIL_FROM` and, if `Durum.cmd` warns about it, `BLOCKED_TARGET_IPS`. See [Settings](#settings).
+8. Restart the machine when the other applications allow it. `Durum.cmd` has to show a running server and database without anyone having started them, and the other applications have to answer as before.
+
+No test covers steps 5 and 8 on the real server, so do not skip them.
+
 ## Before the installation
+
+### Application control
 
 Find out whether the server has an application control policy (App Control for Business, earlier called WDAC, or AppLocker) that blocks unsigned programs. The module `argon2`, which checks the passwords, is not signed, and neither were the programs of PostgreSQL 18.4 from EDB, while those of 18.7 are. So the package cannot fully run under such a policy, and no script of the package turns one off. In a PowerShell window with administrator rights on the server:
 
@@ -35,9 +50,17 @@ Get-AppLockerPolicy -Effective -Xml
 
 `UsermodeCodeIntegrityPolicyEnforcementStatus` has to be `0` (off) or `1` (audit only), and the AppLocker policy must have no `RuleCollection` of type `Exe` or `Dll` with `EnforcementMode="Enabled"` that leaves out `C:\VaxenPing`. Otherwise ask the person who runs the machine before you install.
 
+### Execution policy
+
+```powershell
+Get-ExecutionPolicy -List
+```
+
+`MachinePolicy` and `UserPolicy` should be `Undefined`. A group policy there takes precedence over the setting with which the `.cmd` files start their scripts, and can block them.
+
 ## Use
 
-Extract the zip on the server, for example to the desktop, and start from there:
+The files in the extracted folder. `Kur.cmd` has to be started there, the others also lie in `C:\VaxenPing` after the installation:
 
 | File | Does |
 | --- | --- |
@@ -48,8 +71,6 @@ Extract the zip on the server, for example to the desktop, and start from there:
 | `Kaldir.cmd` | Removes the program, the service and the tasks, and asks whether the data shall go too |
 
 `Oku.txt` says the same for the owner, in Turkish. All five ask for administrator rights. The scripts behind them take `-Quiet` for a run without questions, `admin.ps1` also `-Username` and `uninstall.ps1` also `-DeleteData`.
-
-After the first installation: add [the HTTPS entry](#the-https-entry), register your own account, make it an admin with `Yonetici.cmd`, then close registration with `Ayarlar.cmd` if nobody else shall register.
 
 ## What it sets up
 
@@ -68,7 +89,7 @@ A `NODE_OPTIONS` variable set for the whole machine reaches the nightly backup a
 
 It adds no firewall rule, opens no port to the outside, changes no PATH, installs no runtime for the whole machine and touches no other program. If one of the two ports is taken, a file of the package is missing or something else is not as expected, the installation stops before it changes anything.
 
-**Update:** extract the new package and run its `Kur.cmd`. The app stops, the database is copied to `veri\yedek\guncelleme-...`, and the new program starts and changes the database if needed. If it is not healthy within 60 seconds, the earlier program comes back, and the backup too if the database had been changed. An older package over a newer database is refused while the app runs on.
+**Update:** extract the new package and run its `Kur.cmd`. The app stops, the database is copied to `veri\yedek\guncelleme-...`, and the new program starts and changes the database if needed. If it is not healthy within 60 seconds, the earlier program comes back, and the backup too if the database had been changed. During an update with migrations the new version already answers in these up to 60 seconds before it counts as healthy, and a failed update drops what was written in that time. An older package over a newer database is refused while the app runs on.
 
 **An update that was cut off:** run `Kur.cmd` again. A program that has passed its health check is marked with `program\saglam.txt`. Without that mark the next run first finishes or takes back the last update. While the database is being changed, the app does not start by itself: after a restart of the machine in that time the site stays off until `Kur.cmd` has run again. So no new data can get lost when the backup comes back. A first installation that was cut off can also simply be run again.
 
@@ -144,15 +165,14 @@ It is one more site in the Caddy that already serves the other applications on t
 
 **Order,** in a PowerShell window, with the real path:
 
-1. Install VaxenPing with `Kur.cmd`.
-2. Copy the configuration: `Copy-Item C:\path\Caddyfile C:\path\Caddyfile.before-vaxenping`
-3. Add the block of `caddy.txt` at the end and save. If the file is a single site without braces, put braces around that site first. A global options block at the top stays outside.
-4. `caddy validate --config C:\path\Caddyfile`. On an error, put the copy back and do not reload. If the file reads environment variables, set them in this window too.
-5. `caddy reload --config C:\path\Caddyfile`. If Caddy refuses the new configuration, it goes on with the old one.
-6. Open the other applications first and check that they work as before.
-7. Open `https://ping.vaxen.space/api/health`: status 200 and `"status":"ok"`. Then open the site itself. The first certificate can take a moment. `Durum.cmd` shows the public address too.
+1. Copy the configuration: `Copy-Item C:\path\Caddyfile C:\path\Caddyfile.before-vaxenping`
+2. Add the block of `caddy.txt` at the end and save. If the file is a single site without braces, put braces around that site first. A global options block at the top stays outside.
+3. `caddy validate --config C:\path\Caddyfile`. On an error, put the copy back and do not reload. If the file reads environment variables, set them in this window too.
+4. `caddy reload --config C:\path\Caddyfile`. If Caddy refuses the new configuration, it goes on with the old one.
+5. Open the other applications first and check that they work as before.
+6. Open `https://ping.vaxen.space/api/health`: status 200 and `"status":"ok"`. Then open the site itself. The first certificate can take a moment. `Durum.cmd` shows the public address too.
 
-**The way back:** if step 6 or 7 fails, put the copy back, reload and check the other applications again.
+**The way back:** if step 5 or 6 fails, put the copy back, reload and check the other applications again.
 
 A reload can cut open WebSocket connections of the other applications. This also holds for every later change of that Caddy.
 
@@ -181,11 +201,3 @@ Windows Sandbox enforces Smart App Control, which blocks unsigned programs: the 
 - It does not run on a machine with an application control policy that blocks unsigned programs, see [Before the installation](#before-the-installation).
 - It does not move the data to another major version of PostgreSQL.
 - It does not update itself.
-
-## To check by hand on the real server
-
-No test covers these, so check them after the first installation:
-
-- Restart the machine. `Durum.cmd` has to show a running server and database without anyone having started them.
-- The HTTPS entry, steps 4 to 7 above, with a login over the public address.
-- The other applications on the machine: they answer as before, with the same settings.

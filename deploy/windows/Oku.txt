@@ -1,22 +1,35 @@
 ﻿VaxenPing
 
-KURMAK
-1. Zip dosyasını sunucu bilgisayarın masaüstüne kopyala, sağ tıkla ve
-   "Tümünü ayıkla" de.
-2. Yeni klasördeki Kur.cmd dosyasına çift tıkla. Windows izin isterse Evet de.
-3. "Tamam" yazısını bekle, o zamana kadar pencereyi kapatma. Sonra sunucu
-   çalışıyor demektir. Uzak masaüstünü kapatsan da çalışmaya devam eder,
-   bilgisayar yeniden başlayınca kendisi açılır.
-
-KURULUMDAN SONRA İLK ADIMLAR
-1. caddy.txt dosyasını bu bilgisayardaki web sunucusunu (Caddy) yöneten kişiye
-   ver. İnternet adresini o kişi elle ekler.
-2. İnternet sayfasını aç ve kendine bir hesap oluştur.
-3. C:\VaxenPing\Yonetici.cmd dosyasına çift tıkla ve kullanıcı adını yaz. Artık
-   yöneticisin.
-4. Başkaları hesap açmasın istiyorsan C:\VaxenPing\Ayarlar.cmd dosyasını aç,
-   NUXT_PUBLIC_REGISTRATION_ENABLED satırında true yerine false yaz, kaydet ve
-   Not Defteri penceresini kapat.
+İLK KURULUM
+Sırayla yap. 1, 2 ve 5. adımlarda bu bilgisayarı ve web sunucusunu (Caddy)
+yöneten kişiden yardım iste.
+1. Bilgisayarda imzasız programları veya komut dosyalarını engelleyen bir kural
+   olup olmadığını sor. Varsa kurmadan önce o kişiyle konuş.
+2. İnternet adresi (DNS A kaydı) bu sunucuya yönlendirilsin. Adres sunucuyu
+   gösterene kadar bekle.
+3. Zip dosyasını sunucu bilgisayarın masaüstüne kopyala. SHA-256 kodunun sana
+   verilen kodla aynı olduğuna bak. PowerShell'de kodu şu komut gösterir:
+   Get-FileHash "zip dosyasının yolu"
+   Zip dosyasına sağ tıkla, Özellikler'i aç, "Engellemeyi kaldır" kutusu varsa
+   işaretle ve Tamam de. Sonra yine sağ tıkla ve "Tümünü ayıkla" de.
+4. Yeni klasördeki Kur.cmd dosyasına çift tıkla. Windows izin isterse Evet de.
+   "Tamam" yazısını bekle, o zamana kadar pencereyi kapatma. Sonra Durum.cmd
+   dosyasını aç, sunucu ve veritabanı çalışıyor olmalı.
+5. caddy.txt dosyasını Caddy'yi yöneten kişiye ver. O kişi önce Caddy ayarının
+   yedeğini alır, sonra adresi elle ekler ve diğer sitelerin de çalıştığına
+   bakar.
+6. İnternet sayfasını aç ve hemen kendine bir hesap oluştur. Sonra
+   C:\VaxenPing\Yonetici.cmd dosyasına çift tıkla ve kullanıcı adını yaz. Artık
+   yöneticisin. Yeni kayıtlar kapatılana kadar herkes hesap açabilir.
+7. C:\VaxenPing\Ayarlar.cmd dosyasını aç. Başkaları hesap açmasın istiyorsan
+   NUXT_PUBLIC_REGISTRATION_ENABLED satırında true yerine false yaz. E-posta
+   için SMTP_URL ve MAIL_FROM satırlarını doldur. Durum.cmd dış IP adresi için
+   uyarıyorsa o adresi BLOCKED_TARGET_IPS satırına yaz. Kaydet ve Not Defteri
+   penceresini kapat.
+8. Diğer programlar için uygun bir zamanda bilgisayarı yeniden başlat. Sonra
+   Durum.cmd ile sunucuya bak, diğer programları da kontrol et.
+Uzak masaüstünü kapatsan da sunucu çalışmaya devam eder, bilgisayar yeniden
+başlayınca kendisi açılır.
 
 GÜNCELLEMEK
 Yeni zip dosyasını ayıkla ve içindeki Kur.cmd dosyasına çift tıkla. Kayıtlar ve
