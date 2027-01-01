@@ -17,7 +17,8 @@ $userName = 'sinama'
 $steps = New-Object Collections.ArrayList
 $utf8 = New-Object Text.UTF8Encoding $false
 
-if ($env:USERNAME -ne 'WDAGUtilityAccount') { throw 'This script runs only in Windows Sandbox' }
+. (Join-Path $PSScriptRoot 'app-control.ps1')
+Assert-Sandbox
 
 $desktop = [Environment]::GetFolderPath('Desktop')
 $packages = @{
@@ -83,6 +84,7 @@ function Stop-Script($process) {
 
 function Stop-ById([int]$id, [string]$what) {
   Assert-That ($id -gt 0) "$what does not run"
+  Assert-That ($null -ne (Get-Process -Id $id -ErrorAction SilentlyContinue)) "$what had ended by itself before it was killed"
   Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
   Wait-For 30 "The end of $what" { -not (Get-Process -Id $id -ErrorAction SilentlyContinue) } | Out-Null
 }
@@ -370,6 +372,31 @@ function Initialize-Machine {
   $policy = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit'
   New-Item -Path $policy -Force | Out-Null
   Set-ItemProperty -Path $policy -Name ProcessCreationIncludeCmdLine_Enabled -Value 1 -Type DWord
+}
+
+function Read-EarlierSteps {
+  $earlier = Get-Content -LiteralPath $stepsFile -Raw -Encoding UTF8 | ConvertFrom-Json
+  foreach ($step in $earlier) { $steps.Add($step) | Out-Null }
+}
+
+function Stop-SmartAppControl {
+  $postgres = Join-Path $packages[1] 'program\postgres\bin\postgres.exe'
+  Invoke-Step 'Smart App Control is turned off in this Sandbox' {
+    $before = (Read-SmartAppControl $postgres).Text
+    Disable-SmartAppControl
+    $after = Read-SmartAppControl $postgres
+    Assert-That $after.IsOff "Before: $before. After: $($after.Text)"
+    "Before: $before. After: $($after.Text)"
+  }
+}
+
+function Assert-NoSmartAppControl {
+  Invoke-Step 'Smart App Control is still off after a restart' {
+    $state = Read-SmartAppControl (Join-Path $packages[1] 'program\postgres\bin\postgres.exe')
+    Assert-That $state.IsOff $state.Text
+    $state.Text
+  }
+  if (-not $steps[-1].ok) { throw 'Nothing else can be checked while Smart App Control is on' }
 }
 
 $installer = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
@@ -664,17 +691,18 @@ function Invoke-LastSteps($before, [long]$bootTicks) {
 try {
   if (-not (Test-Path -LiteralPath $stateFile)) {
     Initialize-Machine
+    Stop-SmartAppControl
     Restart-Machine 2
   }
   $state = Get-Content -LiteralPath $stateFile -Raw -Encoding UTF8 | ConvertFrom-Json
+  Read-EarlierSteps
   if ($state.stage -eq 2) {
+    Assert-NoSmartAppControl
     $before = Get-MachineState
     Invoke-FirstSteps
     Wait-ForQuietMinutes
     Restart-Machine 3 $before
   }
-  $earlier = Get-Content -LiteralPath $stepsFile -Raw -Encoding UTF8 | ConvertFrom-Json
-  foreach ($step in $earlier) { $steps.Add($step) | Out-Null }
   Invoke-LastSteps $state.before $state.bootTicks
 } catch {
   $steps.Add([ordered]@{ name = 'The scenario itself'; ok = $false; seconds = 0; detail = "$_" }) | Out-Null

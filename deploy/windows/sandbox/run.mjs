@@ -103,7 +103,7 @@ if (import.meta.main) {
     const { packageList } = await import('../build.mjs')
 
     preparePackages(source, target, packageList)
-    copyFileSync(join(import.meta.dirname, 'scenario.ps1'), join(target, 'scenario.ps1'))
+    for (const name of ['scenario.ps1', 'app-control.ps1']) copyFileSync(join(import.meta.dirname, name), join(target, name))
     rmSync(results, { recursive: true, force: true })
     mkdirSync(results, { recursive: true })
     writeFileSync(configuration, sandboxConfiguration(target, results))

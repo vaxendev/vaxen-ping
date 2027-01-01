@@ -24,6 +24,17 @@ The build stops if a migration has its own `BEGIN`, `COMMIT`, `END`, `ROLLBACK`,
 
 The package contains the `node.exe` that ran the build and the PostgreSQL of the given folder. Nothing is updated on the server by itself, so **security fixes of Node.js and PostgreSQL arrive only with a new package**. Take a new 18.x archive for it. A package with another major version of PostgreSQL cannot use the existing data.
 
+## Before the installation
+
+Find out whether the server has an application control policy (App Control for Business, earlier called WDAC, or AppLocker) that blocks unsigned programs. The programs of PostgreSQL are not signed, so the package cannot run under such a policy, and no script of the package turns one off. In a PowerShell window with administrator rights on the server:
+
+```powershell
+Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard Win32_DeviceGuard | Select-Object *CodeIntegrityPolicyEnforcementStatus
+Get-AppLockerPolicy -Effective -Xml
+```
+
+`UsermodeCodeIntegrityPolicyEnforcementStatus` has to be `0` (off) or `1` (audit only), and the AppLocker policy must have no `RuleCollection` of type `Exe` or `Dll` with `EnforcementMode="Enabled"` that leaves out `C:\VaxenPing`. Otherwise ask the person who runs the machine before you install.
+
 ## Use
 
 Extract the zip on the server, for example to the desktop, and start from there:
@@ -158,13 +169,16 @@ node --test tests/windowsPackage.test.mjs
 
 Run it in a window without administrator rights. It takes about 25 minutes and a few GB below `TEMP`, and uses free ports and a temporary folder instead of `C:\VaxenPing`. It covers installations and updates, also cut off and failing ones, the status and the removal. The Windows service, the tasks, the owners and the `icacls` rights are replaced there, because they need administrator rights. Without the variable the test is skipped.
 
-`node deploy/windows/sandbox/run.mjs` runs the whole package in Windows Sandbox, with the real service and tasks.
+`node deploy/windows/sandbox/run.mjs` runs the whole package in Windows Sandbox, with the real service and tasks and without a network. The Sandbox is thrown away at the end.
+
+Windows Sandbox enforces Smart App Control, which blocks the programs of PostgreSQL because they are not signed. So the run first turns Smart App Control off inside the Sandbox, and only there: `sandbox/app-control.ps1` refuses to run anywhere else and is not part of the package. Defender and the other protections stay on. This says nothing about the server, see [Before the installation](#before-the-installation).
 
 ## What it does not do
 
 - It does not touch Caddy, DNS or the firewall.
 - It does not copy backups to another machine.
-- The service, the tasks and the rights are not proven by a complete run yet. On 2027-01-01 the run in Windows Sandbox stopped at the first installation: Smart App Control was enforced in the Sandbox and blocked the programs of PostgreSQL, which are not signed. The same happened with a network, where it can look files up. A machine with such an application control policy cannot run the package.
+- The real service, tasks and rights are checked only in Windows Sandbox, which is Windows 11 and not Windows Server 2022, and with Smart App Control turned off there.
+- It does not run on a machine with an application control policy that blocks unsigned programs, see [Before the installation](#before-the-installation).
 - It does not move the data to another major version of PostgreSQL.
 - It does not update itself.
 
