@@ -19,9 +19,11 @@
         <USkeleton class="h-64" />
     </div>
 
-    <EmptyState v-else-if="!data.length" text="No endpoints yet.">
-        <AddEndpointModal />
-    </EmptyState>
+    <FirstEndpoint
+        v-else-if="!data.length"
+        class="-mx-4"
+        description="Response times, status and recent activity appear here after the first check."
+    />
 
     <div v-else class="flex shrink-0 grow flex-col gap-4">
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 shrink-0">

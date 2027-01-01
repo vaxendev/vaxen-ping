@@ -14,9 +14,11 @@
         <USkeleton class="h-96" />
     </div>
 
-    <EmptyState v-else-if="!data.length" text="No endpoints yet.">
-        <AddEndpointModal />
-    </EmptyState>
+    <FirstEndpoint
+        v-else-if="!data.length"
+        class="-mx-4"
+        description="Enter a URL and choose how often to check it."
+    />
 
     <div v-else class="flex w-full min-w-0 shrink-0 flex-col gap-6 lg:h-full lg:min-h-0 lg:shrink">
         <div class="grid shrink-0 grid-cols-2 lg:grid-cols-4 gap-4">

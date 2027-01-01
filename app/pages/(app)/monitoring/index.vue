@@ -16,6 +16,7 @@
 
     <div v-else class="flex flex-col flex-1 min-h-0 gap-3">
         <MonitoringStatus
+            v-if="data.length || error"
             :state="getMonitoringState(data, fetchedAt, !!error)"
             :total="totalEndpoints"
             :online="onlineEndpoints"
@@ -23,9 +24,11 @@
             :last-check="lastCheck"
         />
 
-        <EmptyState v-if="!data.length" text="Add an endpoint to start monitoring.">
-            <AddEndpointModal />
-        </EmptyState>
+        <FirstEndpoint
+            v-if="!data.length"
+            class="-mx-3 mt-1"
+            description="Status, response time and uptime appear here after the first check."
+        />
 
         <div v-else class="flex flex-wrap items-center justify-between gap-3 shrink-0">
             <div class="flex flex-wrap items-center gap-2">
