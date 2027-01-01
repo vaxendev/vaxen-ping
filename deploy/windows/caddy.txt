@@ -1,0 +1,9 @@
+PUBLIC_HOST {
+	header Strict-Transport-Security "max-age=31536000"
+	request_body {
+		max_size 64KB
+	}
+	reverse_proxy 127.0.0.1:4100 {
+		header_up X-Real-IP {remote_host}
+	}
+}

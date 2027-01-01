@@ -1,0 +1,48 @@
+﻿VaxenPing
+
+KURMAK
+1. Zip dosyasını sunucu bilgisayarın masaüstüne kopyala, sağ tıkla ve
+   "Tümünü ayıkla" de.
+2. Yeni klasördeki Kur.cmd dosyasına çift tıkla. Windows izin isterse Evet de.
+3. "Tamam" yazısını bekle, o zamana kadar pencereyi kapatma. Sonra sunucu
+   çalışıyor demektir. Uzak masaüstünü kapatsan da çalışmaya devam eder,
+   bilgisayar yeniden başlayınca kendisi açılır.
+
+KURULUMDAN SONRA İLK ADIMLAR
+1. caddy.txt dosyasını bu bilgisayardaki web sunucusunu (Caddy) yöneten kişiye
+   ver. İnternet adresini o kişi elle ekler.
+2. İnternet sayfasını aç ve kendine bir hesap oluştur.
+3. C:\VaxenPing\Yonetici.cmd dosyasına çift tıkla ve kullanıcı adını yaz. Artık
+   yöneticisin.
+4. Başkaları hesap açmasın istiyorsan C:\VaxenPing\Ayarlar.cmd dosyasını aç,
+   NUXT_PUBLIC_REGISTRATION_ENABLED satırında true yerine false yaz, kaydet ve
+   Not Defteri penceresini kapat.
+
+GÜNCELLEMEK
+Yeni zip dosyasını ayıkla ve içindeki Kur.cmd dosyasına çift tıkla. Kayıtlar ve
+ayarlar korunur. Yeni sürüm çalışmazsa eski sürüme kendisi döner. Güncelleme
+sırasında sayfa birkaç dakika açılmaz. Yarıda kaldıysa Kur.cmd dosyasına
+yeniden çift tıkla.
+
+DURUMA BAKMAK
+C:\VaxenPing\Durum.cmd
+
+AYARLARI DEĞİŞTİRMEK
+C:\VaxenPing\Ayarlar.cmd
+E-posta ayarları, sunucunun dış IP adresi ve yeni kayıtların açık olup olmadığı
+buradadır. Not Defteri kapanınca sunucu yeni ayarlarla yeniden başlar.
+
+KALDIRMAK
+C:\VaxenPing\Kaldir.cmd
+Kayıtlar, ayarlar ve yedekler sen istemedikçe silinmez.
+
+BİLMEN GEREKENLER
+- Kurulumdan sonra sunucuya yalnızca bu bilgisayarın içinden ulaşılır. Caddy
+  ayarı eklenene kadar Durum.cmd internet adresi için "cevap gelmedi" der.
+  Kaldir.cmd bu ayarı silmez, onu da Caddy'yi yöneten kişi siler.
+- Her gece bir yedek alınır, son 7 tanesi C:\VaxenPing\veri\yedek içinde durur.
+  Ara sıra birini kendi bilgisayarına da kopyala.
+- C:\VaxenPing\veri içindeki ayarlar.env ve yonetici.env dosyalarında parolalar
+  vardır. Onları kimseye gönderme.
+- Kurulum bilgisayardaki diğer programlara, web sitelerine ve güvenlik
+  duvarına dokunmaz.

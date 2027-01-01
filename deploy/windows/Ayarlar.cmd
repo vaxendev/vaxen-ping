@@ -1,0 +1,2 @@
+@echo off
+cd /d "%SystemRoot%" & set "SCRIPT=%~dp0program\settings.ps1" & if exist "%~dp0program\settings.ps1" (powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0program\settings.ps1" & exit) else (powershell.exe -NoProfile -Command "try { Start-Process powershell.exe -Verb RunAs -ErrorAction Stop -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File ' + [char]34 + $env:SCRIPT + [char]34) } catch { exit 1 }" && exit || (echo Yonetici izni verilmedi, hicbir sey degistirilmedi.& pause & exit 1))
