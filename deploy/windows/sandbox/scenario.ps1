@@ -380,11 +380,11 @@ function Read-EarlierSteps {
 }
 
 function Stop-SmartAppControl {
-  $postgres = Join-Path $packages[1] 'program\postgres\bin\postgres.exe'
+  $folder = Join-Path $packages[1] 'program'
   Invoke-Step 'Smart App Control is turned off in this Sandbox' {
-    $before = (Read-SmartAppControl $postgres).Text
+    $before = (Read-SmartAppControl $folder).Text
     $answer = Disable-SmartAppControl
-    $after = Read-SmartAppControl $postgres
+    $after = Read-SmartAppControl $folder
     $text = "Before: $before. $answer. After: $($after.Text)"
     Assert-That $after.IsOff $text
     $text
@@ -393,7 +393,7 @@ function Stop-SmartAppControl {
 
 function Assert-NoSmartAppControl {
   Invoke-Step 'Smart App Control is still off after a restart' {
-    $state = Read-SmartAppControl (Join-Path $packages[1] 'program\postgres\bin\postgres.exe')
+    $state = Read-SmartAppControl (Join-Path $packages[1] 'program')
     Assert-That $state.IsOff $state.Text
     $state.Text
   }

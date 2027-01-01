@@ -26,7 +26,7 @@ The package contains the `node.exe` that ran the build and the PostgreSQL of the
 
 ## Before the installation
 
-Find out whether the server has an application control policy (App Control for Business, earlier called WDAC, or AppLocker) that blocks unsigned programs. The programs of PostgreSQL are not signed, so the package cannot run under such a policy, and no script of the package turns one off. In a PowerShell window with administrator rights on the server:
+Find out whether the server has an application control policy (App Control for Business, earlier called WDAC, or AppLocker) that blocks unsigned programs. The module `argon2`, which checks the passwords, is not signed, and neither were the programs of PostgreSQL 18.4 from EDB, while those of 18.7 are. So the package cannot fully run under such a policy, and no script of the package turns one off. In a PowerShell window with administrator rights on the server:
 
 ```powershell
 Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard Win32_DeviceGuard | Select-Object *CodeIntegrityPolicyEnforcementStatus
@@ -171,7 +171,7 @@ Run it in a window without administrator rights. It takes about 25 minutes and a
 
 `node deploy/windows/sandbox/run.mjs` runs the whole package in Windows Sandbox, with the real service and tasks and without a network. The Sandbox is thrown away at the end.
 
-Windows Sandbox enforces Smart App Control, which blocks the programs of PostgreSQL because they are not signed. So the run first turns Smart App Control off inside the Sandbox, and only there: `sandbox/app-control.ps1` refuses to run anywhere else and is not part of the package. Defender and the other protections stay on. This says nothing about the server, see [Before the installation](#before-the-installation).
+Windows Sandbox enforces Smart App Control, which blocks unsigned programs: the module `argon2` of the app is not signed, and neither was PostgreSQL 18.4 from EDB, while 18.7 is. So the run first turns Smart App Control off inside the Sandbox, and only there: `sandbox/app-control.ps1` refuses to run anywhere else and is not part of the package. Defender and the other protections stay on. This says nothing about the server, see [Before the installation](#before-the-installation).
 
 ## What it does not do
 
