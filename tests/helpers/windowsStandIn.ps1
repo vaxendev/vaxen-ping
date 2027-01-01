@@ -165,6 +165,7 @@ function Stop-Below([string]$folder) {
 
 function Restart-Machine {
   Stop-Below $root
+  if (-not (Test-Path -LiteralPath $program)) { return }
   if (Get-DatabaseService) { Start-Service }
   $task = Get-ScheduledTask -TaskName $serverTask
   if ($task.Triggers -contains 'startup') { Start-ScheduledTask -TaskName $serverTask }
