@@ -110,6 +110,16 @@ node --env-file=.env .output/server/index.mjs
 
 It listens on port 3000 unless `PORT` or `NITRO_PORT` says otherwise. `GET /api/health` tests the database and returns `200` or `503`.
 
+### Windows Server
+
+For a Windows server that already runs other programs there is a package that brings its own Node.js and PostgreSQL. It installs and updates VaxenPing with a double click, makes nightly backups and can go back after a failed update. Build it on Windows x64:
+
+```powershell
+pnpm package:server https://ping.example.com --postgres <folder> --vcruntime <folder>
+```
+
+The two folders and everything else are described in [deploy/windows/README.md](deploy/windows/README.md).
+
 ### Web and worker
 
 By default one process does everything. To keep scheduled checks and notifications out of the web process, run the same build twice:
@@ -227,6 +237,7 @@ All values are in [docs/limits.md](docs/limits.md).
 | `pnpm test:db` | Runs the database tests against `TEST_DATABASE_URL`. The name of that database must end in `_test`, and its data is deleted |
 | `pnpm typecheck` | Checks the types |
 | `pnpm admin:grant <username>` | Makes an account an admin and reactivates it |
+| `pnpm package:server <origin> --postgres <folder> --vcruntime <folder>` | Builds the [Windows Server package](deploy/windows/README.md) |
 | `pnpm prisma generate` | Regenerates the Prisma client. Needed only after changing the schema, because the client is committed |
 
 `pnpm install` also runs `nuxt prepare` through the `postinstall` script.
@@ -242,6 +253,7 @@ vaxen-ping/
 │   ├── middleware/       Page guards for users, guests and admins
 │   ├── pages/            Routes, including the landing page
 │   └── utils/            Form options, formatting and other helpers
+├── deploy/               Package for Windows Server
 ├── docs/                 API and limits reference
 ├── prisma/               Database schema and migrations
 ├── scripts/              Command to appoint an admin

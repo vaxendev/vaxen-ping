@@ -133,7 +133,9 @@ NUXT_PUBLIC_REGISTRATION_ENABLED=true
 
 `yonetici.env` holds `DATABASE_ADMIN_URL=postgresql://postgres:<parola>@127.0.0.1:5440/postgres`. It is written before `initdb` starts. The first line of both files is a comment, because Node.js loses the first variable if an editor adds a BOM.
 
-Secrets never appear on a command line, in a log or on the screen. A failed statement is written to the PostgreSQL log, so `setup.mjs` turns that off for its session before it sets a password. Node.js prefers a variable that already exists over `--env-file`, so the scripts remove `DATABASE_URL`, `DATABASE_ADMIN_URL`, `NODE_OPTIONS` and all `PG*` variables from the environment of each tool.
+Secrets never appear on a command line, in a log or on the screen. A failed statement is written to the PostgreSQL log, so `setup.mjs` turns that off for its session before it sets a password. Node.js prefers a variable that already exists over `--env-file`, and on a shared server a machine-wide `DATABASE_URL` can belong to another app. So each tool finds the paths of its `--env-file` options in `process.execArgv`, reads the files itself and uses only their values. It also ignores all inherited `PG*` variables, and `pg_dump` and `pg_restore` get an environment of their own with `SystemRoot`, `TEMP`, `TMP` and the password. This also covers the nightly backup, which Task Scheduler starts with the variables of the machine. The scripts additionally remove `DATABASE_URL`, `DATABASE_ADMIN_URL`, `NODE_OPTIONS` and all `PG*` variables from the environment of each tool they start. Without `--env-file`, as in `pnpm admin:grant` with `--env-file-if-exists=.env`, a variable that is already set wins.
+
+Any other program that runs as `NETWORK SERVICE` on the machine can read `ayarlar.env`.
 
 ### Processes
 
@@ -146,7 +148,7 @@ Secrets never appear on a command line, in a log or on the screen. A failed stat
 
 ## Tools
 
-ASCII messages of their own, exit code 0 or 1, and on failure one line without secrets on stderr. They take `DATABASE_URL` and `DATABASE_ADMIN_URL` from the environment and wait up to 60 seconds for a database that is still starting.
+ASCII messages of their own, exit code 0 or 1, and on failure one line without secrets on stderr. They take `DATABASE_URL` and `DATABASE_ADMIN_URL` from the files named with `--env-file`, and wait up to 60 seconds for a database that is still starting.
 
 - **`setup.mjs`** creates the role and the database if they are missing and sets the password of the role to the one in `DATABASE_URL`.
 - **`migrate.mjs <dir> [--pending]`** applies what is missing, in name order, and prints each name. `--pending` changes nothing and prints only the number. It takes the advisory lock 72707369 and uses the table `_prisma_migrations` with the columns of Prisma, so `prisma migrate deploy` can go on from there and the other way round. Each migration and its row are one transaction. It refuses, also with `--pending`, if a row is unfinished and not rolled back, or if the database has a migration that the package does not know.
@@ -159,17 +161,26 @@ ASCII messages of their own, exit code 0 or 1, and on failure one line without s
 
 **Refusals before any change:** started from inside `C:\VaxenPing`, a file of the package missing or with the wrong size, Windows not 64-bit, less than 3 GB free, `C:\VaxenPing` owned by someone other than Administrators or SYSTEM, port 4100 or 5440 held by a program that is not ours, a data folder of another PostgreSQL major version, a data folder without `yonetici.env`, a service `VaxenPingDB` that does not point into `C:\VaxenPing`.
 
-**First install:** folders, program, `initdb`, service, setup, migrate, tasks, health. If it fails, tasks, service and program are removed and `veri` stays. The next `Kur.cmd` uses what is there: an existing `ayarlar.env` is kept, an existing `veri\postgres` is used, and without `veri\postgres` the superuser gets a new password.
+The refusals have no side effects. What can only be asked from the database comes after them, in the order below.
+
+**First install or update.** `program\saglam.txt` decides, not the existence of `program`: the mark says that this program once passed its health check. Without the mark and without `program-eski` it is a first install, also if a cut-off one left a `program` behind.
+
+**First install:** folders, program, `initdb`, service, setup, migrate, tasks, health, mark. It can be cut off at any point and run again from the start. If it fails, tasks, service and program are removed and `veri` stays. The next `Kur.cmd` uses what is there: an existing `ayarlar.env` is kept, an existing `veri\postgres` is used, and without `veri\postgres` the superuser gets a new password. Over kept data it takes a backup before it migrates.
 
 **Update:**
 
-1. Ask the new `migrate.mjs --pending`. If it refuses, for example an older package over a newer database, stop. Nothing has changed.
-2. Stop the app, leave only its start-up trigger, remove the task `VaxenPing Veritabani`.
-3. Back up (`guncelleme`) and write the path to `program\kayit-yedegi.txt`.
-4. Stop the service, move `program` to `program-eski` and `program-yeni` to `program`.
-5. Write `vaxenping.conf`, start the service, run setup.
-6. If migrations are pending, write `program-eski\goc-basladi.txt`, then migrate.
-7. Register the tasks, start the app, wait for health, write `program\saglam.txt`.
+1. Refusals, without side effects.
+2. Start the database service if it does not run.
+3. Repair the last update if it was cut off, with the tools of the installed program, see below.
+4. Ask the new `migrate.mjs --pending`. If it refuses, for example an older package over a newer database, stop. The running server was not touched.
+5. Stop the app. The tasks `VaxenPing Yedek` and `VaxenPing Veritabani` cannot start from here until the end of the update.
+6. Back up (`guncelleme`) and write the path to `program\kayit-yedegi.txt`.
+7. Stop the service, move `program` to `program-eski` and `program-yeni` to `program`.
+8. Write `vaxenping.conf`, start the service, run setup.
+9. If migrations are pending, take the trigger from the server task, write `program-eski\goc-basladi.txt`, then migrate.
+10. Start the app, wait for health, write `program\saglam.txt`, delete `goc-basladi.txt` right after it, register the tasks with their triggers.
+
+Between `goc-basladi.txt` and `saglam.txt` the server task has no trigger. After a restart of the machine in that time the site stays off until `Kur.cmd` runs again. So nobody can add data that a restore of the backup would lose.
 
 **Health:** within 60 seconds `GET http://127.0.0.1:4100/api/health` answers 200 with `status` `ok`, and only our `node.exe` listens on the port, only on 127.0.0.1.
 
@@ -181,7 +192,7 @@ ASCII messages of their own, exit code 0 or 1, and on failure one line without s
 
 So the database goes back only if a migration had been started, and never twice.
 
-**A cut-off update.** As in the model, `program-eski` beside a `program` without `saglam.txt` means unfinished. The next `Kur.cmd` starts the service and asks `migrate.mjs --pending`. Only if the answer is 0 may the app pass the health check and get its mark, because the health answer does not notice a missing migration. In every other case the way back runs first. Then the normal update follows.
+**A cut-off update.** As in the model, `program-eski` beside a `program` without `saglam.txt` means unfinished. The next `Kur.cmd` starts the service and asks `migrate.mjs --pending` of the installed program. If `saglam.txt` is there, the update had succeeded, and a leftover `goc-basladi.txt` is only deleted. Only if the answer is 0 may the app pass the health check and get its mark, because the health answer does not notice a missing migration. In every other case the way back runs first. Then the normal update follows.
 
 **Stopping the service** waits until no process from `program\postgres` is left, because a running file blocks the move of the folder. What is left after 60 seconds is ended; PostgreSQL repairs itself from its log.
 
@@ -190,6 +201,7 @@ So the database goes back only if a migration had been started, and never twice.
 - **`Durum.cmd`:** server, starts by itself, version, database service, answer at the public address (`/api/health`), last backup, mail set up or not, registration open or closed. A warning appears if the public name resolves to an address that is neither on this machine nor in `BLOCKED_TARGET_IPS`, because visitors could then make the server request itself.
 - **`Ayarlar.cmd`:** opens `ayarlar.env` in Notepad with administrator rights, waits, sets the rights of the file again, restarts the app and checks its health. If that fails it shows the last lines of `sunucu.log` and asks to correct the file.
 - **`Yonetici.cmd`:** asks for the user name and runs `grant-admin.mjs`.
+- `Ayarlar.cmd` and `Yonetici.cmd` take the same lock as `Kur.cmd` and refuse while an installation or update is unfinished.
 - **`Kaldir.cmd`:** as the model, and removes the service. Data is deleted only after typing SIL.
 
 Messages are simple Turkish, as in the model. All scripts take `-Quiet`; `admin.ps1` takes `-Username`, `uninstall.ps1` takes `-DeleteData`.

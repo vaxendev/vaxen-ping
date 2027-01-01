@@ -1,0 +1,153 @@
+# Running VaxenPing on a Windows server
+
+For a Windows Server 2022 machine that already runs other programs. The result is one folder that brings its own Node.js and PostgreSQL and is installed with a double click. For any other machine see [Running in production](../../README.md#running-in-production).
+
+After the installation the app answers only on the machine itself. [The HTTPS entry](#the-https-entry) is a separate step by hand.
+
+## Build
+
+On Windows x64 with Node.js `^24.15.0` or `>=26.0.0`, after `pnpm install`:
+
+```powershell
+pnpm package:server https://ping.vaxen.space --postgres C:\path\pgsql --vcruntime C:\path\Microsoft.VC143.CRT
+```
+
+| Part | What it is |
+| --- | --- |
+| `https://ping.vaxen.space` | The public address, as exact text without a slash at the end |
+| `--postgres` | The extracted archive "binaries" of PostgreSQL 18 for Windows x64 from EDB, the folder with `bin`, `lib` and `share`. An installed PostgreSQL 18 works too |
+| `--vcruntime` | A folder with `vcruntime140.dll`, `vcruntime140_1.dll` and `msvcp140.dll` from the Visual C++ redistributable, for example `VC\Redist\MSVC\<version>\x64\Microsoft.VC143.CRT` of the Visual Studio Build Tools |
+
+The result is `release/windows-server` and the same as `release/VaxenPing-<version>.zip`. The build prints the SHA-256 of the zip. The version is the date and the commit, with `-dirty` if there were changes without a commit.
+
+The package contains the `node.exe` that ran the build and the PostgreSQL of the given folder. Nothing is updated on the server by itself, so **security fixes of Node.js and PostgreSQL arrive only with a new package**. Take a new 18.x archive for it. A package with another major version of PostgreSQL cannot use the existing data.
+
+## Use
+
+Extract the zip on the server, for example to the desktop, and start from there:
+
+| File | Does |
+| --- | --- |
+| `Kur.cmd` | Installs to `C:\VaxenPing`, or updates what is there |
+| `Durum.cmd` | Shows whether the server and the database run, the version, the answer at the public address, the last backup, mail and registration |
+| `Ayarlar.cmd` | Opens the settings and restarts the app |
+| `Yonetici.cmd` | Makes a registered user an admin |
+| `Kaldir.cmd` | Removes the program, the service and the tasks, and asks whether the data shall go too |
+
+`Oku.txt` says the same for the owner, in Turkish. All five ask for administrator rights. The scripts behind them take `-Quiet` for a run without questions, `admin.ps1` also `-Username` and `uninstall.ps1` also `-DeleteData`.
+
+After the first installation: add [the HTTPS entry](#the-https-entry), register your own account, make it an admin with `Yonetici.cmd`, then close registration with `Ayarlar.cmd` if nobody else shall register.
+
+## What it sets up
+
+- **Folder:** `C:\VaxenPing` with `program`, `log` and `veri`, which holds the database (`postgres`), the backups (`yedek`), `ayarlar.env` and `yonetici.env`. After an update the earlier program stays in `program-eski`.
+- **Service `VaxenPingDB`:** PostgreSQL on `127.0.0.1:5440`, as the account `NT SERVICE\VaxenPingDB`. Only this account, the administrators and the system can open the data folder.
+- **Task `VaxenPing Sunucu`:** the app on `127.0.0.1:4100`, as `NETWORK SERVICE`, from the start of the machine and without anyone logged in. It starts the app again 5 seconds after a crash.
+- **Task `VaxenPing Yedek`:** a backup each night at 04:15, as `NETWORK SERVICE`.
+- **Task `VaxenPing Veritabani`:** starts the service every 5 minutes if it does not run, as the system. Windows does not do this by itself when the database process ends.
+- **Rights:** `NETWORK SERVICE` can read the program and `ayarlar.env`, and write only to `log` and `veri\yedek`. Other users can only see the list of `C:\VaxenPing` and start the files in it.
+- **Logs:** `log\sunucu.log` (two files of at most 5 MB), `log\yedek.log`, and those of the database in `veri\postgres\log`, one for each day of the week.
+
+> [!IMPORTANT]
+> `NETWORK SERVICE` is an account of Windows that other programs can use too. Any other program that runs as `NETWORK SERVICE` on this machine could read `veri\ayarlar.env`, and with it the password of the VaxenPing database and of the mail server.
+
+It adds no firewall rule, opens no port to the outside, changes no PATH, installs no runtime for the whole machine and touches no other program. If one of the two ports is taken, a file of the package is missing or something else is not as expected, the installation stops before it changes anything.
+
+**Update:** extract the new package and run its `Kur.cmd`. The app stops, the database is copied to `veri\yedek\guncelleme-...`, and the new program starts and changes the database if needed. If it is not healthy within 60 seconds, the earlier program comes back, and the backup too if the database had been changed. An older package over a newer database is refused while the app runs on.
+
+**An update that was cut off:** run `Kur.cmd` again. A program that has passed its health check is marked with `program\saglam.txt`. Without that mark the next run first finishes or takes back the last update. While the database is being changed, the app does not start by itself: after a restart of the machine in that time the site stays off until `Kur.cmd` has run again. So no new data can get lost when the backup comes back. A first installation that was cut off can also simply be run again.
+
+## Settings
+
+`Ayarlar.cmd` opens `C:\VaxenPing\veri\ayarlar.env`. Updates keep this file.
+
+| Key | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Written by the installation, do not change it |
+| `SMTP_URL`, `MAIL_FROM` | Needed for mails, see [Mail](../../README.md#mail) |
+| `BLOCKED_TARGET_IPS` | The public IP address of the server if it is not on a network card of the machine. Otherwise users could make the app request the server itself. `Durum.cmd` warns about it |
+| `NUXT_PUBLIC_REGISTRATION_ENABLED` | `true` lets anyone register. Every other value, also an empty one, closes registration |
+
+Put a value that contains `#` in double quotes. The public address and the ports belong to the package and are in `program\settings.json`, which every update replaces.
+
+## Backups
+
+`C:\VaxenPing\veri\yedek` keeps the last 7 nightly backups (`gece-...dump`) and the last 7 from before an update (`guncelleme-...dump`). The time in the name is UTC. Each one was checked for a readable table of contents after it was written.
+
+> [!WARNING]
+> All copies are on the same machine. If its disk fails, they are gone with the database. Copy a file to another machine regularly.
+
+### Restoring a backup by hand
+
+This replaces all current data. In a PowerShell window with administrator rights, with the real file name:
+
+```powershell
+Remove-Item Env:DATABASE_URL, Env:DATABASE_ADMIN_URL, Env:NODE_OPTIONS, Env:PG* -ErrorAction SilentlyContinue
+
+$tasks = 'VaxenPing Sunucu', 'VaxenPing Yedek', 'VaxenPing Veritabani'
+$program = 'C:\VaxenPing\program'
+$tools = "$program\app\server\tools"
+$user = '--env-file=C:\VaxenPing\veri\ayarlar.env'
+$admin = '--env-file=C:\VaxenPing\veri\yonetici.env'
+$file = 'C:\VaxenPing\veri\yedek\gece-2027-01-01_01-15-00.dump'
+
+$tasks | ForEach-Object { Stop-ScheduledTask $_; Disable-ScheduledTask $_ }
+Start-Service VaxenPingDB
+
+& "$program\node.exe" $user $admin "$tools\restore.mjs" $file "$program\postgres\bin"
+$LASTEXITCODE
+```
+
+Go on only if the last line is `0`. Otherwise the current data is unchanged: skip the next command and turn the tasks on again.
+
+```powershell
+& "$program\node.exe" $user "$tools\migrate.mjs" "$program\migrations"
+```
+
+This brings a backup of an older version up to date. Then:
+
+```powershell
+$tasks | ForEach-Object { Enable-ScheduledTask $_ }
+Start-ScheduledTask 'VaxenPing Sunucu'
+```
+
+Check the result with `Durum.cmd`.
+
+## The HTTPS entry
+
+It is one more site in the Caddy that already serves the other applications on this machine. The person who runs the machine adds it by hand, and no script of this package touches it. `caddy.txt` in the package is the finished block with the host name of the build. It contains nothing global and sets `X-Real-IP`, which the app needs to tell visitors apart.
+
+**DNS:** an A record for the host name with the public IPv4 address of the server. Add an AAAA record only if Caddy can also be reached over IPv6. The name has to lead straight to the server, without a proxy of the DNS provider in between: otherwise all visitors would share the addresses of that proxy. Wait until the name resolves, because Caddy needs it for the certificate.
+
+**Before the change:** find out which Caddyfile the running Caddy uses, and look at its global options. `caddy reload` needs the admin endpoint, by default `localhost:2019`. With `admin off` only a restart loads the change, and that interrupts the other applications, so agree on a time first. If Caddy does not run from a Caddyfile, stop here: a reload would replace its configuration.
+
+**Order,** in a PowerShell window, with the real path:
+
+1. Install VaxenPing with `Kur.cmd`.
+2. Copy the configuration: `Copy-Item C:\path\Caddyfile C:\path\Caddyfile.before-vaxenping`
+3. Add the block of `caddy.txt` at the end and save. If the file is a single site without braces, put braces around that site first. A global options block at the top stays outside.
+4. `caddy validate --config C:\path\Caddyfile`. On an error, put the copy back and do not reload. If the file reads environment variables, set them in this window too.
+5. `caddy reload --config C:\path\Caddyfile`. If Caddy refuses the new configuration, it goes on with the old one.
+6. Open the other applications first and check that they work as before.
+7. Open `https://ping.vaxen.space/api/health`: status 200 and `"status":"ok"`. Then open the site itself. The first certificate can take a moment. `Durum.cmd` shows the public address too.
+
+**The way back:** if step 6 or 7 fails, put the copy back, reload and check the other applications again.
+
+A reload can cut open WebSocket connections of the other applications. This also holds for every later change of that Caddy.
+
+`Kaldir.cmd` leaves the entry alone. After a removal, take the block and the DNS record out by hand, in the same order.
+
+## What it does not do
+
+- It does not touch Caddy, DNS or the firewall.
+- It does not copy backups to another machine.
+- It does not move the data to another major version of PostgreSQL.
+- It does not update itself.
+
+## To check by hand on the real server
+
+No test covers these, so check them after the first installation:
+
+- Restart the machine. `Durum.cmd` has to show a running server and database without anyone having started them.
+- The HTTPS entry, steps 4 to 7 above, with a login over the public address.
+- The other applications on the machine: they answer as before, with the same settings.
