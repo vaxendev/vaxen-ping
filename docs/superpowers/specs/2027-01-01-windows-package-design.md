@@ -69,7 +69,7 @@ If the virtual account proves impossible, the service runs as `NETWORK SERVICE`.
 
 ### Rights
 
-All by SID, set by `icacls`. "Protected" means that the folder inherits nothing.
+All by SID, set by `icacls`. The rights of `VaxenPingDB` are set through .NET, because `icacls` refuses the SID of a service that does not exist yet. All five scripts first check that `C:\VaxenPing` and its program folders are no links and belong to Administrators or SYSTEM. "Protected" means that the folder inherits nothing.
 
 | Path | Access besides SYSTEM and Administrators (Full) |
 | --- | --- |
@@ -227,5 +227,5 @@ The build replaces `PUBLIC_HOST`. The largest list the app accepts is 100 IDs, a
 ## Proof
 
 - `node --test` covers the tools, the supervisor, the build helpers, the text rules, and the update logic with simulated steps that are cut off at every point.
-- A run in Windows Sandbox without network and without clicks covers the real thing: accounts, rights, service, tasks, updates, the way back and removal. Sandbox has no VC++ runtime, so it also proves that the package brings its own.
+- A run in Windows Sandbox without network and without clicks covers the real thing: accounts, rights, service, tasks, updates, the way back and removal. Sandbox has no VC++ runtime, so it also proves that the package brings its own. This run has not passed yet: on 2027-01-01 Smart App Control in the Sandbox blocked the unsigned programs of PostgreSQL.
 - **Not proven by it:** Windows Server 2022 itself, a restart of the machine, and Caddy. These are checked by hand on the server and listed in `deploy/windows/README.md`.

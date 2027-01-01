@@ -20,7 +20,7 @@ pnpm package:server https://ping.vaxen.space --postgres C:\path\pgsql --vcruntim
 
 The result is `release/windows-server` and the same as `release/VaxenPing-<version>.zip`. The build prints the SHA-256 of the zip. The version is the date and the commit, with `-dirty` if there were changes without a commit.
 
-The build stops if a migration has its own `BEGIN`, `COMMIT`, `ROLLBACK` or `START TRANSACTION`, or uses `CONCURRENTLY`, because each migration runs in one transaction. It copies the license of Node.js if a file `LICENSE` lies next to the `node.exe` that runs the build, as in the zip archive of nodejs.org, and says so if it does not.
+The build stops if a migration has its own `BEGIN`, `COMMIT`, `END`, `ROLLBACK`, `ABORT` or `START TRANSACTION`, or uses `CONCURRENTLY`, because each migration runs in one transaction. It copies the license of Node.js if a file `LICENSE` lies next to the `node.exe` that runs the build, as in the zip archive of nodejs.org, and says so if it does not.
 
 The package contains the `node.exe` that ran the build and the PostgreSQL of the given folder. Nothing is updated on the server by itself, so **security fixes of Node.js and PostgreSQL arrive only with a new package**. Take a new 18.x archive for it. A package with another major version of PostgreSQL cannot use the existing data.
 
@@ -31,7 +31,7 @@ Extract the zip on the server, for example to the desktop, and start from there:
 | File | Does |
 | --- | --- |
 | `Kur.cmd` | Installs to `C:\VaxenPing`, or updates what is there |
-| `Durum.cmd` | Shows whether the server and the database run, the version, the answer at the public address, the last backup, mail and registration |
+| `Durum.cmd` | Shows whether the server and the database run, the version, the answer at the public address, the last nightly backup, mail and registration |
 | `Ayarlar.cmd` | Opens the settings and restarts the app |
 | `Yonetici.cmd` | Makes a registered user an admin |
 | `Kaldir.cmd` | Removes the program, the service and the tasks, and asks whether the data shall go too |
@@ -149,6 +149,7 @@ A reload can cut open WebSocket connections of the other applications. This also
 
 - It does not touch Caddy, DNS or the firewall.
 - It does not copy backups to another machine.
+- It is not proven by a complete run yet. On 2027-01-01 the run in Windows Sandbox stopped at the first installation: Smart App Control was enforced in the Sandbox and blocked the programs of PostgreSQL, which are not signed. A machine with such an application control policy cannot run the package.
 - It does not move the data to another major version of PostgreSQL.
 - It does not update itself.
 
