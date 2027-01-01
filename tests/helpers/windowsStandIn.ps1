@@ -143,7 +143,7 @@ function Start-ScheduledTask($TaskName) {
 function Stop-ScheduledTask($TaskName) {
   $process = Get-TaskProcess (Get-ScheduledTask -TaskName $TaskName)
   if (-not $process) { return }
-  $process | Stop-Process -Force
+  $process | Stop-Process -Force -ErrorAction SilentlyContinue
   if ($env:TEST_STOPS_ONLY_MAIN -or $TaskName -ne $serverTask) { return }
   Get-OwnProcess | Stop-Process -Force -ErrorAction SilentlyContinue
 }
@@ -168,7 +168,7 @@ function Stop-Below([string]$folder) {
   $end = (Get-Date).AddSeconds(60)
   while ($processes = @(Get-ProcessBelow $folder) + @(Get-HalfStartedDatabase $folder)) {
     if ((Get-Date) -gt $end) { throw "These processes below $folder did not end in 60 seconds: $(($processes | ForEach-Object { "$($_.Name) $($_.Id)" }) -join ', ')" }
-    $processes | Sort-Object StartTime | Stop-Process -Force -ErrorAction SilentlyContinue
+    Get-OldestFirst $processes | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep -Milliseconds 100
   }
 }

@@ -118,7 +118,7 @@ function Assert-Finished {
 
 function Get-ProcessBelow([string]$folder) {
   Get-Process -ErrorAction SilentlyContinue |
-    Where-Object { $_.Path -and $_.Path.Replace('/', '\').StartsWith("$folder\", [StringComparison]::OrdinalIgnoreCase) }
+    Where-Object { "$($_.Path)".Replace('/', '\').StartsWith("$folder\", [StringComparison]::OrdinalIgnoreCase) }
 }
 
 function Get-OwnProcess {
@@ -127,6 +127,13 @@ function Get-OwnProcess {
 
 function Get-DatabaseProcess {
   Get-ProcessBelow (Join-Path $program 'postgres\bin') | Where-Object { $_.Name -notin 'pg_dump', 'pg_restore' }
+}
+
+function Get-OldestFirst($processes) {
+  $processes | Sort-Object {
+    $start = try { $_.StartTime } catch { $null }
+    if ($start) { $start } else { [datetime]::MaxValue }
+  }
 }
 
 function Stop-NextProgram {
@@ -229,6 +236,11 @@ function Test-Task([string]$name) {
   $null -ne (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue)
 }
 
+function Update-Task([string]$name, [scriptblock]$work) {
+  if (-not (Test-Task $name)) { return }
+  try { & $work } catch { if (Test-Task $name) { throw } }
+}
+
 function Register-Tasks([switch]$OnlyAtStartup, [switch]$ByHand) {
   $account = New-ScheduledTaskPrincipal -UserId 'S-1-5-20' -LogonType ServiceAccount -RunLevel Limited
   $midnight = (Get-Date).Date
@@ -246,7 +258,7 @@ function Register-Tasks([switch]$OnlyAtStartup, [switch]$ByHand) {
 
   if (-not $isComplete) {
     foreach ($name in $backupTask, $databaseTask) {
-      if (Test-Task $name) {
+      Update-Task $name {
         Stop-ScheduledTask -TaskName $name
         Unregister-ScheduledTask -TaskName $name -Confirm:$false
       }
@@ -271,7 +283,7 @@ function Register-Tasks([switch]$OnlyAtStartup, [switch]$ByHand) {
 
 function Stop-Tasks {
   foreach ($name in $serverTask, $backupTask, $databaseTask) {
-    if (Test-Task $name) { Stop-ScheduledTask -TaskName $name }
+    Update-Task $name { Stop-ScheduledTask -TaskName $name }
   }
   $end = (Get-Date).AddSeconds(15)
   while (Get-OwnProcess) {
@@ -283,11 +295,11 @@ function Stop-Tasks {
 
 function Remove-Tasks {
   foreach ($name in $serverTask, $backupTask, $databaseTask) {
-    if (Test-Task $name) { Disable-ScheduledTask -TaskName $name | Out-Null }
+    Update-Task $name { Disable-ScheduledTask -TaskName $name | Out-Null }
   }
   Stop-Tasks
   foreach ($name in $serverTask, $backupTask, $databaseTask) {
-    if (Test-Task $name) { Unregister-ScheduledTask -TaskName $name -Confirm:$false }
+    Update-Task $name { Unregister-ScheduledTask -TaskName $name -Confirm:$false }
   }
 }
 
@@ -312,14 +324,18 @@ function Start-Database {
 }
 
 function Stop-Database {
-  $service = if (Test-DatabaseService) { Get-Service -Name $databaseService }
-  if ($service -and $service.Status -eq 'Running') { $service.Stop() }
+  $service = if (Test-DatabaseService) { Get-Service -Name $databaseService -ErrorAction SilentlyContinue }
+  if ($service -and $service.Status -eq 'Running') {
+    try { $service.Stop() } catch {
+      if ((Get-Service -Name $databaseService -ErrorAction SilentlyContinue).Status -eq 'Running') { throw }
+    }
+  }
   $end = (Get-Date).AddSeconds(60)
   while ($processes = @(Get-DatabaseProcess)) {
     $now = Get-Date
     if ($now -gt $end.AddSeconds(30)) { throw 'Veritabanı durdurulamadı. Bilgisayarı yeniden başlat ve yeniden dene.' }
     if ($now -gt $end) {
-      $processes | Sort-Object StartTime | Where-Object { $_.Name -ne 'pg_ctl' -or $now -gt $end.AddSeconds(15) } |
+      Get-OldestFirst $processes | Where-Object { $_.Name -ne 'pg_ctl' -or $now -gt $end.AddSeconds(15) } |
         Stop-Process -Force -ErrorAction SilentlyContinue
     }
     Start-Sleep -Milliseconds 300

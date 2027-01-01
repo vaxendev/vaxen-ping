@@ -1009,6 +1009,84 @@ describe('the functions of the Windows scripts', { skip: SKIP, concurrency: 6 },
         assert.ok(output.findIndex(line => /^kill pg_ctl (7|8)\d$/.test(line)) > 2, output.join('\n'))
     })
 
+    test('end every process that is left when others end by themselves, the oldest first', async (t) => {
+        const output = await succeed(makeFolder(t), `
+            $script:now = Get-Date
+            function Get-Date { $script:now }
+            function Start-Sleep { $script:now = $script:now.AddSeconds(61) }
+            function Test-DatabaseService { $false }
+            function New-Fake($name, $start) { [pscustomobject]@{ Name = $name } | Add-Member ScriptProperty StartTime $start -PassThru }
+            $ended = New-Fake 'ended' { throw 'Process has exited, so the requested information is not available.' }
+            $unreadable = New-Fake 'unreadable' { throw 'Access is denied' }
+            $later = New-Fake 'later' { [datetime]'2026-01-02' }
+            $earlier = New-Fake 'earlier' { [datetime]'2026-01-01' }
+            $script:left = @($ended, $unreadable, $later, $earlier)
+            function Get-DatabaseProcess { $script:left }
+            function Stop-Process {
+                [CmdletBinding()]
+                param([Parameter(ValueFromPipeline)]$item, [switch]$Force)
+                process {
+                    $script:left = @($script:left | Where-Object { $_.Name -ne $item.Name })
+                    if ($item.Name -eq 'ended') { Write-Error 'Cannot find a process' }
+                    Write-Host $item.Name
+                }
+            }
+            & $real['Stop-Database']`)
+        assert.deepEqual(output.slice(0, 2), ['earlier', 'later'])
+        assert.deepEqual(output.slice(2).sort(), ['ended', 'unreadable'])
+    })
+
+    test('go on when a process, a task or the service is gone after it was seen', async (t) => {
+        const output = await succeed(makeFolder(t), `
+            function Get-Process {
+                $script:reads = 0
+                [pscustomobject]@{ Name = 'node' } | Add-Member ScriptProperty Path { if (++$script:reads -eq 1) { "$program\\node.exe" } } -PassThru
+            }
+            "processes $(@(Get-ProcessBelow $program).Count)"
+
+            function Get-OwnProcess {}
+            $script:tasks = @{}
+            function Test-Task($name) { [bool]$script:tasks[$name] }
+            foreach ($command in 'Stop-ScheduledTask', 'Disable-ScheduledTask', 'Unregister-ScheduledTask') {
+                Set-Item "function:$command" { param($TaskName, $Confirm) if (-not $script:stays) { $script:tasks[$TaskName] = $false }; throw 'the task failed' }
+            }
+            function Show-Tasks([string]$name) {
+                foreach ($script:stays in $false, $true) {
+                    foreach ($task in $serverTask, $backupTask, $databaseTask) { $script:tasks[$task] = $true }
+                    try { & $real[$name]; "$name went on" } catch { "$name $_" }
+                }
+            }
+            Show-Tasks 'Stop-Tasks'
+            Set-Item function:Stop-Tasks $real['Stop-Tasks']
+            Show-Tasks 'Remove-Tasks'
+
+            function Get-DatabaseProcess {}
+            function Test-DatabaseService { $true }
+            foreach ($after in $null, 'Stopped', 'Running') {
+                $script:status = 'Running'
+                function Get-Service {
+                    [CmdletBinding()]
+                    param($Name)
+                    if (-not $script:status) { Write-Error 'Cannot find any service'; return }
+                    $service = [pscustomobject]@{ Status = $script:status }
+                    $service | Add-Member ScriptMethod Stop { $script:status = $after; throw 'the service failed' }
+                    $service | Add-Member ScriptMethod WaitForStatus {}
+                    $service
+                }
+                try { & $real['Stop-Database']; "service '$after' went on" } catch { "service '$after' failed" }
+            }
+            $script:status = $null
+            & $real['Stop-Database']
+            'no service went on'`)
+        assert.deepEqual(output, [
+            'processes 1',
+            'Stop-Tasks went on', 'Stop-Tasks the task failed',
+            'Remove-Tasks went on', 'Remove-Tasks the task failed',
+            "service '' went on", "service 'Stopped' went on", "service 'Running' failed",
+            'no service went on'
+        ])
+    })
+
     test('delete the data only for the exact word', async (t) => {
         const output = await succeed(makeFolder(t), "foreach ($word in 'SIL', 'SİL', 'sil', '', 'EVET', 'Sil', 'SILME', ' SIL') { Test-DeleteWord $word }")
         assert.deepEqual(output, ['True', 'True', 'True', 'False', 'False', 'False', 'False', 'False'])

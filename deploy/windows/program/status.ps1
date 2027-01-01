@@ -117,7 +117,7 @@ try {
     $settings = Read-Settings $program
     $task = Get-ScheduledTask -TaskName $serverTask -ErrorAction SilentlyContinue
     $isRunning = $null -ne (Read-LocalHealth $settings.port) -and (Test-OnlyLocal $settings.port)
-    $isDatabaseRunning = (Test-DatabaseService) -and (Get-Service -Name $databaseService).Status -eq 'Running'
+    $isDatabaseRunning = (Test-DatabaseService) -and (Get-Service -Name $databaseService -ErrorAction SilentlyContinue).Status -eq 'Running'
     $isGood = $isRunning -and $isDatabaseRunning
 
     Write-Result 'Sunucu' $(if ($isRunning) { 'çalışıyor' } else { 'çalışmıyor' }) $isRunning
