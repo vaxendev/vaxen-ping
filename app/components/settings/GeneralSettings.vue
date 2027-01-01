@@ -56,7 +56,7 @@
                 <USwitch
                     v-model="form.autoMonitoring"
                     size="lg"
-                    :ui="{ base: 'cursor-pointer', thumb: 'bg-white' }"
+                    :ui="{ base: 'cursor-pointer' }"
                 />
             </UFormField>
         </div>
