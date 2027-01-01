@@ -1,0 +1,4 @@
+deploy/windows/** text=auto eol=lf
+deploy/windows/*.cmd text eol=crlf
+deploy/windows/Oku.txt text eol=crlf
+prisma/migrations/** text eol=lf
