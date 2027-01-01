@@ -141,6 +141,10 @@ function Assert-UserIsThere {
   Assert-That ((Invoke-Sql "SELECT count(*) FROM `"User`" WHERE username = '$userName'") -eq '1') 'The user is gone'
 }
 
+function Test-UserIsDeleted {
+  try { (Invoke-Sql "SELECT count(*) FROM `"User`" WHERE username = '$userName'") -eq '0' } catch { $false }
+}
+
 function Get-Sids([string]$path) {
   $rules = (Get-Acl -LiteralPath $path).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])
   (@($rules | ForEach-Object { $_.IdentityReference.Value }) | Sort-Object -Unique) -join ' '
@@ -152,7 +156,8 @@ function Test-ReadAs([string]$account, [string]$file) {
   $command = "try { [IO.File]::OpenRead('$file').Close(); `$text = 'read' } catch { `$text = `$_.Exception.InnerException.GetType().Name }; [IO.File]::WriteAllText('$answer', `$text)"
   $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
   $action = New-ScheduledTaskAction -Execute powershell.exe -Argument "-NoProfile -NonInteractive -EncodedCommand $encoded"
-  Register-ScheduledTask -TaskName $name -Action $action -Principal (New-ScheduledTaskPrincipal -UserId $account -LogonType ServiceAccount) | Out-Null
+  Register-ScheduledTask -TaskName $name -Action $action -Principal (New-ScheduledTaskPrincipal -UserId $account -LogonType ServiceAccount) `
+    -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries) | Out-Null
   try {
     Start-ScheduledTask -TaskName $name
     Wait-For 60 'The answer of the task' { (Test-Path -LiteralPath $answer) -and (Get-Item -LiteralPath $answer).Length -gt 0 } | Out-Null
@@ -265,6 +270,7 @@ function Measure-Idle {
   Start-Sleep -Seconds 120
   $second = @(Read-Load)
   foreach ($index in 0, 1) {
+    Assert-That ($first[$index].Count -gt 0 -and $second[$index].Count -gt 0) "No process of $($first[$index].Name) runs"
     $cpu = ($second[$index].Cpu - $first[$index].Cpu) / 120 * 100
     '{0}: {1} processes, {2:N0} MB working set, {3:N0} MB private, {4:N2} % of one core' -f $second[$index].Name, $second[$index].Count, $second[$index].Working, $second[$index].Private, $cpu
   }
@@ -284,8 +290,21 @@ function Set-Setting([string]$name, [string]$value) {
 }
 
 function Get-MachineState {
-  $rules = Get-NetFirewallRule | ForEach-Object { "$($_.Name)|$($_.Enabled)|$($_.Direction)|$($_.Action)" } | Sort-Object
+  $rules = Get-NetFirewallRule | Where-Object { -not $_.Owner } | ForEach-Object { "$($_.Name)|$($_.Enabled)|$($_.Direction)|$($_.Action)" } | Sort-Object
   [pscustomobject]@{ Rules = @($rules); Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') }
+}
+
+function Save-Logs {
+  foreach ($part in @{ From = (Join-Path $root 'log'); To = 'log' }, @{ From = (Join-Path $data 'postgres\log'); To = 'postgres-log' }) {
+    try {
+      $files = @(Get-ChildItem -LiteralPath $part.From -File)
+      $target = Join-Path $results $part.To
+      New-Item -ItemType Directory -Force $target | Out-Null
+    } catch { continue }
+    foreach ($file in $files) {
+      try { [IO.File]::WriteAllText((Join-Path $target $file.Name), (Read-Shared $file.FullName), $utf8) } catch { continue }
+    }
+  }
 }
 
 function Assert-Removed {
@@ -434,8 +453,29 @@ function Invoke-FirstSteps {
     Stop-Process -Id $app -Force
     Wait-For 30 'A new app' { $now = Get-AppId; $now -and $now -ne $app -and (Test-Health) }
     $supervisor = (Get-Node 'supervise.mjs').ProcessId
+    $app = Get-AppId
     Stop-Process -Id $supervisor -Force
-    Wait-For 360 'A new supervisor' { $now = Get-Node 'supervise.mjs'; $now -and $now.ProcessId -ne $supervisor -and (Test-Health) }
+    Wait-For 360 'A new supervisor' {
+      $now = Get-Node 'supervise.mjs'
+      $newApp = Get-AppId
+      $now -and $now.ProcessId -ne $supervisor -and $newApp -and $newApp -ne $app -and (Test-Health)
+    }
+  }
+
+  Invoke-Step '6b The task is registered again while it runs' {
+    $name = 'VaxenPing Sunucu'
+    $app = Get-AppId
+    $supervisor = (Get-Node 'supervise.mjs').ProcessId
+    Assert-That ((Get-ScheduledTask -TaskName $name).State -eq 'Running') 'The task of the server does not run'
+    Register-ScheduledTask -TaskName $name -Xml (Export-ScheduledTask -TaskName $name) -Force | Out-Null
+    Start-Sleep -Seconds 10
+    Assert-That ((Get-ScheduledTask -TaskName $name).State -eq 'Running') 'The task of the server was ended'
+    Assert-That ((Get-AppId) -eq $app -and (Get-Node 'supervise.mjs').ProcessId -eq $supervisor) 'The server was restarted'
+    Assert-That (Test-Health) 'Not healthy'
+    Stop-ScheduledTask -TaskName $name
+    Wait-For 30 'The end of the supervisor' { -not (Get-Node 'supervise.mjs') }
+    Start-ScheduledTask -TaskName $name
+    Wait-For 60 'The server' { Test-Health }
   }
 
   Invoke-Step '7 The database ends' {
@@ -484,14 +524,18 @@ function Invoke-LastSteps($before) {
 
   Invoke-Step '10 An older package' {
     $app = Get-AppId
-    Install-Package 1 1 | Out-Null
+    $text = Install-Package 1 1
+    Assert-That $text.Contains('daha eski bir paket') "The package was refused for another reason: $text"
     Assert-That ((Get-AppId) -eq $app) 'The app was restarted'
     Assert-That ((Get-InstalledVersion) -eq (Get-PackageVersion 2)) 'The version has changed'
     Assert-That (Test-Health) 'Not healthy'
   }
 
   Invoke-Step '11 A bad update' {
-    Measure-Downtime { Install-Package 3 1 }
+    Measure-Downtime { $script:badUpdate = Install-Package 3 1 }
+    foreach ($sentence in 'Yeni sunucu sağlıklı çalışmadı', 'Eski sürüm yeniden çalışıyor') {
+      Assert-That $script:badUpdate.Contains($sentence) "The update did not say '$sentence': $script:badUpdate"
+    }
     Assert-That ((Get-InstalledVersion) -eq (Get-PackageVersion 2)) 'The old version is not back'
     Assert-That (Test-Health) 'Not healthy'
     Assert-UserIsThere
@@ -504,7 +548,11 @@ function Invoke-LastSteps($before) {
       if ($run.Process.HasExited) { throw 'The update ended before it could be cut off' }
       Start-Sleep -Milliseconds 20
     }
+    Wait-For 50 'The deletion by the migration' { Test-UserIsDeleted }
     $run.Process.Kill()
+    $run.Process.WaitForExit()
+    Assert-That (Test-Path -LiteralPath $mark) 'The update had already gone back'
+    Assert-That (Test-UserIsDeleted) 'The user was there before the restore'
     $triggers = @((Get-ScheduledTask -TaskName 'VaxenPing Sunucu').Triggers | Where-Object { $_ })
     Assert-That ($triggers.Count -eq 0) 'The server could start by itself'
     Install-Package 2 0 | Out-Null
@@ -518,7 +566,8 @@ function Invoke-LastSteps($before) {
     Assert-That ((Invoke-Script $script).ExitCode -eq 0) 'The empty registration value was not accepted'
     Assert-That ((Invoke-Script (Join-Path $program 'status.ps1')).Text.Contains('kapalı')) 'The registration is not closed'
     Set-Setting 'BLOCKED_TARGET_IPS' 'x'
-    Assert-That ((Invoke-Script $script).ExitCode -eq 1) 'The wrong address was accepted'
+    $wrong = Invoke-Script $script
+    Assert-That ($wrong.ExitCode -eq 1 -and $wrong.Text.Contains('Sunucu bu ayarlarla açılmadı')) "The wrong address got the answer $($wrong.Text)"
     Set-Setting 'BLOCKED_TARGET_IPS' '203.0.113.10'
     Assert-That ((Invoke-Script $script).ExitCode -eq 0) 'The corrected address was not accepted'
   }
@@ -535,11 +584,7 @@ function Invoke-LastSteps($before) {
 
   Invoke-Step '14b Still no secrets' { Assert-NoSecret }
 
-  Copy-Item -LiteralPath (Join-Path $root 'log') -Destination (Join-Path $results 'log') -Recurse
-  New-Item -ItemType Directory (Join-Path $results 'postgres-log') | Out-Null
-  foreach ($file in Get-ChildItem -LiteralPath (Join-Path $data 'postgres\log') -File) {
-    [IO.File]::WriteAllText((Join-Path $results "postgres-log\$($file.Name)"), (Read-Shared $file.FullName), $utf8)
-  }
+  Save-Logs
 
   Invoke-Step '15 Removal with the data' {
     Assert-That ((Invoke-Script (Join-Path $program 'uninstall.ps1') '-DeleteData').ExitCode -eq 0) 'The removal failed'
@@ -572,6 +617,7 @@ try {
 } catch {
   $steps.Add([ordered]@{ name = 'The scenario itself'; ok = $false; seconds = 0; detail = "$_" }) | Out-Null
 } finally {
+  Save-Logs
   Save-Result $true
   Stop-Computer -Force
 }
