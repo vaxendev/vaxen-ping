@@ -53,6 +53,8 @@ After the first installation: add [the HTTPS entry](#the-https-entry), register 
 > [!IMPORTANT]
 > `NETWORK SERVICE` is an account of Windows that other programs can use too. Any other program that runs as `NETWORK SERVICE` on this machine could read `veri\ayarlar.env`, and with it the password of the VaxenPing database and of the mail server.
 
+A `NODE_OPTIONS` variable set for the whole machine reaches the server and backup tasks, because Node.js reads it at its own start. All other variables that could lead to another database are ignored.
+
 It adds no firewall rule, opens no port to the outside, changes no PATH, installs no runtime for the whole machine and touches no other program. If one of the two ports is taken, a file of the package is missing or something else is not as expected, the installation stops before it changes anything.
 
 **Update:** extract the new package and run its `Kur.cmd`. The app stops, the database is copied to `veri\yedek\guncelleme-...`, and the new program starts and changes the database if needed. If it is not healthy within 60 seconds, the earlier program comes back, and the backup too if the database had been changed. An older package over a newer database is refused while the app runs on.
@@ -145,11 +147,24 @@ A reload can cut open WebSocket connections of the other applications. This also
 
 `Kaldir.cmd` leaves the entry alone. After a removal, take the block and the DNS record out by hand, in the same order.
 
+## Testing the package
+
+`pnpm test` covers the scripts with stand-ins. To also test a built package with its real Node.js, PostgreSQL, app and scripts, name its folder in `TEST_WINDOWS_PACKAGE`:
+
+```powershell
+$env:TEST_WINDOWS_PACKAGE = 'release\windows-server'
+node --test tests/windowsPackage.test.mjs
+```
+
+Run it in a window without administrator rights. It takes about 25 minutes and a few GB below `TEMP`, and uses free ports and a temporary folder instead of `C:\VaxenPing`. It covers installations and updates, also cut off and failing ones, the status and the removal. The Windows service, the tasks, the owners and the `icacls` rights are replaced there, because they need administrator rights. Without the variable the test is skipped.
+
+`node deploy/windows/sandbox/run.mjs` runs the whole package in Windows Sandbox, with the real service and tasks.
+
 ## What it does not do
 
 - It does not touch Caddy, DNS or the firewall.
 - It does not copy backups to another machine.
-- It is not proven by a complete run yet. On 2027-01-01 the run in Windows Sandbox stopped at the first installation: Smart App Control was enforced in the Sandbox and blocked the programs of PostgreSQL, which are not signed. The same happened with a network, where it can look files up. A machine with such an application control policy cannot run the package.
+- The service, the tasks and the rights are not proven by a complete run yet. On 2027-01-01 the run in Windows Sandbox stopped at the first installation: Smart App Control was enforced in the Sandbox and blocked the programs of PostgreSQL, which are not signed. The same happened with a network, where it can look files up. A machine with such an application control policy cannot run the package.
 - It does not move the data to another major version of PostgreSQL.
 - It does not update itself.
 

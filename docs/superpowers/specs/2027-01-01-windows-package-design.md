@@ -227,5 +227,6 @@ The build replaces `PUBLIC_HOST`. The largest list the app accepts is 100 IDs, a
 ## Proof
 
 - `node --test` covers the tools, the supervisor, the build helpers, the text rules, and the update logic with simulated steps that are cut off at every point.
+- `tests/windowsPackage.test.mjs` runs a built package with its real programs, database and app in a temporary folder, without administrator rights. Only the service, the tasks, the owners and the `icacls` rights are replaced. It needs `TEST_WINDOWS_PACKAGE`.
 - A run in Windows Sandbox without network and without clicks covers the real thing: accounts, rights, service, tasks, updates, the way back and removal. Sandbox has no VC++ runtime, so it also proves that the package brings its own. This run has not passed yet: on 2027-01-01 Smart App Control in the Sandbox blocked the unsigned programs of PostgreSQL, in a trial with a network too.
 - **Not proven by it:** Windows Server 2022 itself, a restart of the machine, and Caddy. These are checked by hand on the server and listed in `deploy/windows/README.md`.
