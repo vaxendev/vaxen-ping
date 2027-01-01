@@ -30,11 +30,21 @@ function Assert-That([bool]$isTrue, [string]$text) {
   if (-not $isTrue) { throw $text }
 }
 
+function Get-BootTime {
+  (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
+}
+
+function Wait-ForQuietMinutes {
+  $seconds = (Get-Date).TimeOfDay.TotalSeconds % 300
+  if ($seconds -lt 5 -or $seconds -gt 30) { Start-Sleep -Seconds ((305 - [int]$seconds) % 300) }
+}
+
 function Restart-Machine([int]$stage, $before) {
   ConvertTo-Json @($steps) -Depth 5 | Set-Content -LiteralPath $stepsFile -Encoding UTF8
-  ConvertTo-Json @{ stage = $stage; before = $before } -Depth 5 | Set-Content -LiteralPath $stateFile -Encoding UTF8
+  ConvertTo-Json @{ stage = $stage; before = $before; bootTicks = (Get-BootTime).Ticks } -Depth 5 | Set-Content -LiteralPath $stateFile -Encoding UTF8
   Restart-Computer -Force
   Start-Sleep -Seconds 300
+  throw 'The machine did not restart in 300 seconds'
 }
 
 function Save-Result([bool]$isFinished) {
@@ -113,6 +123,16 @@ function Get-AppId {
   [int](Get-Node 'index.mjs').ProcessId
 }
 
+function Assert-StartedByBoot([string]$what, [datetime]$boot, [datetime]$start) {
+  $minutes = 5 * [Math]::Floor($boot.TimeOfDay.TotalMinutes / 5) + 5
+  $boundary = $boot.Date.AddMinutes($minutes)
+  $times = "Windows started at $($boot.ToString('HH:mm:ss')), $what at $($start.ToString('HH:mm:ss')), the first 5-minute trigger was due at $($boundary.ToString('HH:mm:ss'))"
+  Assert-That ($start -ge $boot) "$what is older than the start of Windows. $times"
+  if ($start -lt $boundary) { return "$what was started by the boot. $times" }
+  if (($boundary - $boot).TotalSeconds -ge 120) { throw "$what was not started by the boot. $times" }
+  throw "NOT DECIDED, this is no proof of a failure: the boot or the 5-minute trigger can have started $what. $times"
+}
+
 function Read-Shared([string]$file) {
   $stream = New-Object IO.FileStream $file, 'Open', 'Read', 'ReadWrite, Delete'
   try { (New-Object IO.StreamReader $stream).ReadToEnd() } finally { $stream.Dispose() }
@@ -127,13 +147,15 @@ function Invoke-Sql([string]$sql, [switch]$Admin) {
   $file = Join-Path $probeFolder 'query.sql'
   [IO.File]::WriteAllText($file, $sql, $utf8)
   $env:PGPASSWORD = Get-Password $(if ($Admin) { $adminFile } else { $settingsFile })
+  $env:PGCONNECT_TIMEOUT = '10'
+  $env:PGOPTIONS = '-c statement_timeout=30s'
   $user = if ($Admin) { 'postgres' } else { 'vaxenping' }
   try {
     $answer = & (Join-Path $program 'postgres\bin\psql.exe') -X -q -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5440 -U $user -d vaxenping -f $file
     if ($LASTEXITCODE -ne 0) { throw "psql ended with $LASTEXITCODE" }
     "$answer".Trim()
   } finally {
-    Remove-Item Env:PGPASSWORD
+    Remove-Item Env:PGPASSWORD, Env:PGCONNECT_TIMEOUT, Env:PGOPTIONS
   }
 }
 
@@ -474,6 +496,7 @@ function Invoke-FirstSteps {
     Assert-That (Test-Health) 'Not healthy'
     Stop-ScheduledTask -TaskName $name
     Wait-For 30 'The end of the supervisor' { -not (Get-Node 'supervise.mjs') }
+    try { Wait-For 30 'The end of the app' { (Get-AppId) -eq 0 } } catch { throw "Failure of the product, the app stays after its supervisor has ended: $_" }
     Start-ScheduledTask -TaskName $name
     Wait-For 60 'The server' { Test-Health }
   }
@@ -491,23 +514,43 @@ function Invoke-FirstSteps {
   }
 
   Invoke-Step '8 Nightly backup' {
+    $file = Join-Path $root 'log\yedek.log'
+    $length = if (Test-Path -LiteralPath $file) { (Read-Shared $file).Length } else { 0 }
+    $old = @(Get-ChildItem -LiteralPath $backups -Filter 'gece-*.dump' | ForEach-Object { $_.Name })
     Start-ScheduledTask -TaskName 'VaxenPing Yedek'
-    Wait-For 120 'The backup' { @(Get-ChildItem -LiteralPath $backups -Filter 'gece-*.dump').Count -gt 0 }
-    Wait-For 30 'The line in yedek.log' {
-      $file = Join-Path $root 'log\yedek.log'
-      (Test-Path -LiteralPath $file) -and (Read-Shared $file).Trim()
+    Wait-For 120 'The backup' { @(Get-ChildItem -LiteralPath $backups -Filter 'gece-*.dump' | Where-Object { $old -notcontains $_.Name }).Count -gt 0 }
+    Wait-For 30 'The line "Backup written and checked" in yedek.log' {
+      (Test-Path -LiteralPath $file) -and (Read-Shared $file).Substring($length).Contains('Backup written and checked: ')
     }
+  }
+
+  Invoke-Step '8a Set up to start with Windows' {
+    $task = Get-ScheduledTask -TaskName 'VaxenPing Sunucu'
+    $boots = @($task.Triggers | Where-Object { $_.CimClass.CimClassName -eq 'MSFT_TaskBootTrigger' -and $_.Enabled })
+    Assert-That ($task.Settings.Enabled -and $boots.Count -eq 1) 'The task of the server has no trigger for the start of Windows'
+    $mode = (Get-CimInstance Win32_Service -Filter "Name='VaxenPingDB'").StartMode
+    Assert-That ($mode -eq 'Auto') "The start mode of the service is $mode"
   }
 }
 
-function Invoke-LastSteps($before) {
+function Invoke-LastSteps($before, [long]$bootTicks) {
   Invoke-Step '8b Restart of the machine' {
+    $boot = Get-BootTime
+    Assert-That (($boot - [datetime]$bootTicks).TotalSeconds -gt 60) "Windows did not restart, it runs since $boot"
     Assert-That ($env:DATABASE_URL -like '*outer*') 'The variable of the machine is missing'
-    $boot = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
     Wait-For 120 'Healthy' { Test-Health } | Out-Null
     Assert-OnlyLocal
     Assert-UserIsThere
     "Healthy at the latest $([int]((Get-Date) - $boot).TotalSeconds) s after the start of Windows, system locale $((Get-WinSystemLocale).Name)"
+  }
+
+  Invoke-Step '8b The server starts with Windows' {
+    Assert-StartedByBoot 'the supervisor' (Get-BootTime) (Get-Node 'supervise.mjs').CreationDate
+  }
+
+  Invoke-Step '8b The database starts with Windows' {
+    $service = Get-CimInstance Win32_Service -Filter "Name='VaxenPingDB'"
+    Assert-StartedByBoot 'the database' (Get-BootTime) (Get-CimInstance Win32_Process -Filter "ProcessId=$($service.ProcessId)").CreationDate
   }
 
   Invoke-Step '8c Idle' { Measure-Idle }
@@ -526,6 +569,7 @@ function Invoke-LastSteps($before) {
     $app = Get-AppId
     $text = Install-Package 1 1
     Assert-That $text.Contains('daha eski bir paket') "The package was refused for another reason: $text"
+    Assert-That ($text -match 'The database has the migration \S+, which this version does not know') "The reason is missing: $text"
     Assert-That ((Get-AppId) -eq $app) 'The app was restarted'
     Assert-That ((Get-InstalledVersion) -eq (Get-PackageVersion 2)) 'The version has changed'
     Assert-That (Test-Health) 'Not healthy'
@@ -544,13 +588,16 @@ function Invoke-LastSteps($before) {
   Invoke-Step '12 A cut-off update' {
     $mark = Join-Path $root 'program-eski\goc-basladi.txt'
     $run = Start-Script (Join-Path $packages[3] 'program\install.ps1')
-    while (-not (Test-Path -LiteralPath $mark)) {
-      if ($run.Process.HasExited) { throw 'The update ended before it could be cut off' }
-      Start-Sleep -Milliseconds 20
+    try {
+      Wait-For 300 'The start of the migration' {
+        if ($run.Process.HasExited) { throw 'The update ended before it could be cut off' }
+        Test-Path -LiteralPath $mark
+      }
+      Wait-For 50 'The deletion by the migration' { Test-UserIsDeleted }
+    } finally {
+      if (-not $run.Process.HasExited) { $run.Process.Kill() }
+      $run.Process.WaitForExit(30000) | Out-Null
     }
-    Wait-For 50 'The deletion by the migration' { Test-UserIsDeleted }
-    $run.Process.Kill()
-    $run.Process.WaitForExit()
     Assert-That (Test-Path -LiteralPath $mark) 'The update had already gone back'
     Assert-That (Test-UserIsDeleted) 'The user was there before the restore'
     $triggers = @((Get-ScheduledTask -TaskName 'VaxenPing Sunucu').Triggers | Where-Object { $_ })
@@ -609,11 +656,12 @@ try {
   if ($state.stage -eq 2) {
     $before = Get-MachineState
     Invoke-FirstSteps
+    Wait-ForQuietMinutes
     Restart-Machine 3 $before
   }
   $earlier = Get-Content -LiteralPath $stepsFile -Raw -Encoding UTF8 | ConvertFrom-Json
   foreach ($step in $earlier) { $steps.Add($step) | Out-Null }
-  Invoke-LastSteps $state.before
+  Invoke-LastSteps $state.before $state.bootTicks
 } catch {
   $steps.Add([ordered]@{ name = 'The scenario itself'; ok = $false; seconds = 0; detail = "$_" }) | Out-Null
 } finally {
