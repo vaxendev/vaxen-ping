@@ -460,7 +460,7 @@ describe('the functions of the Windows scripts', { skip: SKIP, concurrency: 6 },
             put(join(place.root, 'veri/postgres-yeni/old'), 'left over')
             put(join(place.root, 'veri/parola.tmp'), 'left over')
             const { status, output } = await powershell(place, `
-                function Get-ServiceSid { 'S-1-5-80-1' }
+                function Grant-ServiceAccess { "grant $args" }
                 function Set-SettingsAccess {}
                 function Invoke-Icacls { "icacls $args" }
                 function Invoke-Program($file, $arguments) {
@@ -479,6 +479,7 @@ describe('the functions of the Windows scripts', { skip: SKIP, concurrency: 6 },
 
             assert.equal(status, fails ? 3 : 0, output)
             assert.ok(readPassword < initdb)
+            assert.ok(calls.slice(0, initdb).includes('grant ROOT\\veri\\postgres-yeni Modify'))
             assert.match(calls[initdb], /^initdb initdb\.exe 64 True /)
             assert.match(calls[initdb], /-U postgres --pwfile=ROOT\\veri\\parola\.tmp --auth-local=scram-sha-256 --auth-host=scram-sha-256 --encoding=UTF8 --locale=C --locale-provider=builtin --builtin-locale=C\.UTF-8/)
             assert.ok(after.includes(`icacls ROOT\\program\\postgres /remove:g *${user}`))
@@ -589,7 +590,7 @@ describe('the functions of the Windows scripts', { skip: SKIP, concurrency: 6 },
         const place = makeFolder(t)
         mkdirSync(join(place.root, 'program-yeni/postgres'), { recursive: true })
         const script = `
-            function Get-ServiceSid { 'S-1-5-80-1' }
+            function Grant-ServiceAccess { "grant $args" }
             function Invoke-Icacls { "$args" }
             try { & $real['Protect-Program'] $next } catch { "$_" }`
         const output = await succeed(place, script)
@@ -597,13 +598,28 @@ describe('the functions of the Windows scripts', { skip: SKIP, concurrency: 6 },
         assert.deepEqual(output, [
             `${next} /setowner *S-1-5-32-544 /T`,
             `${next} /reset /T`,
-            `${join(next, 'postgres')} /grant:r *S-1-5-80-1:(OI)(CI)RX`
+            `grant ${join(next, 'postgres')} ReadAndExecute`
         ])
 
         symlinkSync(join(place.root, 'veri'), join(next, 'link'), 'junction')
         const refused = await succeed(place, script)
         assert.equal(refused.length, 1)
         assert.match(refused[0], /başka bir yere yönlendiriyor/)
+    })
+
+    test('give the database its rights before its service exists', async (t) => {
+        const place = makeFolder(t)
+        const sid = 'S-1-5-80-1111111111-222222222-3333333333-4044444444-555555555'
+        put(join(place.root, 'program/postgres/bin/x.exe'), '')
+        const output = await succeed(place, `
+            function Get-ServiceSid { '${sid}' }
+            Grant-ServiceAccess (Join-Path $program 'postgres') 'ReadAndExecute'
+            Grant-ServiceAccess (Join-Path $program 'postgres') 'ReadAndExecute'
+            foreach ($name in 'postgres', 'postgres\\bin\\x.exe') {
+                $rules = @((Get-Acl -LiteralPath (Join-Path $program $name)).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.IdentityReference.Value -eq '${sid}' })
+                "$($rules.Count) $($rules[0].FileSystemRights) $($rules[0].IsInherited)"
+            }`)
+        assert.deepEqual(output, ['1 ReadAndExecute, Synchronize False', '1 ReadAndExecute, Synchronize True'])
     })
 
     test('give each folder exactly its rights', async (t) => {

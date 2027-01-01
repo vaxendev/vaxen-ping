@@ -77,6 +77,13 @@ function Get-ServiceSid {
   $Matches[0]
 }
 
+function Grant-ServiceAccess([string]$folder, [Security.AccessControl.FileSystemRights]$rights) {
+  $sid = New-Object Security.Principal.SecurityIdentifier (Get-ServiceSid)
+  $access = [IO.Directory]::GetAccessControl($folder, 'Access')
+  $access.SetAccessRule((New-Object Security.AccessControl.FileSystemAccessRule $sid, $rights, 'ContainerInherit, ObjectInherit', 'None', 'Allow'))
+  [IO.Directory]::SetAccessControl($folder, $access)
+}
+
 function Initialize-Folders {
   foreach ($folder in $root, $data, $backups, $logs) { New-RealFolder $folder }
   foreach ($folder in $backups, $logs) { Assert-NoLinkBelow $folder }
@@ -90,7 +97,7 @@ function Protect-Program([string]$folder) {
   Assert-NoLinkBelow $folder
   Invoke-Icacls $folder /setowner '*S-1-5-32-544' /T
   Invoke-Icacls $folder /reset /T
-  Invoke-Icacls (Join-Path $folder 'postgres') /grant:r "*$(Get-ServiceSid):(OI)(CI)RX"
+  Grant-ServiceAccess (Join-Path $folder 'postgres') 'ReadAndExecute'
 }
 
 function New-Secret {
@@ -140,7 +147,8 @@ function Initialize-Database($settings) {
   Set-SettingsAccess
   New-RealFolder $folder
   try {
-    Invoke-Icacls $folder /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' "*$(Get-ServiceSid):(OI)(CI)M" "${user}:(OI)(CI)F"
+    Invoke-Icacls $folder /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' "${user}:(OI)(CI)F"
+    Grant-ServiceAccess $folder 'Modify'
     Invoke-Icacls $postgres /grant "${user}:(OI)(CI)RX"
     Remove-File $passwordFile
     [IO.File]::WriteAllText($passwordFile, '')

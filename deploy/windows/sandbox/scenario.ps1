@@ -62,7 +62,7 @@ function Start-Script([string]$file, [string]$arguments) {
   $command = "[Console]::OutputEncoding = New-Object Text.UTF8Encoding `$false; & '$($file.Replace("'", "''"))' -Quiet $arguments; exit `$LASTEXITCODE"
   $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("`$ProgressPreference = 'SilentlyContinue'; $command"))
   $process = Start-Process powershell.exe -PassThru -WindowStyle Hidden -RedirectStandardOutput $output -RedirectStandardError "$output.hata" `
-    -ArgumentList "-NoProfile -ExecutionPolicy Bypass -EncodedCommand $encoded"
+    -ArgumentList "-NoProfile -ExecutionPolicy Bypass -OutputFormat Text -EncodedCommand $encoded"
   $process.Handle | Out-Null
   [pscustomobject]@{ Process = $process; Output = $output }
 }
@@ -78,7 +78,7 @@ function Invoke-Script([string]$file, [string]$arguments) {
 
 function Install-Package([int]$number, [int]$expected) {
   $result = Invoke-Script (Join-Path $packages[$number] 'program\install.ps1')
-  Assert-That ($result.ExitCode -eq $expected) "install.ps1 of package $number ended with $($result.ExitCode)"
+  Assert-That ($result.ExitCode -eq $expected) "install.ps1 of package $number ended with $($result.ExitCode): $($result.Text)"
   $result.Text
 }
 
@@ -345,6 +345,8 @@ function Invoke-FirstSteps {
     Assert-That (@(Get-CimInstance Win32_Process -Filter "Name='node.exe'").Count -eq 2) 'There is not exactly one supervisor and one app'
     Get-InstalledVersion
   }
+
+  if (-not $steps[-1].ok) { throw 'Nothing else can be checked without an installation' }
 
   Invoke-Step '2 Accounts and rights' {
     "$(& "$env:SystemRoot\System32\sc.exe" showsid VaxenPingDB)" -match 'S-1-5-80-[\d-]+' | Out-Null
