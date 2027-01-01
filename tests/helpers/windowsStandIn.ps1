@@ -158,9 +158,15 @@ function Unregister-ScheduledTask($TaskName, $Confirm) {
   [IO.File]::Delete((Join-Path $standIn "$TaskName.json"))
 }
 
+function Get-HalfStartedDatabase([string]$folder) {
+  Get-WmiObject Win32_Process -Filter "Name='postgres.exe'" |
+    Where-Object { -not $_.ExecutablePath -and "$($_.CommandLine)".Replace('/', '\').StartsWith("`"$folder\", [StringComparison]::OrdinalIgnoreCase) } |
+    ForEach-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
+}
+
 function Stop-Below([string]$folder) {
   $end = (Get-Date).AddSeconds(60)
-  while ($processes = @(Get-ProcessBelow $folder)) {
+  while ($processes = @(Get-ProcessBelow $folder) + @(Get-HalfStartedDatabase $folder)) {
     if ((Get-Date) -gt $end) { throw "These processes below $folder did not end in 60 seconds: $(($processes | ForEach-Object { "$($_.Name) $($_.Id)" }) -join ', ')" }
     $processes | Sort-Object StartTime | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep -Milliseconds 100
