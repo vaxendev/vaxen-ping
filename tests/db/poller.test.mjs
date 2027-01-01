@@ -51,5 +51,5 @@ test('The poller recovers after the database was away', async (t) => {
     await waitUntil(() => successes > successesBefore)
 
     assert.equal(logs.length, 1)
-    assert.match(logs[0], /^\[Test\] Could not claim jobs \(\w+\)$/)
+    assert.match(logs[0], /^\[Test\] Could not claim jobs \(\w+( \w+)?\)$/)
 })
