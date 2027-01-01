@@ -17,6 +17,7 @@ const SHELL = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass']
 const ALL_TASKS = { 'VaxenPing Sunucu': ['startup', 'repeated'], 'VaxenPing Yedek': ['daily'], 'VaxenPing Veritabani': ['repeated'] }
 const MARKS = ['goc-basladi.txt', 'kayit-yedegi.txt']
 const PROBE = '29990101000000_sandbox_probe'
+const TIMEOUT_MINUTES = 10
 
 const IDLE = `
 function Read-Load {
@@ -130,12 +131,13 @@ ${standIn}`)
     function run(file, args, place, { env = {}, cwd = work, input = '\r\n' } = {}) {
         const outerUrl = `postgresql://outer:outer@127.0.0.1:${outer.address().port}/outer`
 
-        return new Promise((done) => {
+        return new Promise((done, fail) => {
             const child = execFile(file, args, {
                 cwd,
                 encoding: 'utf8',
                 windowsHide: true,
                 maxBuffer: 1 << 26,
+                timeout: TIMEOUT_MINUTES * 60_000,
                 env: {
                     ...process.env,
                     DATABASE_URL: outerUrl,
@@ -152,7 +154,8 @@ ${standIn}`)
                 const output = stdout.trim() + stderr
 
                 place.outputs.push(output)
-                done({ status: child.exitCode, output })
+                if (error?.killed) fail(new Error(`${file} ${args.join(' ')} was stopped, it may take ${TIMEOUT_MINUTES} minutes\n${output}`))
+                else done({ status: child.exitCode, output })
             })
 
             place.child = child
@@ -176,8 +179,11 @@ ${standIn}`)
     }
 
     async function cutOff(place, name, cut) {
+        const file = join(place.standIn, 'cut.txt')
         const { status, output } = await install(place, name, { TEST_CUT: cut })
 
+        assert.ok(existsSync(file), `${cut} was never reached\n${output}`)
+        assert.equal(readFileSync(file, 'utf8'), cut)
         assert.notEqual(status, 0, output)
         assert.doesNotMatch(output, /Tamam\.|Olmadı\./, `${cut} did not cut off`)
     }
@@ -474,6 +480,7 @@ ${standIn}`)
 
         assert.equal(status, 1)
         assert.match(output, /daha eski bir paket/)
+        assert.ok(output.includes(`Teknik bilgi: The database has the migration ${PROBE}, which this version does not know`), output)
         assert.equal(count(place, 'start VaxenPing Sunucu'), starts)
         await assertInstalled(place, 'paket2', { previous: 'paket1b' })
     })

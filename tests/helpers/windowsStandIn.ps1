@@ -4,6 +4,7 @@ if (Test-Administrator) { throw 'This test must not run with administrator right
 
 $standIn = $env:TEST_STAND_IN
 $standInCut = "$env:TEST_CUT"
+$standInCutFile = Join-Path $standIn 'cut.txt'
 $standInProgram = ${function:Invoke-Program}
 
 function Test-Administrator { $true }
@@ -16,6 +17,7 @@ function Write-Call([string]$text) {
 }
 
 function Stop-Myself {
+  [IO.File]::WriteAllText($standInCutFile, $standInCut)
   [Diagnostics.Process]::GetCurrentProcess().Kill()
   Start-Sleep -Seconds 60
 }
@@ -157,7 +159,9 @@ function Unregister-ScheduledTask($TaskName, $Confirm) {
 }
 
 function Stop-Below([string]$folder) {
+  $end = (Get-Date).AddSeconds(60)
   while ($processes = @(Get-ProcessBelow $folder)) {
+    if ((Get-Date) -gt $end) { throw "These processes below $folder did not end in 60 seconds: $(($processes | ForEach-Object { "$($_.Name) $($_.Id)" }) -join ', ')" }
     $processes | Sort-Object StartTime | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep -Milliseconds 100
   }
@@ -181,8 +185,13 @@ foreach ($name in 'Register-ScheduledTask', 'Start-ScheduledTask', 'Stop-Schedul
 
 if ($standInCut -match '^before (\S+) (\d+)$') {
   $global:standInLeft = [int]$Matches[2]
+  $global:standInMark = @($standInCutFile, $standInCut)
   Set-PSBreakpoint -Command $Matches[1] -Action {
     $global:standInLeft--
-    if ($global:standInLeft -eq 0) { [Diagnostics.Process]::GetCurrentProcess().Kill(); [Threading.Thread]::Sleep(60000) }
+    if ($global:standInLeft -eq 0) {
+      [IO.File]::WriteAllText($global:standInMark[0], $global:standInMark[1])
+      [Diagnostics.Process]::GetCurrentProcess().Kill()
+      [Threading.Thread]::Sleep(60000)
+    }
   } | Out-Null
 }
