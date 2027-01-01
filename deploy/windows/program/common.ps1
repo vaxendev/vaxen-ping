@@ -233,12 +233,19 @@ function Get-NightlyArgument {
 }
 
 function Test-Task([string]$name) {
-  $null -ne (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue)
+  try { $null -ne (Get-ScheduledTask -TaskName $name -ErrorAction Stop) } catch {
+    if ($_.CategoryInfo.Category -ne 'ObjectNotFound') { throw }
+    $false
+  }
 }
 
 function Update-Task([string]$name, [scriptblock]$work) {
   if (-not (Test-Task $name)) { return }
-  try { & $work } catch { if (Test-Task $name) { throw } }
+  try { & $work } catch {
+    $failure = $_
+    $isThere = try { Test-Task $name } catch { $true }
+    if ($isThere) { throw $failure }
+  }
 }
 
 function Register-Tasks([switch]$OnlyAtStartup, [switch]$ByHand) {
@@ -307,6 +314,10 @@ function Get-DatabaseService {
   Get-CimInstance Win32_Service -Filter "Name='$databaseService'"
 }
 
+function Find-DatabaseService {
+  try { Get-Service -Name $databaseService -ErrorAction Stop } catch { if (Get-DatabaseService) { throw } }
+}
+
 function Test-DatabaseService {
   $service = Get-DatabaseService
   if (-not $service) { return $false }
@@ -324,10 +335,12 @@ function Start-Database {
 }
 
 function Stop-Database {
-  $service = if (Test-DatabaseService) { Get-Service -Name $databaseService -ErrorAction SilentlyContinue }
+  $service = if (Test-DatabaseService) { Find-DatabaseService }
   if ($service -and $service.Status -eq 'Running') {
     try { $service.Stop() } catch {
-      if ((Get-Service -Name $databaseService -ErrorAction SilentlyContinue).Status -eq 'Running') { throw }
+      $failure = $_
+      $status = try { (Find-DatabaseService).Status } catch { 'Running' }
+      if ($status -eq 'Running') { throw $failure }
     }
   }
   $end = (Get-Date).AddSeconds(60)

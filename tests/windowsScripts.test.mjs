@@ -1062,6 +1062,7 @@ describe('the functions of the Windows scripts', { skip: SKIP, concurrency: 6 },
 
             function Get-DatabaseProcess {}
             function Test-DatabaseService { $true }
+            function Get-DatabaseService { $script:status }
             foreach ($after in $null, 'Stopped', 'Running') {
                 $script:status = 'Running'
                 function Get-Service {
@@ -1085,6 +1086,53 @@ describe('the functions of the Windows scripts', { skip: SKIP, concurrency: 6 },
             "service '' went on", "service 'Stopped' went on", "service 'Running' failed",
             'no service went on'
         ])
+    })
+
+    test('take a task for missing only if Windows says that it is missing', async (t) => {
+        const output = await succeed(makeFolder(t), `
+            function Get-ScheduledTask {
+                [CmdletBinding()]
+                param($TaskName)
+                if ($script:answer -eq 'there') { return [pscustomobject]@{ TaskName = $TaskName } }
+                Write-Error "query $script:answer" -Category $script:answer
+            }
+            function Show-Task { try { & $real['Test-Task'] 'x' } catch { "$_" } }
+            foreach ($script:answer in 'there', 'ObjectNotFound', 'ResourceUnavailable', 'NotSpecified') { Show-Task }
+
+            Set-Item function:Test-Task $real['Test-Task']
+            foreach ($after in 'there', 'ObjectNotFound', 'ResourceUnavailable') {
+                $script:answer = 'there'
+                try { Update-Task 'x' { $script:answer = $after; throw 'the first failure' }; 'went on' } catch { "$_" }
+            }`)
+        assert.deepEqual(output, [
+            'True', 'False', 'query ResourceUnavailable', 'query NotSpecified',
+            'the first failure', 'went on', 'the first failure'
+        ])
+    })
+
+    test('ignore a service that cannot be read only if it is gone', async (t) => {
+        const output = await succeed(makeFolder(t), `
+            function Get-DatabaseProcess {}
+            function Test-DatabaseService { $true }
+            function Get-DatabaseService { if ($script:isThere) { 'service' } }
+            function Get-Service {
+                [CmdletBinding()]
+                param($Name)
+                if (-not $script:isReadable) { Write-Error 'the query failed'; return }
+                $service = [pscustomobject]@{ Status = 'Running' }
+                $service | Add-Member ScriptMethod Stop { $script:isReadable = $false; throw 'the stop failed' }
+                $service | Add-Member ScriptMethod WaitForStatus {}
+                $service
+            }
+            foreach ($script:isThere in $true, $false) {
+                foreach ($readable in $false, $true) {
+                    $script:isReadable = $readable
+                    try { & $real['Stop-Database']; 'went on' } catch { "$_" }
+                }
+            }`)
+        assert.equal(output[0], 'the query failed')
+        assert.match(output[1], /the stop failed/)
+        assert.deepEqual(output.slice(2), ['went on', 'went on'])
     })
 
     test('delete the data only for the exact word', async (t) => {
