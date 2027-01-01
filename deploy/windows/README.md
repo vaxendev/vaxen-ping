@@ -149,7 +149,7 @@ A reload can cut open WebSocket connections of the other applications. This also
 
 - It does not touch Caddy, DNS or the firewall.
 - It does not copy backups to another machine.
-- It is not proven by a complete run yet. On 2027-01-01 the run in Windows Sandbox stopped at the first installation: Smart App Control was enforced in the Sandbox and blocked the programs of PostgreSQL, which are not signed. A machine with such an application control policy cannot run the package.
+- It is not proven by a complete run yet. On 2027-01-01 the run in Windows Sandbox stopped at the first installation: Smart App Control was enforced in the Sandbox and blocked the programs of PostgreSQL, which are not signed. The same happened with a network, where it can look files up. A machine with such an application control policy cannot run the package.
 - It does not move the data to another major version of PostgreSQL.
 - It does not update itself.
 
