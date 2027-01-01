@@ -83,8 +83,8 @@ $functions = $tree.FindAll({ $args[0] -is [Management.Automation.Language.Functi
 "only functions: $($functions.Count -eq $tree.EndBlock.Statements.Count)"
 foreach ($function in $functions) { . ([scriptblock]::Create($function.Extent.Text)) }
 function Set-ItemProperty { $script:changes++ }
-function Invoke-CiTool { $script:changes++ }
-foreach ($name in 'Set-ItemProperty', 'Invoke-CiTool') {
+function Update-AppControl { $script:changes++ }
+foreach ($name in 'Set-ItemProperty', 'Update-AppControl') {
   if ((Get-Command $name).CommandType -ne 'Function') { throw "The real $name can be reached" }
 }
 function Show-Answer {

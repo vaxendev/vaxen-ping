@@ -383,10 +383,11 @@ function Stop-SmartAppControl {
   $postgres = Join-Path $packages[1] 'program\postgres\bin\postgres.exe'
   Invoke-Step 'Smart App Control is turned off in this Sandbox' {
     $before = (Read-SmartAppControl $postgres).Text
-    Disable-SmartAppControl
+    $answer = Disable-SmartAppControl
     $after = Read-SmartAppControl $postgres
-    Assert-That $after.IsOff "Before: $before. After: $($after.Text)"
-    "Before: $before. After: $($after.Text)"
+    $text = "Before: $before. $answer. After: $($after.Text)"
+    Assert-That $after.IsOff $text
+    $text
   }
 }
 
