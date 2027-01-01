@@ -1,10 +1,10 @@
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 const RELEASE = join(import.meta.dirname, '../../../release')
-const TIMEOUT_MS = 45 * 60 * 1000
+const TIMEOUT_MS = 60 * 60 * 1000
 const POLL_MS = 5000
 const SOURCE_IN_SANDBOX = 'C:\\Sinama'
 const RESULT_IN_SANDBOX = 'C:\\Sonuc'
@@ -77,6 +77,10 @@ export function readResult(file) {
     }
 }
 
+function wsb(...args) {
+    return spawnSync('wsb.exe', args, { encoding: 'utf8', windowsHide: true }).stdout?.match(/[0-9a-f-]{36}/g) ?? []
+}
+
 function stop(message) {
     console.error(message)
     process.exit(1)
@@ -84,32 +88,43 @@ function stop(message) {
 
 if (import.meta.main) {
     const source = resolve(process.argv[2] ?? join(RELEASE, 'windows-server'))
-    const target = join(RELEASE, 'sandbox')
-    const results = join(RELEASE, 'sandbox-sonuc')
+    const work = resolve(process.argv[3] ?? RELEASE)
+    const target = join(work, 'sandbox')
+    const results = join(work, 'sandbox-sonuc')
     const resultFile = join(results, 'sonuc.json')
-    const configuration = join(RELEASE, 'vaxenping.wsb')
+    const configuration = join(work, 'vaxenping.wsb')
     const program = join(process.env.SystemRoot ?? '', 'System32', 'WindowsSandbox.exe')
 
     if (!existsSync(join(source, 'program', 'dosyalar.txt'))) stop(`There is no package in ${source}`)
     if (!existsSync(program)) stop('Windows Sandbox is not installed')
+
+    if (wsb('list').length > 0) stop('Another Windows Sandbox is open. Close it first')
 
     const { packageList } = await import('../build.mjs')
 
     preparePackages(source, target, packageList)
     copyFileSync(join(import.meta.dirname, 'scenario.ps1'), join(target, 'scenario.ps1'))
     rmSync(results, { recursive: true, force: true })
-    mkdirSync(results)
+    mkdirSync(results, { recursive: true })
     writeFileSync(configuration, sandboxConfiguration(target, results))
 
-    console.log('Windows Sandbox is starting. This takes up to 45 minutes.')
+    console.log('Windows Sandbox is starting. This takes up to an hour.')
     spawn(program, [configuration], { detached: true, stdio: 'ignore' }).unref()
 
     const end = Date.now() + TIMEOUT_MS
     let result = readResult(resultFile)
 
+    let sandboxes = []
+
     while (!result && Date.now() < end) {
         await sleep(POLL_MS)
+        if (sandboxes.length === 0) sandboxes = wsb('list')
         result = readResult(resultFile)
+    }
+
+    if (result) {
+        await sleep(POLL_MS)
+        for (const id of sandboxes) wsb('stop', '--id', id)
     }
 
     if (!result) stop(`There was no result in time. Look at ${results} and close the Sandbox window.`)

@@ -9,10 +9,12 @@ $settingsFile = Join-Path $data 'ayarlar.env'
 $adminFile = Join-Path $data 'yonetici.env'
 $backups = Join-Path $data 'yedek'
 $probeFolder = 'C:\Deneme'
+$stateFile = Join-Path $probeFolder 'durum.json'
+$stepsFile = Join-Path $probeFolder 'adimlar.json'
+$ordinaryUser = 'siradan'
 $taskNames = 'VaxenPing Sunucu', 'VaxenPing Yedek', 'VaxenPing Veritabani'
 $userName = 'sinama'
 $steps = New-Object Collections.ArrayList
-$script:outputs = 0
 $utf8 = New-Object Text.UTF8Encoding $false
 
 if ($env:USERNAME -ne 'WDAGUtilityAccount') { throw 'This script runs only in Windows Sandbox' }
@@ -26,6 +28,13 @@ $packages = @{
 
 function Assert-That([bool]$isTrue, [string]$text) {
   if (-not $isTrue) { throw $text }
+}
+
+function Restart-Machine([int]$stage, $before) {
+  ConvertTo-Json @($steps) -Depth 5 | Set-Content -LiteralPath $stepsFile -Encoding UTF8
+  ConvertTo-Json @{ stage = $stage; before = $before } -Depth 5 | Set-Content -LiteralPath $stateFile -Encoding UTF8
+  Restart-Computer -Force
+  Start-Sleep -Seconds 300
 }
 
 function Save-Result([bool]$isFinished) {
@@ -48,8 +57,8 @@ function Invoke-Step([string]$name, [scriptblock]$work) {
 }
 
 function Start-Script([string]$file, [string]$arguments) {
-  $script:outputs++
-  $output = Join-Path $results "kurulum-$($script:outputs).txt"
+  $number = 1 + @(Get-ChildItem -LiteralPath $results -Filter 'kurulum-*.txt').Count
+  $output = Join-Path $results "kurulum-$number.txt"
   $command = "[Console]::OutputEncoding = New-Object Text.UTF8Encoding `$false; & '$($file.Replace("'", "''"))' -Quiet $arguments; exit `$LASTEXITCODE"
   $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("`$ProgressPreference = 'SilentlyContinue'; $command"))
   $process = Start-Process powershell.exe -PassThru -WindowStyle Hidden -RedirectStandardOutput $output -RedirectStandardError "$output.hata" `
@@ -114,12 +123,13 @@ function Get-Password([string]$file) {
   $Matches[1]
 }
 
-function Invoke-Sql([string]$sql) {
+function Invoke-Sql([string]$sql, [switch]$Admin) {
   $file = Join-Path $probeFolder 'query.sql'
   [IO.File]::WriteAllText($file, $sql, $utf8)
-  $env:PGPASSWORD = Get-Password $settingsFile
+  $env:PGPASSWORD = Get-Password $(if ($Admin) { $adminFile } else { $settingsFile })
+  $user = if ($Admin) { 'postgres' } else { 'vaxenping' }
   try {
-    $answer = & (Join-Path $program 'postgres\bin\psql.exe') -X -q -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5440 -U vaxenping -d vaxenping -f $file
+    $answer = & (Join-Path $program 'postgres\bin\psql.exe') -X -q -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5440 -U $user -d vaxenping -f $file
     if ($LASTEXITCODE -ne 0) { throw "psql ended with $LASTEXITCODE" }
     "$answer".Trim()
   } finally {
@@ -152,6 +162,122 @@ function Test-ReadAs([string]$account, [string]$file) {
   }
 }
 
+function Initialize-OrdinaryUser {
+  $script:userSecret = ConvertTo-SecureString "Aa1-$([Guid]::NewGuid())" -AsPlainText -Force
+  if (Get-LocalUser -Name $ordinaryUser -ErrorAction SilentlyContinue) { Remove-LocalUser -Name $ordinaryUser }
+  New-LocalUser -Name $ordinaryUser -Password $script:userSecret | Out-Null
+  Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $ordinaryUser
+}
+
+function Test-ReadAsOrdinaryUser([string]$file) {
+  $answer = Join-Path $probeFolder "$([Guid]::NewGuid()).txt"
+  $command = "try { [IO.File]::OpenRead('$file').Close(); `$text = 'read' } catch { `$text = `$_.Exception.InnerException.GetType().Name }; [IO.File]::WriteAllText('$answer', `$text)"
+  $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
+  Start-Process powershell.exe -Credential (New-Object Management.Automation.PSCredential $ordinaryUser, $script:userSecret) -WorkingDirectory $probeFolder `
+    -ArgumentList "-NoProfile -NonInteractive -EncodedCommand $encoded"
+  Wait-For 60 'The answer of the user' { (Test-Path -LiteralPath $answer) -and (Get-Item -LiteralPath $answer).Length -gt 0 } | Out-Null
+  [IO.File]::ReadAllText($answer)
+}
+
+function Test-ReadAsDatabase([string]$file) {
+  Invoke-Sql -Admin "CREATE FUNCTION pg_temp.try_read(path text) RETURNS text LANGUAGE plpgsql AS `$`$ BEGIN PERFORM pg_read_file(path); RETURN 'read'; EXCEPTION WHEN OTHERS THEN RETURN SQLSTATE; END `$`$;
+SELECT pg_temp.try_read('$($file.Replace('\', '/'))');"
+}
+
+function Assert-OnlyLocal {
+  $own = @(Get-Process | Where-Object { $_.Path -like "$program\*" } | ForEach-Object { $_.Id })
+  $listeners = @(Get-NetTCPConnection -State Listen | Where-Object { $own -contains $_.OwningProcess })
+  $seen = (@($listeners | ForEach-Object { "$($_.LocalAddress):$($_.LocalPort)" }) | Sort-Object -Unique) -join ' '
+  Assert-That ($seen -eq '127.0.0.1:4100 127.0.0.1:5440') "The listeners are $seen"
+}
+
+function Assert-FilesArrived([int]$number) {
+  $lines = [IO.File]::ReadAllLines((Join-Path $packages[$number] 'program\dosyalar.txt')) | Where-Object { $_ -match ' program\\' }
+  foreach ($line in $lines) {
+    $size, $name = $line -split ' ', 2
+    $file = [IO.FileInfo](Join-Path $root $name)
+    Assert-That ($file.Exists -and $file.Length -eq $size) "$name did not arrive"
+  }
+  "$(@($lines).Count) files"
+}
+
+function Assert-NoSecret {
+  $secrets = (Get-Password $settingsFile), (Get-Password $adminFile)
+  $texts = @{}
+  foreach ($file in @(Get-ChildItem -LiteralPath (Join-Path $root 'log'), (Join-Path $data 'postgres\log'), $results -File -Recurse)) {
+    $texts[$file.FullName] = Read-Shared $file.FullName
+  }
+  foreach ($name in $taskNames) { $texts[$name] = Export-ScheduledTask -TaskName $name }
+  $texts['schtasks'] = (& "$env:SystemRoot\System32\schtasks.exe" /query /v /fo list) -join "`n"
+  $texts['service'] = (& "$env:SystemRoot\System32\sc.exe" qc VaxenPingDB) -join "`n"
+  $commands = @(Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 4688 } | ForEach-Object { "$($_.Properties[8].Value)" })
+  $texts['command lines'] = $commands -join "`n"
+  foreach ($word in 'initdb', 'setup.mjs', 'migrate.mjs', 'psql') {
+    Assert-That $texts['command lines'].Contains($word) "No command line of $word was recorded"
+  }
+  foreach ($name in $texts.Keys) {
+    foreach ($secret in $secrets) { Assert-That (-not "$($texts[$name])".Contains($secret)) "A password is in $name" }
+  }
+  "$($texts.Count) texts, $($commands.Count) command lines"
+}
+
+function Measure-Downtime([scriptblock]$work) {
+  $file = Join-Path $probeFolder 'sonda.txt'
+  $stop = Join-Path $probeFolder 'dur.txt'
+  Remove-Item -LiteralPath $file, $stop -ErrorAction SilentlyContinue
+  $command = "`$last = `$null; `$longest = 0
+while (-not (Test-Path '$stop')) {
+  try { `$request = [Net.WebRequest]::Create('http://127.0.0.1:4100/api/health'); `$request.Proxy = `$null; `$request.Timeout = 3000; `$request.GetResponse().Close(); `$isUp = `$true } catch { `$isUp = `$false }
+  `$now = Get-Date
+  if (`$isUp) { if (`$last) { `$longest = [Math]::Max(`$longest, (`$now - `$last).TotalSeconds) }; `$last = `$now }
+  Start-Sleep -Milliseconds 200
+}
+[IO.File]::WriteAllText('$file', [Math]::Round(`$longest, 1).ToString([Globalization.CultureInfo]::InvariantCulture))"
+  $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
+  Start-Process powershell.exe -WindowStyle Hidden -ArgumentList "-NoProfile -EncodedCommand $encoded"
+  Start-Sleep -Seconds 3
+  $watch = [Diagnostics.Stopwatch]::StartNew()
+  try { & $work | Out-Null } finally {
+    $seconds = [int]$watch.Elapsed.TotalSeconds
+    Start-Sleep -Seconds 2
+    [IO.File]::WriteAllText($stop, '')
+  }
+  Wait-For 20 'The measurement' { Test-Path -LiteralPath $file } | Out-Null
+  "Took $seconds s, site down for $([IO.File]::ReadAllText($file)) s"
+}
+
+function Read-Load {
+  foreach ($name in 'node', 'postgres') {
+    $processes = @(Get-Process -Name $name | Where-Object { $_.Path -like "$program\*" })
+    [pscustomobject]@{
+      Name = $name
+      Count = $processes.Count
+      Cpu = ($processes | ForEach-Object { $_.TotalProcessorTime.TotalSeconds } | Measure-Object -Sum).Sum
+      Working = ($processes | Measure-Object WorkingSet64 -Sum).Sum / 1MB
+      Private = ($processes | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB
+    }
+  }
+}
+
+function Measure-Idle {
+  Start-Sleep -Seconds 60
+  $first = @(Read-Load)
+  Start-Sleep -Seconds 120
+  $second = @(Read-Load)
+  foreach ($index in 0, 1) {
+    $cpu = ($second[$index].Cpu - $first[$index].Cpu) / 120 * 100
+    '{0}: {1} processes, {2:N0} MB working set, {3:N0} MB private, {4:N2} % of one core' -f $second[$index].Name, $second[$index].Count, $second[$index].Working, $second[$index].Private, $cpu
+  }
+}
+
+function Assert-AllRefuse([string]$what) {
+  foreach ($script in 'install.ps1', 'status.ps1', 'settings.ps1', 'admin.ps1 -Username kimse', 'uninstall.ps1 -DeleteData') {
+    $name, $arguments = $script -split ' ', 2
+    $answer = Invoke-Script (Join-Path $packages[1] "program\$name") $arguments
+    Assert-That ($answer.ExitCode -eq 1 -and $answer.Text -match '[Hh]içbir şey değiştirilmedi') "$name accepted $what"
+  }
+}
+
 function Set-Setting([string]$name, [string]$value) {
   $text = [IO.File]::ReadAllText($settingsFile) -replace "(?m)^$name=[^\r\n]*", "$name=$value"
   [IO.File]::WriteAllText($settingsFile, $text, $utf8)
@@ -172,26 +298,51 @@ function Assert-Removed {
   }
 }
 
-try {
+function Initialize-Machine {
   foreach ($number in 1, 2, 3) {
     Copy-Item -LiteralPath (Join-Path $source "paket$number") -Destination $packages[$number] -Recurse
   }
   New-Item -ItemType Directory $probeFolder | Out-Null
   & "$env:SystemRoot\System32\icacls.exe" $probeFolder /grant '*S-1-1-0:(OI)(CI)M' /Q | Out-Null
-  $before = Get-MachineState
-  $installer = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-  $system = 'S-1-5-18'
-  $administrators = 'S-1-5-32-544'
-  $network = 'S-1-5-20'
+  foreach ($name in 'DATABASE_URL', 'DATABASE_ADMIN_URL') {
+    [Environment]::SetEnvironmentVariable($name, 'postgresql://outer:outer@127.0.0.1:1/outer', 'Machine')
+  }
+  [Environment]::SetEnvironmentVariable('PGHOST', '127.0.0.2', 'Machine')
+  & "$env:SystemRoot\System32\auditpol.exe" /set '/subcategory:{0CCE922B-69AE-11D9-BED3-505054503030}' /success:enable | Out-Null
+  & "$env:SystemRoot\System32\wevtutil.exe" sl Security /ms:268435456
+  $policy = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit'
+  New-Item -Path $policy -Force | Out-Null
+  Set-ItemProperty -Path $policy -Name ProcessCreationIncludeCmdLine_Enabled -Value 1 -Type DWord
+}
+
+$installer = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$system = 'S-1-5-18'
+$administrators = 'S-1-5-32-544'
+$network = 'S-1-5-20'
+
+function Invoke-FirstSteps {
+  Initialize-OrdinaryUser
+  Invoke-Step '0 Foreign folders' {
+    $foreign = 'C:\Yabanci'
+    New-Item -ItemType Directory (Join-Path $foreign 'program'), (Join-Path $foreign 'veri') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $foreign 'program\settings.json'), '{}')
+    New-Item -ItemType Junction -Path $root -Target $foreign | Out-Null
+    try { Assert-AllRefuse 'a junction' } finally { [IO.Directory]::Delete($root) }
+    Assert-That (@(Get-ChildItem -LiteralPath $foreign -Recurse).Count -eq 3) 'The foreign folder has changed'
+    New-Item -ItemType Directory $root | Out-Null
+    & "$env:SystemRoot\System32\icacls.exe" $root /setowner $ordinaryUser /Q | Out-Null
+    try { Assert-AllRefuse 'a folder of an ordinary user' } finally { [IO.Directory]::Delete($root) }
+  }
 
   Invoke-Step '1 First install' {
     Assert-That (-not (Test-Path -LiteralPath "$env:SystemRoot\System32\vcruntime140.dll")) 'This machine has its own VC++ runtime, so nothing is proven'
     Install-Package 1 0 | Out-Null
     Assert-That (Test-Health) 'Not healthy'
-    foreach ($port in 4100, 5440) {
-      $addresses = @(Get-NetTCPConnection -State Listen -LocalPort $port | ForEach-Object { $_.LocalAddress } | Sort-Object -Unique) -join ' '
-      Assert-That ($addresses -eq '127.0.0.1') "Port $port listens on $addresses"
-    }
+    Assert-OnlyLocal
+    Assert-FilesArrived 1
+    Start-Sleep -Seconds 10
+    Assert-That ((Get-ScheduledTask -TaskName 'VaxenPing Sunucu').State -eq 'Running') 'The task of the server does not run'
+    Assert-That (@(Get-CimInstance Win32_Process -Filter "Name='node.exe'").Count -eq 2) 'There is not exactly one supervisor and one app'
     Get-InstalledVersion
   }
 
@@ -241,20 +392,22 @@ try {
     }
     $answer = Test-ReadAs 'S-1-5-19' $settingsFile
     Assert-That ($answer -eq 'UnauthorizedAccessException') "LOCAL SERVICE and ayarlar.env: $answer"
-  }
-
-  Invoke-Step '3 No secrets' {
-    $secrets = (Get-Password $settingsFile), (Get-Password $adminFile)
-    $texts = @{}
-    foreach ($file in @(Get-ChildItem -LiteralPath (Join-Path $root 'log'), (Join-Path $data 'postgres\log'), $results -File -Recurse)) {
-      $texts[$file.FullName] = Read-Shared $file.FullName
+    Assert-That ((Test-ReadAsOrdinaryUser (Join-Path $root 'Durum.cmd')) -eq 'read') 'An ordinary user cannot read Durum.cmd'
+    foreach ($file in $settingsFile, $adminFile) {
+      $answer = Test-ReadAsOrdinaryUser $file
+      Assert-That ($answer -eq 'UnauthorizedAccessException') "An ordinary user and ${file}: $answer"
     }
-    foreach ($name in $taskNames) { $texts[$name] = Export-ScheduledTask -TaskName $name }
-    $texts['service'] = (Get-CimInstance Win32_Service -Filter "Name='VaxenPingDB'").PathName
-    foreach ($name in $texts.Keys) {
-      foreach ($secret in $secrets) { Assert-That (-not "$($texts[$name])".Contains($secret)) "A password is in $name" }
+    Assert-That ((Test-ReadAsDatabase (Join-Path $data 'postgres\PG_VERSION')) -eq 'read') 'The database cannot read its own file'
+    foreach ($file in $settingsFile, $adminFile) {
+      $answer = Test-ReadAsDatabase $file
+      Assert-That ($answer -eq '42501') "The database and ${file}: $answer"
     }
-    "$($texts.Count) texts"
+    $failure = "$(& "$env:SystemRoot\System32\sc.exe" qfailure VaxenPingDB)"
+    foreach ($number in '86400', '5000', '30000', '60000') {
+      Assert-That ($failure -match "\b$number\b") "sc.exe qfailure does not show $number"
+    }
+    $flag = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\VaxenPingDB').FailureActionsOnNonCrashFailures
+    Assert-That ($flag -eq 1) 'The failure flag is not set'
   }
 
   Invoke-Step '4 Status' {
@@ -303,9 +456,24 @@ try {
       (Test-Path -LiteralPath $file) -and (Read-Shared $file).Trim()
     }
   }
+}
+
+function Invoke-LastSteps($before) {
+  Invoke-Step '8b Restart of the machine' {
+    Assert-That ($env:DATABASE_URL -like '*outer*') 'The variable of the machine is missing'
+    $boot = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
+    Wait-For 120 'Healthy' { Test-Health } | Out-Null
+    Assert-OnlyLocal
+    Assert-UserIsThere
+    "Healthy at the latest $([int]((Get-Date) - $boot).TotalSeconds) s after the start of Windows, system locale $((Get-WinSystemLocale).Name)"
+  }
+
+  Invoke-Step '8c Idle' { Measure-Idle }
+
+  Invoke-Step '3 No secrets' { Assert-NoSecret }
 
   Invoke-Step '9 Update' {
-    Install-Package 2 0 | Out-Null
+    Measure-Downtime { Install-Package 2 0 }
     Assert-That ((Get-InstalledVersion) -eq (Get-PackageVersion 2)) 'The version is not the new one'
     Assert-That ((Invoke-Sql "SELECT to_regclass('`"SandboxProbe`"') IS NOT NULL") -eq 't') 'The migration is missing'
     Assert-UserIsThere
@@ -321,7 +489,7 @@ try {
   }
 
   Invoke-Step '11 A bad update' {
-    Install-Package 3 1 | Out-Null
+    Measure-Downtime { Install-Package 3 1 }
     Assert-That ((Get-InstalledVersion) -eq (Get-PackageVersion 2)) 'The old version is not back'
     Assert-That (Test-Health) 'Not healthy'
     Assert-UserIsThere
@@ -363,6 +531,8 @@ try {
     Assert-That ([IO.File]::ReadAllText($settingsFile) -ceq $settings) 'The settings have changed'
   }
 
+  Invoke-Step '14b Still no secrets' { Assert-NoSecret }
+
   Copy-Item -LiteralPath (Join-Path $root 'log') -Destination (Join-Path $results 'log') -Recurse
   New-Item -ItemType Directory (Join-Path $results 'postgres-log') | Out-Null
   foreach ($file in Get-ChildItem -LiteralPath (Join-Path $data 'postgres\log') -File) {
@@ -381,6 +551,22 @@ try {
     Assert-That ($difference.Count -eq 0) "Firewall: $($difference -join ', ')"
     Assert-That ($before.Path -ceq $after.Path) 'The PATH has changed'
   }
+}
+
+try {
+  if (-not (Test-Path -LiteralPath $stateFile)) {
+    Initialize-Machine
+    Restart-Machine 2
+  }
+  $state = Get-Content -LiteralPath $stateFile -Raw -Encoding UTF8 | ConvertFrom-Json
+  if ($state.stage -eq 2) {
+    $before = Get-MachineState
+    Invoke-FirstSteps
+    Restart-Machine 3 $before
+  }
+  $earlier = Get-Content -LiteralPath $stepsFile -Raw -Encoding UTF8 | ConvertFrom-Json
+  foreach ($step in $earlier) { $steps.Add($step) | Out-Null }
+  Invoke-LastSteps $state.before
 } catch {
   $steps.Add([ordered]@{ name = 'The scenario itself'; ok = $false; seconds = 0; detail = "$_" }) | Out-Null
 } finally {
