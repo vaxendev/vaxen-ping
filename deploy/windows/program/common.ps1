@@ -207,14 +207,9 @@ function Invoke-Tool([string]$folder, [string]$name, [string[]]$arguments = @(),
   $result.Output -split '\r?\n' | Where-Object { $_ }
 }
 
-function Invoke-Backup([string]$folder, [string]$kind, [string]$logFile) {
-  $arguments = @($kind, $backups, (Join-Path $folder 'postgres\bin'))
-  if ($logFile) { $arguments += $logFile }
-  Invoke-Tool $folder 'backup.mjs' $arguments | Select-Object -Last 1
-}
-
 function Get-NightlyArgument {
-  "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command `". '$program\common.ps1'; Invoke-Backup `$program gece (Join-Path `$logs 'yedek.log')`""
+  $arguments = @("--env-file=$settingsFile", "$program\app\server\tools\backup.mjs", 'gece', $backups, "$program\postgres\bin", "$logs\yedek.log")
+  @($arguments | ForEach-Object { ConvertTo-Argument $_ }) -join ' '
 }
 
 function Test-Task([string]$name) {
@@ -246,8 +241,7 @@ function Register-Tasks([switch]$OnlyAtStartup, [switch]$ByHand) {
     return
   }
 
-  $backupAction = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" `
-    -Argument (Get-NightlyArgument) -WorkingDirectory $program
+  $backupAction = New-ScheduledTaskAction -Execute (Join-Path $program 'node.exe') -Argument (Get-NightlyArgument) -WorkingDirectory $program
   $backupSettings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 30) `
     -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
   Register-ScheduledTask -TaskName $backupTask -Principal $account -Action $backupAction `

@@ -222,7 +222,7 @@ function Move-Folder([string]$from, [string]$to) {
 }
 
 function Backup-Database([string]$folder) {
-  $file = Invoke-Backup $folder 'guncelleme'
+  $file = Invoke-Tool $folder 'backup.mjs' @('guncelleme', $backups, (Join-Path $folder 'postgres\bin')) | Select-Object -Last 1
   if (-not $file -or -not (Test-Path -LiteralPath $file)) { throw 'Kayıtların yedeği alınamadı.' }
   $file
 }

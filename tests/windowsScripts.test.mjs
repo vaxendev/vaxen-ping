@@ -546,7 +546,7 @@ describe('the functions of the Windows scripts', { skip: SKIP, concurrency: 6 },
         const [full, startup, byHand] = output.join('\n').split('\n-\n').map(part => part.split('\n'))
 
         assert.match(full[0], /^VaxenPing Sunucu\|S-1-5-20\|startup\+every 5\|0\|.*node\.exe ".*supervise\.mjs"$/)
-        assert.match(full[1], /^VaxenPing Yedek\|S-1-5-20\|daily 04:15\|30\|.*powershell\.exe .*gece/)
+        assert.match(full[1], /^VaxenPing Yedek\|S-1-5-20\|daily 04:15\|30\|.*program\\node\.exe .*backup\.mjs.* \"gece\"/)
         assert.match(full[2], /^VaxenPing Veritabani\|S-1-5-18\|every 5\|1\|.*\\System32\\sc\.exe start VaxenPingDB$/i)
         assert.match(startup[0], /^VaxenPing Sunucu\|S-1-5-20\|startup\|/)
         assert.match(byHand[0], /^VaxenPing Sunucu\|S-1-5-20\|\|/)
@@ -556,20 +556,24 @@ describe('the functions of the Windows scripts', { skip: SKIP, concurrency: 6 },
     test('let the nightly task use our database and write the log', async (t) => {
         const place = makeFolder(t)
         const program = join(place.root, 'program')
-        mkdirSync(program)
-        copyFileSync(process.execPath, join(program, 'node.exe'))
-        writeFileSync(join(program, 'common.ps1'), readFileSync(join(SCRIPTS, 'common.ps1'), 'utf8').replace("'C:\\VaxenPing'", '$env:TEST_ROOT'))
+        const tools = join(program, 'app/server/tools')
         writeFileSync(join(place.root, 'veri/ayarlar.env'), '# x\nDATABASE_URL=ours\n')
-        put(join(program, 'app/server/tools/backup.mjs'), `
-            import { writeFileSync } from 'node:fs'
-            writeFileSync(process.argv[5], JSON.stringify([process.env.DATABASE_URL, process.env.PGHOST ?? null, ...process.argv.slice(2)]))`)
-        mkdirSync(join(place.root, 'log'))
+        put(join(program, 'app/package.json'), '{"type":"module"}')
+        put(join(program, 'app/server/node_modules/pg/index.js'), 'module.exports = {}')
+        put(join(program, 'app/server/node_modules/pg/package.json'), '{"type":"commonjs"}')
+        mkdirSync(tools)
+        copyFileSync(join(SCRIPTS, 'tools/connection.mjs'), join(tools, 'connection.mjs'))
+        writeFileSync(join(tools, 'backup.mjs'), `
+            import { readSettings } from './connection.mjs'
+            console.log(JSON.stringify([readSettings().DATABASE_URL, process.env.PGHOST ?? null, ...process.argv.slice(2)]))`)
         const [argument] = await succeed(place, 'Get-NightlyArgument')
-        const env = { ...process.env, TEST_ROOT: place.root, DATABASE_URL: 'outer', PGHOST: 'outer' }
-        const { status, output, stderr } = await run('powershell.exe', [argument], { env, windowsVerbatimArguments: true })
+        const { status, output, stderr } = await run(process.execPath, [argument], {
+            env: { ...process.env, DATABASE_URL: 'outer', PGHOST: 'outer' },
+            windowsVerbatimArguments: true
+        })
 
         assert.equal(status, 0, output + stderr)
-        assert.deepEqual(JSON.parse(readFileSync(join(place.root, 'log/yedek.log'), 'utf8')), [
+        assert.deepEqual(JSON.parse(output), [
             'ours', null, 'gece', join(place.root, 'veri\\yedek'), join(program, 'postgres\\bin'), join(place.root, 'log\\yedek.log')
         ])
     })
