@@ -324,7 +324,7 @@ function Remove-Program {
 }
 
 function Read-UpdateSize($settings) {
-  $problem = 'Güncelleme başlayamadı, çünkü veritabanı açılmadı. Kurulu sürüm ve kayıtlar yerinde duruyor. Bu pencerenin ekran görüntüsünü gönder.'
+  $problem = 'Güncelleme başlayamadı, çünkü veritabanı açılamadı veya güncellemeye hazırlanamadı. Kurulu sürüm ve kayıtlar yerinde duruyor. Bu pencerenin ekran görüntüsünü gönder.'
   try {
     Open-Database
     Invoke-Tool $program 'setup.mjs' -Admin | Out-Null

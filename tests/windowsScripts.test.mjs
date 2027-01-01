@@ -1253,6 +1253,9 @@ describe('the functions of the Windows scripts', { skip: SKIP, concurrency: 6 },
             Show-World
             Set-Item function:Start-Database $open
             $tool = \${function:Invoke-Tool}
+            function Invoke-Tool { throw 'password authentication failed for user "postgres"' }
+            (Try-Install) -replace '\\n', ' '
+            Show-World
             function Invoke-Tool($folder, $name, $arguments, [switch]$Admin) {
               if ($arguments -contains '--pending') { throw 'The database answered with an error (53300)' }
               & $tool $folder $name $arguments -Admin:$Admin
@@ -1264,13 +1267,17 @@ describe('the functions of the Windows scripts', { skip: SKIP, concurrency: 6 },
             Try-Install
             Show-World`)
         const old = 'old marked=True app=True tasks=full rows=m1,user lost=0 twice=False noted=False wrong='
-        assert.match(output[0], /Güncelleme başlayamadı.*Kurulu sürüm.*ekran görüntüsünü gönder/)
+        const unprepared = /^Güncelleme başlayamadı, çünkü veritabanı açılamadı veya güncellemeye hazırlanamadı\..*Kurulu sürüm.*ekran görüntüsünü gönder/
+        assert.match(output[0], unprepared)
         assert.doesNotMatch(output[0], /eski bir paket/)
         assert.equal(output[1], old)
-        assert.match(output[2], /^Güncelleme başlayamadı.*Kurulu sürüm.*ekran görüntüsünü gönder.*Teknik bilgi: The database answered with an error \(53300\)$/)
-        assert.doesNotMatch(output[2], /eski bir paket|veritabanı açılmadı/)
+        assert.match(output[2], unprepared)
+        assert.match(output[2], /Teknik bilgi: password authentication failed for user "postgres"$/)
         assert.equal(output[3], old)
-        assert.deepEqual(output.slice(4), ['done', 'same marked=True app=True tasks=full rows=m1,user lost=0 twice=False noted=False wrong='])
+        assert.match(output[4], /^Güncelleme başlayamadı.*Kurulu sürüm.*ekran görüntüsünü gönder.*Teknik bilgi: The database answered with an error \(53300\)$/)
+        assert.doesNotMatch(output[4], /eski bir paket|veritabanı açılamadı/)
+        assert.equal(output[5], old)
+        assert.deepEqual(output.slice(6), ['done', 'same marked=True app=True tasks=full rows=m1,user lost=0 twice=False noted=False wrong='])
     })
 
     test('know an older package by the words of the migration tool', () => {
