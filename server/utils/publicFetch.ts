@@ -8,18 +8,22 @@ interface PublicFetchOptions {
     headers?: Record<string, string>
     body?: string
     httpsOnly?: boolean
+    allowOwnHosts?: boolean
 }
 
 export async function publicFetch(
     url: string,
-    { method, timeoutMs, headers, body, httpsOnly }: PublicFetchOptions
+    { method, timeoutMs, headers, body, httpsOnly, allowOwnHosts }: PublicFetchOptions
 ): Promise<{ statusCode: number, retryAfter: string | null }> {
     if (httpsOnly && new URL(url).protocol !== 'https:') {
         throw new Error('Invalid URL protocol')
     }
 
     const signal = AbortSignal.timeout(timeoutMs)
-    const { target, addresses } = await abortable(validateTargetUrl(url, signal), signal)
+    const { target, addresses } = await abortable(
+        validateTargetUrl(url, signal, undefined, undefined, allowOwnHosts),
+        signal
+    )
     const address = addresses[0]
 
     if (!address) {

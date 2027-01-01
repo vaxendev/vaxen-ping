@@ -44,6 +44,15 @@ AYARLARI DEĞİŞTİRMEK
 C:\VaxenPing\Ayarlar.cmd
 E-posta ayarları, sunucunun dış IP adresi ve yeni kayıtların açık olup olmadığı
 buradadır. Not Defteri kapanınca sunucu yeni ayarlarla yeniden başlar.
+Bu sunucuda çalışan kendi sitelerini de izlemek istersen adlarını
+ALLOWED_OWN_HOSTS satırına virgülle ayırarak yaz, satır yoksa ekle. Örnek:
+ALLOWED_OWN_HOSTS=example.com,www.example.com
+Yalnızca alan adını yaz, https:// ve / yazma. Türkçe karakterli adı xn-- ile
+başlayan biçimiyle yaz. Geçersiz bir ad varsa VaxenPing açılmaz.
+Yalnızca sana ait ve herkese açık siteleri yaz. VaxenPing'de hesabı olan herkes
+bu sitelerin istediği sayfasına sunucunun adresinden istek gönderebilir. Bu
+yüzden sunucunun IP adresine veya yerel ağa özel izin veren bir siteyi yazma.
+Sunucu tamamen kapanırsa VaxenPing de kapanır ve haber veremez.
 
 KALDIRMAK
 C:\VaxenPing\Kaldir.cmd

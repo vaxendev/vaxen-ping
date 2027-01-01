@@ -1,5 +1,5 @@
 import { getMonitoringRole } from '../utils/monitoringRole'
-import { getOwnAddresses, parseBlockedTargets } from '../utils/targetAddress'
+import { getOwnAddresses, parseAllowedOwnHosts, parseBlockedTargets } from '../utils/targetAddress'
 import { startCleanupWorker } from '../workers/cleanupWorker'
 import { startMailWorker } from '../workers/mailWorker'
 import { startMonitoringWorker } from '../workers/monitoringWorker'
@@ -9,6 +9,7 @@ import { startWebhookWorker } from '../workers/webhookWorker'
 export default defineNitroPlugin((nitroApp) => {
     const role = getMonitoringRole(process.env.MONITORING_ROLE)
     parseBlockedTargets(process.env.BLOCKED_TARGET_IPS)
+    parseAllowedOwnHosts(process.env.ALLOWED_OWN_HOSTS)
     getOwnAddresses()
     const workers: RunningWorker[] = []
 

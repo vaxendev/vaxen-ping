@@ -102,6 +102,7 @@ It adds no firewall rule, opens no port to the outside, changes no PATH, install
 | `DATABASE_URL` | Written by the installation, do not change it |
 | `SMTP_URL`, `MAIL_FROM` | Needed for mails, see [Mail](../../README.md#mail) |
 | `BLOCKED_TARGET_IPS` | The public IP address of the server if it is not on a network card of the machine. Otherwise users could make the app request the server itself. `Durum.cmd` warns about it |
+| `ALLOWED_OWN_HOSTS` | Host names of your own public sites on this server that may be monitored, separated by commas, for example `example.com,www.example.com`. Empty allows none. Read [Outgoing requests](../../docs/limits.md#outgoing-requests) before you add one. Installations from before this setting existed do not have the line, so add it yourself |
 | `NUXT_PUBLIC_REGISTRATION_ENABLED` | `true` lets anyone register. Every other value, also an empty one, closes registration |
 
 Put a value that contains `#` in double quotes. The public address and the ports belong to the package and are in `program\settings.json`, which every update replaces.

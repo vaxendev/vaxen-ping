@@ -126,6 +126,8 @@ function Initialize-Settings($settings) {
       'MAIL_FROM='
       '# Sunucunun dis IP adresi, ornek 203.0.113.10'
       'BLOCKED_TARGET_IPS='
+      '# Bu sunucuda calisan ve izlenecek kendi siteleri, ornek example.com,www.example.com'
+      'ALLOWED_OWN_HOSTS='
       '# Herkes kayit olabilsin mi: true veya false'
       'NUXT_PUBLIC_REGISTRATION_ENABLED=true'
       '# Degerin icinde diyez isareti varsa degeri cift tirnak icine al.'

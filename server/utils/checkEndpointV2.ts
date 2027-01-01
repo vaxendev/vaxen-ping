@@ -1,6 +1,6 @@
 import type { HttpMethod } from "../generated/prisma/client"
-import { isExpectedStatus } from '#shared/utils/expectedStatus'
-import { publicFetch } from './publicFetch'
+import { isExpectedStatus } from '../../shared/utils/expectedStatus.ts'
+import { publicFetch } from './publicFetch.ts'
 
 interface CheckEndpointOptions {
     url: string
@@ -33,7 +33,7 @@ export async function checkEndpointV2(
             throw new Error('HTTP method is not allowed')
         }
 
-        const response = await publicFetch(url, { method, timeoutMs: timeout })
+        const response = await publicFetch(url, { method, timeoutMs: timeout, allowOwnHosts: true })
 
         statusCode = response.statusCode
 

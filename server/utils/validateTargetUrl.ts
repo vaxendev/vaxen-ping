@@ -1,6 +1,6 @@
 import ipaddr from 'ipaddr.js'
 import { resolveHostname } from './resolveHostname.ts'
-import { isAllowedAddress } from './targetAddress.ts'
+import { isAllowedAddress, isAllowedOwnHost, isPublicAddress } from './targetAddress.ts'
 
 type AddressCheck = (address: string) => boolean
 
@@ -45,7 +45,8 @@ export async function validateTargetUrl(
     url: string,
     signal: AbortSignal,
     resolve: typeof resolveHostname = resolveHostname,
-    isAllowed = isAllowedNow
+    isAllowed = isAllowedNow,
+    allowOwnHosts = false
 ) {
     const target = new URL(url)
     const problem = getTargetUrlProblem(target, isAllowed)
@@ -60,8 +61,10 @@ export async function validateTargetUrl(
         throw new Error('Hostname could not be resolved')
     }
 
+    const isAllowedAnswer = allowOwnHosts && isAllowedOwnHost(target.hostname) ? isPublicAddress : isAllowed
+
     for (const { address } of addresses) {
-        if (!isAllowed(address)) {
+        if (!isAllowedAnswer(address)) {
             throw new Error('IP address is not allowed')
         }
     }

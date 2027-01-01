@@ -346,8 +346,8 @@ describe('the functions of the Windows scripts', { skip: SKIP, concurrency: 6 },
         writeFileSync(join(place.root, 'veri/ayarlar.env'), '# x\nDATABASE_URL=ours\nSMTP_URL=\n')
         writeFileSync(join(place.root, 'veri/yonetici.env'), '# x\nDATABASE_ADMIN_URL=admin\n')
         put(join(program, 'app/server/tools/show.mjs'), `
-            const { DATABASE_URL, DATABASE_ADMIN_URL, PGHOST, NODE_OPTIONS, SMTP_URL } = process.env
-            console.log(JSON.stringify({ DATABASE_URL, DATABASE_ADMIN_URL, PGHOST, NODE_OPTIONS, SMTP_URL }))
+            const { DATABASE_URL, DATABASE_ADMIN_URL, PGHOST, NODE_OPTIONS, SMTP_URL, ALLOWED_OWN_HOSTS } = process.env
+            console.log(JSON.stringify({ DATABASE_URL, DATABASE_ADMIN_URL, PGHOST, NODE_OPTIONS, SMTP_URL, ALLOWED_OWN_HOSTS }))
             console.log(JSON.stringify(process.argv.slice(2)))`)
         put(join(program, 'app/server/tools/loud.mjs'), `
             process.stderr.write('e'.repeat(200000))
@@ -365,7 +365,8 @@ describe('the functions of the Windows scripts', { skip: SKIP, concurrency: 6 },
             $loud = @(Invoke-Tool $program loud.mjs)
             "$($loud.Count) $($loud[199].Length)"
             try { Invoke-Tool $program fail.mjs } catch { "caught $_" }`, {
-            DATABASE_URL: 'outer', DATABASE_ADMIN_URL: 'outer', PGHOST: 'outer', NODE_OPTIONS: '--no-warnings', SMTP_URL: 'outer'
+            DATABASE_URL: 'outer', DATABASE_ADMIN_URL: 'outer', PGHOST: 'outer', NODE_OPTIONS: '--no-warnings', SMTP_URL: 'outer',
+            ALLOWED_OWN_HOSTS: 'outer.example'
         })
 
         assert.deepEqual(JSON.parse(output[0]), { DATABASE_URL: 'ours', DATABASE_ADMIN_URL: 'admin', SMTP_URL: '' })
@@ -396,7 +397,8 @@ describe('the functions of the Windows scripts', { skip: SKIP, concurrency: 6 },
         const text = bytes.toString('utf8')
         assert.equal(bytes[0], '#'.charCodeAt(0))
         assert.deepEqual([...text.matchAll(/^([A-Z_]+)=/gm)].map(match => match[1]), [
-            'DATABASE_URL', 'SMTP_URL', 'MAIL_FROM', 'BLOCKED_TARGET_IPS', 'NUXT_PUBLIC_REGISTRATION_ENABLED'
+            'DATABASE_URL', 'SMTP_URL', 'MAIL_FROM', 'BLOCKED_TARGET_IPS', 'ALLOWED_OWN_HOSTS',
+            'NUXT_PUBLIC_REGISTRATION_ENABLED'
         ])
         assert.match(text, /^DATABASE_URL=postgresql:\/\/vaxenping:[0-9a-f]{64}@127\.0\.0\.1:5440\/vaxenping$/m)
         assert.match(text, /^NUXT_PUBLIC_REGISTRATION_ENABLED=true$/m)

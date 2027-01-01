@@ -7,6 +7,8 @@ type Range = [Address, number]
 
 const OWN_ADDRESSES_TTL_MS = 5000
 
+const hostNamePattern = /^([a-z\d]([a-z\d-]{0,61}[a-z\d])?\.)+[a-z]([a-z\d-]{0,61}[a-z\d])?$/
+
 const alwaysBlocked: Range[] = [
     ipaddr.parseCIDR('168.63.129.16/32'),
     ipaddr.parseCIDR('::/96')
@@ -66,20 +68,43 @@ export function parseBlockedTargets(value: string | undefined): Range[] {
     })
 }
 
+export function parseAllowedOwnHosts(value: string | undefined): string[] {
+    if (!value?.trim()) return []
+
+    return value.split(',').map((part) => {
+        const entry = part.trim()
+        const host = entry.toLowerCase()
+
+        if (!hostNamePattern.test(host)) {
+            throw new Error(`ALLOWED_OWN_HOSTS has an invalid host name: "${entry}"`)
+        }
+
+        return host
+    })
+}
+
+export const isAllowedOwnHost = (hostname: string) =>
+    parseAllowedOwnHosts(process.env.ALLOWED_OWN_HOSTS).includes(hostname)
+
 const isInRange = (address: Address, [range, prefix]: Range) =>
     address.kind() === range.kind() && address.match(range, prefix)
+
+export function isPublicAddress(address: string): boolean {
+    const target = ipaddr.process(address)
+
+    return target.range() === 'unicast' && !alwaysBlocked.some(range => isInRange(target, range))
+}
 
 export function isAllowedAddress(
     address: string,
     ownAddresses = getOwnAddresses(),
     blockedTargets = process.env.BLOCKED_TARGET_IPS
 ): boolean {
+    if (!isPublicAddress(address)) return false
+
     const target = ipaddr.process(address)
 
-    if (target.range() !== 'unicast') return false
-
     return ![
-        ...alwaysBlocked,
         ...ownAddresses.map(own => toRange(ipaddr.process(own))),
         ...parseBlockedTargets(blockedTargets)
     ].some(range => isInRange(target, range))

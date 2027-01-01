@@ -57,6 +57,7 @@ Then replace the placeholders in `DATABASE_URL`. That is enough for development.
 | `DATABASE_URL` | Yes | PostgreSQL connection string |
 | `TRUSTED_PROXY_IP` | In production | IP address of the [reverse proxy](#reverse-proxy) in front of the app |
 | `BLOCKED_TARGET_IPS` | No | Addresses or CIDR ranges the server must not request, separated by commas. Its own interface addresses are always refused. Add its public address when it runs behind NAT or in a container. An invalid entry, including a trailing comma, stops the start |
+| `ALLOWED_OWN_HOSTS` | No | Exact host names of your own public sites on this server that may be monitored, separated by commas, for example `example.com,www.example.com`. Read [Outgoing requests](docs/limits.md#outgoing-requests) first. An invalid entry stops the start |
 | `MONITORING_ROLE` | No | `all` (default) runs everything, `web` only serves the app, `worker` only runs the jobs |
 | `NUXT_PUBLIC_REGISTRATION_ENABLED` | No | `true` (default) lets anyone register, `false` [closes registration](#registration) |
 | `SMTP_URL` | For mail | SMTP server, for example `smtp://USER:PASSWORD@mail.example.com:587` |
@@ -137,7 +138,7 @@ $env:MONITORING_ROLE='worker'; $env:PORT='3001'; node --env-file=.env .output/se
 ```
 
 - The worker needs its own port. It answers only `/api/health`.
-- Both need the same `DATABASE_URL`, and both need `SMTP_URL`, `MAIL_FROM` and `APP_URL`: the web process decides whether mail is available, and the worker sends it. If you use `BLOCKED_TARGET_IPS`, set it for both, because both send requests.
+- Both need the same `DATABASE_URL`, and both need `SMTP_URL`, `MAIL_FROM` and `APP_URL`: the web process decides whether mail is available, and the worker sends it. If you use `BLOCKED_TARGET_IPS` or `ALLOWED_OWN_HOSTS`, set it for both, because both send requests.
 - With `web` alone no scheduled checks run and no notifications or mail are sent, so at least one `worker` or `all` process has to run. You can run several, because they share the work through the database.
 - Each process opens up to 20 PostgreSQL connections, so web and worker together need up to 40.
 
@@ -206,7 +207,7 @@ Discord and Slack webhook addresses get a formatted message, and every other add
 ## Security and limits
 
 - Passwords are hashed with argon2id. The database stores only hashes of session and mail link tokens.
-- Checks and webhooks reach only public addresses on ports 80 and 443, and never the server's own addresses, so the app cannot be used to probe your internal network. This also means that it cannot monitor private or local services, or sites on its own address.
+- Checks and webhooks reach only public addresses on ports 80 and 443, and never the server's own addresses, so the app cannot be used to probe your internal network. This also means that it cannot monitor private or local services, or sites on its own address unless you list them in `ALLOWED_OWN_HOSTS`. Webhooks never reach the server's own addresses.
 - Each user can add 10 endpoints unless an admin changes the limit. Login, registration, manual checks and exports are rate limited.
 - Check logs are kept for 30 days unless you choose 7, 14 or 90 days on the Settings page.
 

@@ -14,6 +14,7 @@ const values = {
     SMTP_URL: 'smtp://mail',
     MAIL_FROM: 'a@example.com',
     BLOCKED_TARGET_IPS: '203.0.113.10',
+    ALLOWED_OWN_HOSTS: 'www.example.com',
     NUXT_PUBLIC_REGISTRATION_ENABLED: 'false'
 }
 const printEnvironment = `

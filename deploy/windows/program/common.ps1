@@ -194,7 +194,7 @@ function ConvertTo-Argument([string]$text) {
 
 function Invoke-Program([string]$file, [string[]]$arguments) {
   Get-ChildItem Env: |
-    Where-Object { $_.Name -match '^(PG.*|DATABASE_URL|DATABASE_ADMIN_URL|NODE_OPTIONS|SMTP_URL|MAIL_FROM|BLOCKED_TARGET_IPS|NUXT_PUBLIC_REGISTRATION_ENABLED)$' } |
+    Where-Object { $_.Name -match '^(PG.*|DATABASE_URL|DATABASE_ADMIN_URL|NODE_OPTIONS|SMTP_URL|MAIL_FROM|BLOCKED_TARGET_IPS|ALLOWED_OWN_HOSTS|NUXT_PUBLIC_REGISTRATION_ENABLED)$' } |
     ForEach-Object { [Environment]::SetEnvironmentVariable($_.Name, $null) }
   $start = New-Object Diagnostics.ProcessStartInfo $file
   $start.Arguments = @($arguments | ForEach-Object { ConvertTo-Argument $_ }) -join ' '

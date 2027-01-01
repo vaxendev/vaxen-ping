@@ -17,6 +17,8 @@ Reference for the fixed values in VaxenPing. For setup, see the [README](../READ
 - Hosts that resolve to private, loopback or other non-public IP addresses are rejected, and the request goes to the address that was checked.
 - The addresses of the server's own network interfaces are rejected too, read again at most every 5 seconds. Only the addresses of active interfaces are found this way, so add any other public address of the server, such as the one in front of a container or NAT, to `BLOCKED_TARGET_IPS`.
 - `BLOCKED_TARGET_IPS` takes IPv4 and IPv6 addresses or CIDR ranges, separated by commas. The server does not start with an invalid entry.
+- `ALLOWED_OWN_HOSTS` lists host names, separated by commas, that checks may request although they resolve to the server's own public address or to one in `BLOCKED_TARGET_IPS`. Only the exact name counts, without subdomains or wildcards, and private, loopback and other non-public addresses stay refused. Webhooks ignore the list. The server does not start with an invalid entry.
+- Any user can send `GET` and `HEAD` requests to any path of a listed host on ports 80 and 443, and they come from the server's own address. List only sites that are yours and public on this server, and never one that gives special trust to the server's IP address or to the local network. If the whole server goes down, this app goes down with it and cannot alert you.
 - An endpoint or webhook saved with an address that is rejected now can still be edited, but no request is sent to it.
 - Host names are resolved by asking the system's nameservers directly, so entries in the hosts file are ignored unless no nameserver can be reached.
 - Redirects are not followed.
