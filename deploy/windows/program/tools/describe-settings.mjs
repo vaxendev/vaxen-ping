@@ -1,3 +1,5 @@
+import { readSettings } from './connection.mjs'
+
 export function describeSettings(env) {
     const registration = env.NUXT_PUBLIC_REGISTRATION_ENABLED
 
@@ -9,5 +11,5 @@ export function describeSettings(env) {
 }
 
 if (import.meta.main) {
-    console.log(JSON.stringify(describeSettings(process.env)))
+    console.log(JSON.stringify(describeSettings(readSettings())))
 }

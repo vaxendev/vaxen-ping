@@ -3,11 +3,12 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "admin:grant": "node scripts/grant-admin.mjs",
+    "admin:grant": "node --env-file-if-exists=.env scripts/grant-admin.mjs",
     "build": "nuxt build",
     "dev": "nuxt dev",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
+    "package:server": "node deploy/windows/build.mjs",
     "postinstall": "nuxt prepare",
     "test": "node --test tests/*.test.mjs",
     "test:db": "node --test --test-concurrency=1 tests/db/*.test.mjs",

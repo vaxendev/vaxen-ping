@@ -1,4 +1,5 @@
-import 'dotenv/config'
+import { readFileSync } from 'node:fs'
+import { parseEnv } from 'node:util'
 import pg from 'pg'
 
 const username = process.argv[2]?.trim()
@@ -8,12 +9,23 @@ if (!username) {
     process.exit(1)
 }
 
-if (!process.env.DATABASE_URL) {
+const option = process.execArgv.find(arg => arg.startsWith('--env-file='))
+let databaseUrl = process.env.DATABASE_URL
+
+if (option) {
+    databaseUrl = parseEnv(readFileSync(option.slice('--env-file='.length), 'utf8')).DATABASE_URL
+
+    for (const name of Object.keys(process.env)) {
+        if (/^PG/i.test(name)) delete process.env[name]
+    }
+}
+
+if (!databaseUrl) {
     console.error('DATABASE_URL is not set')
     process.exit(1)
 }
 
-const client = new pg.Client({ connectionString: process.env.DATABASE_URL })
+const client = new pg.Client({ connectionString: databaseUrl })
 
 try {
     await client.connect()
