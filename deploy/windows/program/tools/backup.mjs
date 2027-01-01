@@ -1,18 +1,30 @@
 import { randomUUID } from 'node:crypto'
 import { appendFileSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { connect, connectionArguments, describeError, readSettings, runPostgres, runTool, ToolError } from './connection.mjs'
 
 const KEPT = 7
 const KINDS = ['gece', 'guncelleme']
+
+const isPartial = (name, kind) => name.startsWith(`${kind}-`) && name.includes('.partial-')
 
 export function outdatedBackups(names, kind) {
     const complete = new RegExp(`^${kind}-\\d{4}-\\d\\d-\\d\\d_\\d\\d-\\d\\d-\\d\\d\\.dump$`)
 
     return [
         ...names.filter(name => complete.test(name)).sort().slice(0, -KEPT),
-        ...names.filter(name => name.startsWith(`${kind}-`) && name.includes('.partial-'))
+        ...names.filter(name => isPartial(name, kind))
     ]
+}
+
+function removeFiles(folder, names) {
+    for (const name of names) {
+        try {
+            rmSync(join(folder, name), { force: true })
+        } catch {
+            continue
+        }
+    }
 }
 
 export async function backUp(databaseUrl, kind, folder, binDir, now = new Date()) {
@@ -22,6 +34,7 @@ export async function backUp(databaseUrl, kind, folder, binDir, now = new Date()
 
     await client.end()
     mkdirSync(folder, { recursive: true })
+    removeFiles(folder, readdirSync(folder).filter(name => isPartial(name, kind)))
 
     const time = now.toISOString().slice(0, 19).replace('T', '_').replaceAll(':', '-')
     const target = join(folder, `${kind}-${time}.dump`)
@@ -40,9 +53,7 @@ export async function backUp(databaseUrl, kind, folder, binDir, now = new Date()
         rmSync(partial, { force: true })
     }
 
-    for (const name of outdatedBackups(readdirSync(folder), kind)) {
-        rmSync(join(folder, name), { force: true })
-    }
+    removeFiles(folder, outdatedBackups(readdirSync(folder), kind).filter(name => name !== basename(target)))
 
     return target
 }

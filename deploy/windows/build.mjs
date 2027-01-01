@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { basename, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 
 const WINDOWS = import.meta.dirname
 const REPO = join(WINDOWS, '../..')
@@ -26,11 +26,9 @@ export function isPublicOrigin(value) {
 }
 
 export function isSupportedNode(version) {
-    const [major, minor, patch] = version.split('.').map(Number)
+    const [major, minor] = version.split('.').map(Number)
 
-    return major >= 26
-        || (major === 24 && minor >= 15)
-        || (major === 22 && (minor > 22 || (minor === 22 && patch >= 3)))
+    return major >= 26 || (major === 24 && minor >= 15)
 }
 
 export function readOptions(args) {
@@ -72,6 +70,20 @@ export function findLongPaths(folder, limit = 150) {
     return readdirSync(folder, { recursive: true }).filter(name => name.length > limit)
 }
 
+export function findEnvFiles(folder) {
+    return listFiles(folder).filter(path => basename(path).startsWith('.env'))
+}
+
+export function removeSourceMaps(server) {
+    const entry = join(server, 'index.mjs')
+
+    for (const name of listFiles(server)) {
+        if (name.endsWith('.map')) rmSync(join(server, name))
+    }
+
+    writeFileSync(entry, readFileSync(entry, 'utf8').replace(/\n\/\/# sourceMappingURL=\S+\s*$/, '\n'))
+}
+
 export function isWantedPostgresFile(path) {
     const [folder, ...rest] = path.split('/')
     const name = rest.at(-1) ?? ''
@@ -87,6 +99,17 @@ export function isWantedPostgresFile(path) {
     return folder === 'share' && !['locale', 'doc', 'man'].includes(rest[0])
 }
 
+function checkMigration(name, sql) {
+    const statements = sql
+        .replace(/--.*|\/\*[\s\S]*?\*\/|\$(\w*)\$[\s\S]*?\$\1\$|'(?:[^']|'')*'|"[^"]*"/g, ' ')
+        .split(';')
+        .map(statement => statement.trim())
+
+    if (statements.some(text => /^(BEGIN|COMMIT|ROLLBACK|START\s+TRANSACTION)\b|\bCONCURRENTLY\b/i.test(text))) {
+        throw new Error(`The migration ${name} cannot run inside one transaction`)
+    }
+}
+
 export function copyMigrations(from, to) {
     for (const entry of readdirSync(from, { withFileTypes: true })) {
         if (!entry.isDirectory()) continue
@@ -95,8 +118,11 @@ export function copyMigrations(from, to) {
 
         if (!existsSync(source)) throw new Error(`${source} is missing`)
 
+        const sql = readFileSync(source, 'utf8').replaceAll('\r\n', '\n')
+
+        checkMigration(entry.name, sql)
         mkdirSync(join(to, entry.name), { recursive: true })
-        writeFileSync(join(to, entry.name, 'migration.sql'), readFileSync(source, 'utf8').replaceAll('\r\n', '\n'))
+        writeFileSync(join(to, entry.name, 'migration.sql'), sql)
     }
 }
 
@@ -149,24 +175,28 @@ function checkMachine({ postgres, vcruntime }) {
     }
 }
 
-function copyPostgres(from, to) {
+export function findLicenses(folder) {
     const isLicense = name => /licen[sc]e|copyright/i.test(name)
     const licenses = [
-        ...readdirSync(from, { withFileTypes: true })
+        ...readdirSync(folder, { withFileTypes: true })
             .filter(entry => entry.isFile() && isLicense(entry.name))
             .map(entry => entry.name),
-        ...(existsSync(join(from, 'doc')) ? readdirSync(join(from, 'doc'), { recursive: true }) : [])
+        ...(existsSync(join(folder, 'doc')) ? readdirSync(join(folder, 'doc'), { recursive: true }) : [])
             .filter(name => basename(name) === 'legalnotice.html')
             .map(name => join('doc', name))
     ]
     const isPostgresLicense = (name) => {
-        const text = readFileSync(join(from, name), 'utf8').replace(/\s+/g, ' ')
+        const text = readFileSync(join(folder, name), 'utf8').replace(/\s+/g, ' ')
 
         return text.includes('PostgreSQL') && text.includes('Regents of the University of California')
     }
 
-    if (!licenses.some(isPostgresLicense)) throw new Error(`The license of PostgreSQL is missing in ${from}`)
+    if (!licenses.some(isPostgresLicense)) throw new Error(`The license of PostgreSQL is missing in ${folder}`)
 
+    return licenses
+}
+
+function copyPostgres(from, to) {
     for (const folder of ['bin', 'lib', 'share']) {
         for (const name of listFiles(join(from, folder))) {
             const path = join(folder, name)
@@ -175,7 +205,14 @@ function copyPostgres(from, to) {
         }
     }
 
-    for (const name of licenses) copy(join(from, name), join(to, 'licenses', name.replaceAll('\\', '-')))
+    for (const name of findLicenses(from)) copy(join(from, name), join(to, 'licenses', name.replaceAll('\\', '-')))
+}
+
+function copyNodeLicense() {
+    const license = join(dirname(process.execPath), 'LICENSE')
+
+    if (existsSync(license)) copy(license, join(PROGRAM, 'node-LICENSE.txt'))
+    else console.log(`The license of Node.js is not in the package, because ${license} is missing`)
 }
 
 function copyFiles({ publicOrigin, postgres, vcruntime }) {
@@ -191,7 +228,9 @@ function copyFiles({ publicOrigin, postgres, vcruntime }) {
         caddyBlock(readFileSync(join(WINDOWS, 'caddy.txt'), 'utf8'), publicOrigin)
     )
     copy(process.execPath, join(PROGRAM, 'node.exe'))
+    copyNodeLicense()
     copy(join(REPO, '.output'), app)
+    removeSourceMaps(join(app, 'server'))
 
     for (const name of TOOLS) copy(join(WINDOWS, `program/tools/${name}.mjs`), join(tools, `${name}.mjs`))
 
@@ -210,9 +249,7 @@ function checkPackage() {
     const unwanted = [
         ...findLinks(OUTPUT).map(path => `${path} is a link`),
         ...findLongPaths(OUTPUT).map(path => `${path} is too long`),
-        ...listFiles(OUTPUT)
-            .filter(path => basename(path).startsWith('.env'))
-            .map(path => `${path} must not be in the package`)
+        ...findEnvFiles(OUTPUT).map(path => `${path} must not be in the package`)
     ]
 
     if (unwanted.length > 0) throw new Error(unwanted.join('\n'))

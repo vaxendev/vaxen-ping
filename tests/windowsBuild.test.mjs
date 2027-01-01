@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import {
     caddyBlock,
     copyMigrations,
+    findEnvFiles,
+    findLicenses,
     findLinks,
     findLongPaths,
     isPublicOrigin,
@@ -13,7 +15,8 @@ import {
     isWantedPostgresFile,
     packageList,
     packageVersion,
-    readOptions
+    readOptions,
+    removeSourceMaps
 } from '../deploy/windows/build.mjs'
 
 const windows = join(import.meta.dirname, '../deploy/windows')
@@ -45,12 +48,12 @@ test('Only an https origin without a path is taken', () => {
     }
 })
 
-test('Only the versions of Node.js that Nuxt supports are taken', () => {
-    for (const version of ['22.22.3', '24.15.0', '26.0.0', '26.14.0']) {
+test('Only the versions of Node.js that have import.meta.main are taken', () => {
+    for (const version of ['24.15.0', '26.0.0', '26.14.0']) {
         assert.equal(isSupportedNode(version), true, version)
     }
 
-    for (const version of ['22.22.2', '23.0.0', '24.14.9', '25.9.0']) {
+    for (const version of ['22.22.3', '23.0.0', '24.14.9', '25.9.0']) {
         assert.equal(isSupportedNode(version), false, version)
     }
 })
@@ -152,6 +155,65 @@ test('Migrations are copied with LF and without the lock file', (t) => {
 
     mkdirSync(join(from, '2_b'))
     assert.throws(() => copyMigrations(from, to), /2_b/)
+})
+
+test('A migration with its own transaction is refused', (t) => {
+    const copyOne = (sql) => {
+        const from = createFolder(t, { '1_a/migration.sql': sql })
+
+        copyMigrations(from, createFolder(t))
+    }
+
+    for (const sql of [
+        'BEGIN;\nSELECT 1;\nCOMMIT;',
+        'SELECT 1; commit;',
+        '-- x\nROLLBACK;',
+        'SELECT 1;\r\nSTART  TRANSACTION;',
+        'CREATE INDEX CONCURRENTLY "x" ON "User" ("id");'
+    ]) {
+        assert.throws(() => copyOne(sql), /1_a/, sql)
+    }
+
+    for (const sql of [
+        '-- BEGIN; COMMIT;\nSELECT 1;',
+        '/* ; COMMIT; */ SELECT \'; COMMIT; it\'\'s CONCURRENTLY\';',
+        'DO $$ BEGIN PERFORM 1; COMMIT; END $$;',
+        'DO $x$ BEGIN PERFORM 1; ROLLBACK; END $x$;',
+        'ALTER TABLE "x" ADD COLUMN "; COMMIT" TEXT;'
+    ]) {
+        assert.doesNotThrow(() => copyOne(sql), sql)
+    }
+})
+
+test('Source maps are removed together with the hint to them', (t) => {
+    const folder = createFolder(t, {
+        'index.mjs': 'run()\n//# sourceMappingURL=index.mjs.map\n',
+        'index.mjs.map': '{}',
+        'node_modules/a/b.js.map': '{}',
+        'node_modules/a/b.js': 'x'
+    })
+
+    removeSourceMaps(folder)
+
+    assert.equal(readFileSync(join(folder, 'index.mjs'), 'utf8').trimEnd(), 'run()')
+    assert.equal(existsSync(join(folder, 'index.mjs.map')), false)
+    assert.deepEqual(readdirSync(join(folder, 'node_modules/a')), ['b.js'])
+})
+
+test('The licenses are found and the one of PostgreSQL is required', (t) => {
+    const license = 'PostgreSQL\nThe Regents of the\nUniversity of California'
+    const folder = createFolder(t, { 'server_license.txt': license, 'COPYRIGHT': 'x', 'readme.txt': 'x' })
+    const documents = createFolder(t, { 'doc/postgresql/html/legalnotice.html': license, 'doc/other.html': 'x' })
+
+    assert.deepEqual(findLicenses(folder).sort(), ['COPYRIGHT', 'server_license.txt'])
+    assert.deepEqual(findLicenses(documents), [join('doc', 'postgresql', 'html', 'legalnotice.html')])
+    assert.throws(() => findLicenses(createFolder(t, { 'pgAdmin_license.txt': 'PostgreSQL' })), /license of PostgreSQL/)
+})
+
+test('Environment files are found', (t) => {
+    const folder = createFolder(t, { 'a/.env': 'x', 'a/.env.local': 'x', 'a/env.txt': 'x' })
+
+    assert.deepEqual(findEnvFiles(folder).sort(), [join('a', '.env'), join('a', '.env.local')])
 })
 
 test('The Caddy block gets the public host', () => {

@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import pg from 'pg'
 import { outdatedBackups } from '../deploy/windows/program/tools/backup.mjs'
-import { postgresEnvironment, readSettings, readTarget } from '../deploy/windows/program/tools/connection.mjs'
+import { describeError, postgresEnvironment, readSettings, readTarget } from '../deploy/windows/program/tools/connection.mjs'
 
 const nights = Array.from({ length: 9 }, (_, index) => `gece-2027-01-0${index + 1}_01-15-00.dump`)
 
@@ -72,4 +73,13 @@ test('The programs of PostgreSQL get only what they need', () => {
         DATABASE_URL: 'outer',
         DATABASE_ADMIN_URL: 'outer'
     }), { SystemRoot: 'C:\\Windows', TEMP: 'C:\\Temp', PGPASSWORD: 'c/d' })
+})
+
+test('Only errors of the database are called that', () => {
+    const databaseError = Object.assign(new pg.DatabaseError('secret', 0, 'error'), { code: '28P01' })
+
+    assert.equal(describeError(databaseError), 'The database answered with an error (28P01)')
+    assert.equal(describeError(Object.assign(new Error('secret'), { code: 'EPERM' })), 'The tool failed (EPERM)')
+    assert.equal(describeError(Object.assign(new Error('secret'), { code: 'ENOENT' })), 'The tool failed (ENOENT)')
+    assert.equal(describeError(new TypeError('secret')), 'The tool failed (TypeError)')
 })

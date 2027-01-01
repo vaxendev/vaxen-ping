@@ -93,9 +93,11 @@ export function runPostgres(binDir, name, args, url) {
 }
 
 export function describeError(error) {
-    return error instanceof ToolError
-        ? error.message
-        : `The database answered with an error (${error.code ?? error.name})`
+    if (error instanceof ToolError) return error.message
+
+    const source = error instanceof pg.DatabaseError ? 'The database answered with an error' : 'The tool failed'
+
+    return `${source} (${error.code ?? error.name})`
 }
 
 export async function runTool(work) {

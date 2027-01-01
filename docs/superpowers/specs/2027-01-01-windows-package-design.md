@@ -23,7 +23,7 @@ Touching Caddy or DNS, several machines, PostgreSQL major upgrades, a general in
 
 ## Build
 
-`pnpm package:server https://ping.vaxen.space --postgres <folder> --vcruntime <folder>` on the development PC (Windows x64). The first folder is the extracted EDB archive, the one with `bin`, `lib` and `share`. The second holds `vcruntime140.dll`, `vcruntime140_1.dll` and `msvcp140.dll`.
+`pnpm package:server https://ping.vaxen.space --postgres <folder> --vcruntime <folder>` on the development PC (Windows x64, Node.js `^24.15.0` or `>=26.0.0`, because the tools need `import.meta.main`). The first folder is the extracted EDB archive, the one with `bin`, `lib` and `share`. The second holds `vcruntime140.dll`, `vcruntime140_1.dll` and `msvcp140.dll`.
 
 It runs `pnpm build`, writes `release/windows-server/`, then `release/VaxenPing-<version>.zip`, and prints the SHA-256 of the zip. The version is the build date and the short commit, for example `2027.01.01-aabb065`, with `-dirty` if the tree is not clean.
 
@@ -39,11 +39,11 @@ program/
   postgres/           bin lib share licenses
 ```
 
-- **App.** `.output/server/node_modules` holds three junctions with absolute paths of this PC. They are copied as real folders, and the build fails if any link is left. Of the argon2 prebuilds only `win32-x64` stays. Neither argon2 nor `node.exe` needs the VC++ runtime.
+- **App.** `.output/server/node_modules` holds three junctions with absolute paths of this PC. They are copied as real folders, and the build fails if any link is left. Of the argon2 prebuilds only `win32-x64` stays, and the source maps of the server are left out. The license of Node.js goes to `program\node-LICENSE.txt` if it lies next to the `node.exe` of the build; otherwise the build says that it is missing. Neither argon2 nor `node.exe` needs the VC++ runtime.
 - **Tools** sit under `app/server`, so that `import 'pg'` finds `app/server/node_modules`. In the repository they are in `deploy/windows/program/tools/` and use the root `node_modules`.
 - **PostgreSQL.** From `bin`: `postgres`, `initdb`, `pg_ctl`, `pg_dump`, `pg_restore`, `psql` and the DLLs, without those of Stack Builder (`wx*`), ECPG and `testplug`. `lib` without `.lib`, `.a` and the Perl, Python and Tcl modules. `share` without `locale`, `doc`, `man`. Without `locale` all messages are English, whatever the language of Windows is. The license files go to `licenses`; the build fails without the PostgreSQL license.
 - **VC++ runtime.** The three DLLs lie next to the programs in `postgres/bin`.
-- **Migrations** are written with LF line endings, because the checksum is taken from the bytes.
+- **Migrations** are written with LF line endings, because the checksum is taken from the bytes. The build refuses a migration with its own transaction statement or `CONCURRENTLY`, because each one runs inside a transaction.
 - **`settings.json`:** `version`, `builtAt`, `publicOrigin`, `port` 4100, `databasePort` 5440, `postgresVersion`. The database port must never change in a later version, because `ayarlar.env` of an installed server contains it.
 - **`dosyalar.txt`** lists size and path of each file, like the model. No path in the package is longer than 150 characters, because Windows Explorer and PowerShell 5.1 stop at 260 including the folder of the owner.
 
@@ -152,7 +152,7 @@ ASCII messages of their own, exit code 0 or 1, and on failure one line without s
 
 - **`setup.mjs`** creates the role and the database if they are missing and sets the password of the role to the one in `DATABASE_URL`.
 - **`migrate.mjs <dir> [--pending]`** applies what is missing, in name order, and prints each name. `--pending` changes nothing and prints only the number. It takes the advisory lock 72707369 and uses the table `_prisma_migrations` with the columns of Prisma, so `prisma migrate deploy` can go on from there and the other way round. Each migration and its row are one transaction. It refuses, also with `--pending`, if a row is unfinished and not rolled back, or if the database has a migration that the package does not know.
-- **`backup.mjs <gece|guncelleme> <backupDir> <pgBinDir> [logFile]`** writes `<kind>-<time>.dump` with `pg_dump -Fc`, first as a partial file, checks it with `pg_restore --list`, renames it and prints the path. It keeps the last 7 of each kind and deletes old partial files. The nightly task passes `log\yedek.log`, because nobody sees its output.
+- **`backup.mjs <gece|guncelleme> <backupDir> <pgBinDir> [logFile]`** writes `<kind>-<time>.dump` with `pg_dump -Fc`, first as a partial file, checks it with `pg_restore --list`, renames it and prints the path. It deletes old partial files of its kind before it starts, keeps the last 7 of each kind and never deletes the one it has just written. The nightly task passes `log\yedek.log`, because nobody sees its output.
 - **`restore.mjs <dumpFile> <pgBinDir>`** restores as the app role into the fresh database `<name>_geri`. Then one transaction renames the current one to `<name>_eski` and the fresh one to `<name>`, and only then the replaced one is dropped. Any failure leaves the current database in place.
 - **`grant-admin.mjs <username>`** is `scripts/grant-admin.mjs` of the repository.
 - **`describe-settings.mjs`** prints `{"mail":bool,"registration":bool,"blocked":[...]}` for `Durum.cmd`, so that PowerShell needs no second reader for the file.

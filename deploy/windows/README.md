@@ -20,6 +20,8 @@ pnpm package:server https://ping.vaxen.space --postgres C:\path\pgsql --vcruntim
 
 The result is `release/windows-server` and the same as `release/VaxenPing-<version>.zip`. The build prints the SHA-256 of the zip. The version is the date and the commit, with `-dirty` if there were changes without a commit.
 
+The build stops if a migration has its own `BEGIN`, `COMMIT`, `ROLLBACK` or `START TRANSACTION`, or uses `CONCURRENTLY`, because each migration runs in one transaction. It copies the license of Node.js if a file `LICENSE` lies next to the `node.exe` that runs the build, as in the zip archive of nodejs.org, and says so if it does not.
+
 The package contains the `node.exe` that ran the build and the PostgreSQL of the given folder. Nothing is updated on the server by itself, so **security fixes of Node.js and PostgreSQL arrive only with a new package**. Take a new 18.x archive for it. A package with another major version of PostgreSQL cannot use the existing data.
 
 ## Use
@@ -104,7 +106,13 @@ Go on only if the last line is `0`. Otherwise the current data is unchanged: ski
 & "$program\node.exe" $user "$tools\migrate.mjs" "$program\migrations"
 ```
 
-This brings a backup of an older version up to date. Then:
+This brings a backup of an older version up to date and prints the name of each migration it applied.
+
+```powershell
+$LASTEXITCODE
+```
+
+Go on only if this is `0` too. Otherwise leave the tasks off, because the app must not run on a half updated database: restore another backup, or ask for help with the message. Then:
 
 ```powershell
 $tasks | ForEach-Object { Enable-ScheduledTask $_ }

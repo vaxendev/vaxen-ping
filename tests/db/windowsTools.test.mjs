@@ -311,10 +311,68 @@ test('A broken backup changes nothing', withPrograms, async (t) => {
     assert.deepEqual(await readLeftovers(), [])
 })
 
+async function holdConnection(database) {
+    const url = new URL(adminUrl)
+
+    url.pathname = `/${database}`
+
+    while (true) {
+        const client = new pg.Client({ connectionString: url.href })
+
+        client.on('error', () => {})
+
+        try {
+            await client.connect()
+
+            return client
+        } catch (error) {
+            if (error.code !== '3D000') throw error
+        }
+    }
+}
+
+test('A failed exchange of the databases changes nothing', withPrograms, async (t) => {
+    const { dir, file } = await createBackup(t)
+    const held = holdConnection(`${name}_geri`)
+
+    await assert.rejects(restore(databaseUrl, adminUrl, file, binDir), { code: '55006' })
+    await (await held).end().catch(() => {})
+
+    assert.deepEqual(await readUsers(), ['later'])
+    assert.deepEqual(await readLeftovers(), [])
+    assert.equal(await countPending(databaseUrl, dir), 0)
+    await addNamedUser('after')
+    assert.deepEqual(await readUsers(), ['after', 'later'])
+})
+
+test('The new backup is kept even if the clock was set back', withPrograms, async (t) => {
+    const folder = createFolder(t)
+    const later = Array.from({ length: 7 }, (_, index) => `gece-2028-01-0${index + 1}_01-15-00.dump`)
+
+    for (const backup of later) writeFileSync(join(folder, backup), '')
+    await setUp(databaseUrl, adminUrl)
+
+    const file = await backUp(databaseUrl, 'gece', folder, binDir, new Date('2027-02-03T04:05:06Z'))
+
+    assert.equal(existsSync(file), true)
+})
+
+test('Partial files are removed before a new backup starts', async (t) => {
+    const folder = createFolder(t)
+    const other = 'guncelleme-2027-01-01_01-15-00.dump.partial-1'
+
+    writeFileSync(join(folder, 'gece-2027-01-01_01-15-00.dump.partial-1'), '')
+    writeFileSync(join(folder, other), '')
+    await setUp(databaseUrl, adminUrl)
+    await assert.rejects(backUp(databaseUrl, 'gece', folder, createFolder(t)), /pg_dump/)
+
+    assert.deepEqual(readdirSync(folder), [other])
+})
+
 test('A failed backup leaves no file and keeps the old ones', withPrograms, async (t) => {
     const programs = createFolder(t)
     const folder = createFolder(t)
-    const nights = Array.from({ length: 9 }, (_, index) => `gece-2027-01-0${index + 1}_01-15-00.dump`)
+    const nights = Array.from({ length: 9 }, (_, index) => `gece-2026-01-0${index + 1}_01-15-00.dump`)
 
     for (const file of readdirSync(binDir)) {
         if (file === 'pg_dump.exe' || (file.endsWith('.dll') && !/^(icu|wx)/.test(file))) {
