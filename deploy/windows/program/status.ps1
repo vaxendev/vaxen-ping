@@ -108,7 +108,7 @@ try {
     Write-Host "Kurulum, güncelleme veya kaldırma yarım kalmış.$(if (Test-Path -LiteralPath $databaseData) { ' Kayıtlar duruyor.' })" -ForegroundColor Yellow
     Write-NextStep 'Başka bir pencerede hâlâ sürmüyorsa'
   } elseif ($state -eq 'removed') {
-    Write-Host "VaxenPing bu bilgisayardan kaldırılmış. Kayıtlar ve ayarlar duruyor: $data" -ForegroundColor Yellow
+    Write-Host "VaxenPing kurulu değil. Kayıtlar ve ayarlar duruyor: $data" -ForegroundColor Yellow
     Write-NextStep 'Aynı kayıtlarla yeniden kurmak için'
   } elseif ($state -eq 'missing') {
     Write-Host 'VaxenPing bu bilgisayarda kurulu değil.' -ForegroundColor Yellow

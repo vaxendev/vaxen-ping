@@ -986,7 +986,7 @@ describe('the functions of the Windows scripts', { skip: SKIP, concurrency: 6 },
         assert.deepEqual(output.slice(-3), ['none', 'done', 'new marked=True app=True tasks=full rows=m1,m2,m3,user lost=0 twice=False noted=False wrong='])
     })
 
-    test('stop the database by force only after a minute, and only ours', async (t) => {
+    test('stop the database by force only after a minute, the process that starts the others first', async (t) => {
         const output = await succeed(makeFolder(t), `
             $script:now = Get-Date
             function Get-Date { $script:now }
@@ -994,7 +994,7 @@ describe('the functions of the Windows scripts', { skip: SKIP, concurrency: 6 },
             function Test-DatabaseService { $true }
             $script:left = 2
             function Get-Service { $it = [pscustomobject]@{ Status = 'Running' }; $it | Add-Member ScriptMethod Stop { Write-Host 'stop service' }; $it | Add-Member ScriptMethod WaitForStatus { Write-Host "wait $($args[0])" }; $it }
-            function Get-DatabaseProcess { if ($script:left) { foreach ($name in 'postgres', 'pg_ctl') { [pscustomobject]@{ Name = $name } } } }
+            function Get-DatabaseProcess { if ($script:left) { foreach ($name in 'child', 'postgres', 'pg_ctl') { [pscustomobject]@{ Name = $name; StartTime = $(if ($name -eq 'child') { 2 } else { 1 }) } } } }
             function Stop-Process {
                 [CmdletBinding()]
                 param([Parameter(ValueFromPipeline)]$item, [switch]$Force)
@@ -1004,8 +1004,9 @@ describe('the functions of the Windows scripts', { skip: SKIP, concurrency: 6 },
             & $real['Stop-Database']`)
         assert.equal(output[0], 'stop service')
         assert.match(output[1], /^kill postgres (6\d)$/)
+        assert.match(output[2], /^kill child (6\d)$/)
         assert.equal(output.at(-1), 'wait Stopped')
-        assert.match(output.at(-2), /^kill pg_ctl/)
+        assert.ok(output.findIndex(line => /^kill pg_ctl (7|8)\d$/.test(line)) > 2, output.join('\n'))
     })
 
     test('delete the data only for the exact word', async (t) => {
@@ -1045,9 +1046,9 @@ describe('the functions of the Windows scripts', { skip: SKIP, concurrency: 6 },
         function Get-FreeLock { $lock = [pscustomobject]@{}; $lock | Add-Member ScriptMethod ReleaseMutex { Write-Host 'unlock' }; $lock }
         function Enter-Setup { Write-Host 'lock'; if ($env:FAILS -eq 'lock') { throw 'stopped' }; Get-FreeLock }
         foreach ($name in 'Assert-OurFolder', 'Assert-Finished', 'Assert-Source', 'Assert-Ready', 'Install-Package', 'Remove-Installation', 'Remove-Folder', 'Set-SettingsAccess', 'Stop-Tasks', 'Start-ScheduledTask', 'Grant-Admin', 'Get-InstallState') {
-            Set-Item "function:$name" ([scriptblock]::Create("Write-Host '$name'; if (\`$env:FAILS -eq '$name') { throw 'stopped' }"))
+            Set-Item "function:$name" ([scriptblock]::Create("Write-Host '$name'; if (\`$env:FAILS -eq '$name') { throw 'stopped' }; if ('$name' -eq 'Get-InstallState') { \`$env:STATE }"))
         }
-        function Read-Settings { [pscustomobject]@{ version = '1' } }
+        function Read-Settings { [pscustomobject]@{ version = '1'; port = 1; builtAt = '2027-01-01T00:00:00Z'; publicOrigin = 'https://x' } }
         function Wait-Healthy { $true }
         $Quiet = $true
         $DeleteData = $true
@@ -1081,6 +1082,43 @@ describe('the functions of the Windows scripts', { skip: SKIP, concurrency: 6 },
                 assert.equal(status, 1, output)
                 assert.deepEqual(calls, [...guards.slice(0, index + 1), ...(isLocked && index > 0 ? ['unlock'] : [])])
             }
+        })
+    }
+
+    for (const [state, hasData, pattern] of [
+        ['unfinished', true, /yarım kalmış\. Kayıtlar duruyor\.[\s\S]*Kur\.cmd/],
+        ['unfinished', false, /yarım kalmış\.\r?\n[\s\S]*Kur\.cmd/],
+        ['removed', true, /^VaxenPing kurulu değil\. Kayıtlar ve ayarlar duruyor: .*veri\r?\n.*Kur\.cmd/m],
+        ['missing', false, /VaxenPing bu bilgisayarda kurulu değil\.\r?\n.*Kur\.cmd/]
+    ]) {
+        test(`status.ps1 explains the state ${state}${hasData ? ' with data' : ''} and ends with 1`, async (t) => {
+            const place = makeFolder(t)
+            if (hasData) mkdirSync(join(place.root, 'veri/postgres'))
+            const { status, output } = await powershell(place, MAIN, { SCRIPT: 'status.ps1', FAILS: '', STATE: state })
+            assert.equal(status, 1, output)
+            assert.match(output, pattern)
+            assert.doesNotMatch(output, /kaldırılmış|Beklenmeyen/)
+        })
+    }
+
+    for (const [server, database] of [[true, true], [false, true], [true, false]]) {
+        const expected = server && database ? 0 : 1
+
+        test(`status.ps1 ends with ${expected} when the server answers: ${server}, and the database runs: ${database}`, async (t) => {
+            const { status, output } = await powershell(makeFolder(t), `
+                function Get-ScheduledTask { [pscustomobject]@{ State = 'Running'; Triggers = @('startup', 'repeated') } }
+                function Read-LocalHealth { if ($env:SERVER -eq 'true') { 'ok' } }
+                function Test-OnlyLocal { $true }
+                function Test-DatabaseService { $true }
+                function Get-Service { [pscustomobject]@{ Status = $(if ($env:DATABASE -eq 'true') { 'Running' } else { 'Stopped' }) } }
+                function Read-Url { throw 'no answer' }
+                function Write-BackupState {}
+                function Write-SettingsState {}
+                ${MAIN}`, { SCRIPT: 'status.ps1', FAILS: '', STATE: 'installed', SERVER: `${server}`, DATABASE: `${database}` })
+            assert.equal(status, expected, output)
+            assert.match(output, server ? /Sunucu +çalışıyor/ : /Sunucu +çalışmıyor/)
+            assert.match(output, database ? /Veritabanı +çalışıyor/ : /Veritabanı +çalışmıyor/)
+            assert.doesNotMatch(output, /Beklenmeyen/)
         })
     }
 

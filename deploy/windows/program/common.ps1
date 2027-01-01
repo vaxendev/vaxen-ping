@@ -319,7 +319,7 @@ function Stop-Database {
     $now = Get-Date
     if ($now -gt $end.AddSeconds(30)) { throw 'Veritabanı durdurulamadı. Bilgisayarı yeniden başlat ve yeniden dene.' }
     if ($now -gt $end) {
-      $processes | Where-Object { $_.Name -ne 'pg_ctl' -or $now -gt $end.AddSeconds(15) } |
+      $processes | Sort-Object StartTime | Where-Object { $_.Name -ne 'pg_ctl' -or $now -gt $end.AddSeconds(15) } |
         Stop-Process -Force -ErrorAction SilentlyContinue
     }
     Start-Sleep -Milliseconds 300
