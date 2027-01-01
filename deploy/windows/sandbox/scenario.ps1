@@ -77,10 +77,26 @@ function Start-Script([string]$file, [string]$arguments) {
   [pscustomobject]@{ Process = $process; Output = $output }
 }
 
+function Stop-Script($process) {
+  try { $process.Kill() } catch { if (-not $process.WaitForExit(30000)) { throw } }
+}
+
+function Stop-ById([int]$id, [string]$what) {
+  Assert-That ($id -gt 0) "$what does not run"
+  Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
+  Wait-For 30 "The end of $what" { -not (Get-Process -Id $id -ErrorAction SilentlyContinue) } | Out-Null
+}
+
+function Get-Account($process) {
+  try { "$($process.Name) $((Invoke-CimMethod $process -MethodName GetOwnerSid).Sid)" } catch {
+    if (Get-Process -Id $process.ProcessId -ErrorAction SilentlyContinue) { throw }
+  }
+}
+
 function Invoke-Script([string]$file, [string]$arguments) {
   $run = Start-Script $file $arguments
   if (-not $run.Process.WaitForExit(900000)) {
-    $run.Process.Kill()
+    Stop-Script $run.Process
     throw "$file did not end"
   }
   [pscustomobject]@{ ExitCode = $run.Process.ExitCode; Text = [IO.File]::ReadAllText($run.Output) }
@@ -275,7 +291,7 @@ while (-not (Test-Path '$stop')) {
 
 function Read-Load {
   foreach ($name in 'node', 'postgres') {
-    $processes = @(Get-Process -Name $name | Where-Object { $_.Path -like "$program\*" })
+    $processes = @(Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$program\*" })
     [pscustomobject]@{
       Name = $name
       Count = $processes.Count
@@ -392,9 +408,7 @@ function Invoke-FirstSteps {
   Invoke-Step '2 Accounts and rights' {
     "$(& "$env:SystemRoot\System32\sc.exe" showsid VaxenPingDB)" -match 'S-1-5-80-[\d-]+' | Out-Null
     $service = $Matches[0]
-    $accounts = Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$program\*" } | ForEach-Object {
-      "$($_.Name) $((Invoke-CimMethod $_ -MethodName GetOwnerSid).Sid)"
-    } | Sort-Object -Unique
+    $accounts = Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$program\*" } | ForEach-Object { Get-Account $_ } | Sort-Object -Unique
     foreach ($expected in "node.exe $network", "postgres.exe $service", "pg_ctl.exe $service") {
       Assert-That ($accounts -contains $expected) "$expected is missing in $($accounts -join ', ')"
     }
@@ -472,11 +486,11 @@ function Invoke-FirstSteps {
 
   Invoke-Step '6 The app and the supervisor end' {
     $app = Get-AppId
-    Stop-Process -Id $app -Force
+    Stop-ById $app 'the app'
     Wait-For 30 'A new app' { $now = Get-AppId; $now -and $now -ne $app -and (Test-Health) }
     $supervisor = (Get-Node 'supervise.mjs').ProcessId
     $app = Get-AppId
-    Stop-Process -Id $supervisor -Force
+    Stop-ById $supervisor 'the supervisor'
     Wait-For 360 'A new supervisor' {
       $now = Get-Node 'supervise.mjs'
       $newApp = Get-AppId
@@ -505,7 +519,7 @@ function Invoke-FirstSteps {
     $app = Get-AppId
     $database = [int](Read-Shared (Join-Path $data 'postgres\postmaster.pid')).Split("`n")[0].Trim()
     Assert-That ((Get-Process -Id $database).Name -eq 'postgres') 'This is not the database'
-    Stop-Process -Id $database -Force
+    Stop-ById $database 'the database'
     Wait-For 360 'A new database' {
       $now = Get-NetTCPConnection -State Listen -LocalPort 5440 -ErrorAction SilentlyContinue | Select-Object -First 1
       $now -and $now.OwningProcess -ne $database -and (Get-Service VaxenPingDB).Status -eq 'Running' -and (Test-Health)
@@ -595,7 +609,7 @@ function Invoke-LastSteps($before, [long]$bootTicks) {
       }
       Wait-For 50 'The deletion by the migration' { Test-UserIsDeleted }
     } finally {
-      if (-not $run.Process.HasExited) { $run.Process.Kill() }
+      Stop-Script $run.Process
       $run.Process.WaitForExit(30000) | Out-Null
     }
     Assert-That (Test-Path -LiteralPath $mark) 'The update had already gone back'
