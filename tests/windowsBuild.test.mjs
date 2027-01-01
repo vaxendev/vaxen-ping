@@ -168,6 +168,8 @@ test('A migration with its own transaction is refused', (t) => {
         'BEGIN;\nSELECT 1;\nCOMMIT;',
         'SELECT 1; commit;',
         '-- x\nROLLBACK;',
+        'SELECT 1; END;',
+        'abort;',
         'SELECT 1;\r\nSTART  TRANSACTION;',
         'CREATE INDEX CONCURRENTLY "x" ON "User" ("id");'
     ]) {

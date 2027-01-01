@@ -105,7 +105,7 @@ function checkMigration(name, sql) {
         .split(';')
         .map(statement => statement.trim())
 
-    if (statements.some(text => /^(BEGIN|COMMIT|ROLLBACK|START\s+TRANSACTION)\b|\bCONCURRENTLY\b/i.test(text))) {
+    if (statements.some(text => /^(BEGIN|COMMIT|END|ROLLBACK|ABORT|START\s+TRANSACTION)\b|\bCONCURRENTLY\b/i.test(text))) {
         throw new Error(`The migration ${name} cannot run inside one transaction`)
     }
 }
